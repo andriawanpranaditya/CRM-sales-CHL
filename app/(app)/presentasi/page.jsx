@@ -611,42 +611,53 @@ function slideProyek(P, dari) {
     const sejak = `${tglPendek(MK.mulai)} ${MK.mulai.slice(0, 4)}`;
     const bB = MK.bulanBiayaPertama, sejakBiaya = bB ? namaBln(bB) : null; // rasio biaya hanya dari bulan yang biayanya tercatat
     const rasio = bagi(TT.biaya, TT.nilaiB);
-    // 7.1 Penjualan per penjual (sales in-house vs agent) × asal lead (marketing vs non-marketing) — dari tabel transaksi
-    const PJ = MK.penjual;
-    if (PJ && (PJ.inhouse.mkt + PJ.inhouse.non + PJ.agent.mkt + PJ.agent.non)) {
-      const IH = PJ.inhouse, AG = PJ.agent, tot = g => g.mkt + g.non;
-      const semua = tot(IH) + tot(AG), mktAll = IH.mkt + AG.mkt, nilaiAll = IH.nilai + AG.nilai;
+    // 7.1 Transaksi tahun ini per penjual (sales in-house vs agent) × asal lead — baris sama dengan Laporan Penjualan & slide 3.1
+    const LI = MK.leadInfo;
+    const trxT = rows.filter(r => tglJual(r).startsWith(tahunIni) && tglJual(r) >= mulai);
+    if (LI && trxT.length) {
+      const info = r => LI[r.lead_code] || { tipe: 'agent', mkt: false, nama: r.sales || '(tanpa nama)' };
+      const kel = tp => { const x = trxT.filter(r => info(r).tipe === tp); const jl = x.filter(r => r.status === 'Booking');
+        return { n: x.length, bk: x.filter(r => r.tgl_booking).length, jl: jl.length, batal: x.filter(r => r.status === 'Batal').length, rv: x.filter(r => r.status === 'Reserved').length,
+          mkt: x.filter(r => info(r).mkt).length, mktJl: jl.filter(r => info(r).mkt).length, nilai: jl.reduce((a, r) => a + (Number(r.harga) || 0), 0) }; };
+      const IH = kel('inhouse'), AG = kel('agent');
+      const TS = Object.fromEntries(Object.keys(IH).map(k => [k, IH[k] + AG[k]]));
+      const O = {}; trxT.forEach(r => { const i = info(r), k = i.tipe + '|' + i.nama; const o = (O[k] = O[k] || { nama: i.nama, tipe: i.tipe, n: 0, jl: 0, batal: 0, mkt: 0, nilai: 0 });
+        o.n++; if (r.status === 'Booking') { o.jl++; o.nilai += Number(r.harga) || 0; } if (r.status === 'Batal') o.batal++; if (i.mkt) o.mkt++; });
+      const orang = Object.values(O).sort((a, b) => b.n - a.n || b.jl - a.jl || b.nilai - a.nilai);
+      const mxO = Math.max(1, ...orang.map(o => o.n));
       const baris = [['Sales in-house', IH], ['Agent', AG]];
-      const mxO = Math.max(1, ...PJ.orang.map(o => o.mkt + o.non));
-      out.push({ judul: 'Penjualan per penjual & asal lead', isi: L(BAB, '7.1', <>
-        <h2><T k={KT('mkt.jual.judul')}>{`Penjualan sejak ${sejak}: ${semua} unit — sales in-house ${tot(IH)}, agent ${tot(AG)}; ${mktAll} unit (${persen(mktAll, semua)}%) berasal dari lead marketing`}</T></h2>
+      out.push({ judul: 'Transaksi per penjual & asal lead', isi: L(BAB, '7.1', <>
+        <h2><T k={KT('mkt.jual.judul2')}>{`Transaksi ${tahunIni}: ${TS.n} unit — sales in-house ${IH.n}, agent ${AG.n}; ${TS.jl} Booking masih berjalan (in-house ${IH.jl}, agent ${AG.jl}), ${TS.mkt} transaksi dari lead marketing`}</T></h2>
         <div className="pz-row" style={{ flex: 1, gap: 14 }}>
-          <div className="pz-col" style={{ flex: 1.05, gap: 10, minWidth: 0 }}>
-            <table className="pz-tb cmp"><colgroup><col style={{ width: '24%' }} /><col /><col /><col /><col style={{ width: '20%' }} /></colgroup>
-              <thead><tr><th>Penjual</th><th>Lead marketing<span className="pz-th2">iklan · banner · walk in</span></th><th>Lead non-marketing<span className="pz-th2">referral · jaringan</span></th><th>Total unit</th><th>Nilai</th></tr></thead>
-              <tbody>{baris.map(([nm, g]) => <tr key={nm}><td className="kiri"><b>{nm}</b><span className="pz-th2">{persen(tot(g), semua)}% dari penjualan</span></td>
-                <td><b>{g.mkt}</b> <span className="pz-sub" style={{ fontSize: 11 }}>({persen(g.mkt, tot(g))}%)</span></td><td>{g.non} <span className="pz-sub" style={{ fontSize: 11 }}>({persen(g.non, tot(g))}%)</span></td>
-                <td><b>{tot(g)}</b></td><td>{rpM(g.nilai)}</td></tr>)}
-                <tr className="t"><td className="kiri">Total</td><td>{mktAll} ({persen(mktAll, semua)}%)</td><td>{semua - mktAll} ({persen(semua - mktAll, semua)}%)</td><td>{semua}</td><td>{rpM(nilaiAll)}</td></tr></tbody></table>
+          <div className="pz-col" style={{ flex: 1.3, gap: 10, minWidth: 0 }}>
+            <table className="pz-tb cmp" style={{ fontSize: 12.5 }}><colgroup><col style={{ width: '19%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '9%' }} /><col style={{ width: '16%' }} /><col /></colgroup>
+              <thead style={{ fontSize: 10 }}><tr><th>Penjual</th><th>Transaksi<span className="pz-th2">incl. batal</span></th><th>Booking</th><th>Berjalan</th><th>Batal</th><th>Lead mkt</th><th>Nilai berjalan</th></tr></thead>
+              <tbody>{baris.map(([nm, g]) => <tr key={nm}><td className="kiri"><b>{nm}</b><span className="pz-th2">{persen(g.n, TS.n)}% transaksi</span></td>
+                <td><b>{g.n}</b></td><td>{g.bk}</td><td><b>{g.jl}</b></td><td>{g.batal}</td><td>{g.mkt} <span className="pz-sub" style={{ fontSize: 11 }}>({persen(g.mkt, g.n)}%)</span></td><td>{rpM(g.nilai)}</td></tr>)}
+                <tr className="t"><td className="kiri">Total</td><td>{TS.n}</td><td>{TS.bk}</td><td>{TS.jl}</td><td>{TS.batal}</td><td>{TS.mkt} ({persen(TS.mkt, TS.n)}%)</td><td>{rpM(TS.nilai)}</td></tr></tbody></table>
             <div className="pz-k3" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-              <Kartu cls="emas" l="Dari lead marketing" v={`${mktAll} unit`} s={`${rpM(IH.nilaiMkt + AG.nilaiMkt)} · ${persen(mktAll, semua)}% penjualan`} />
-              <Kartu l="Reserved (belum diakui)" v={IH.reserved + AG.reserved} s={`in-house ${IH.reserved} · agent ${AG.reserved}`} />
-              <Kartu l="Batal" v={IH.batal + AG.batal} s={`in-house ${IH.batal} · agent ${AG.batal} · tidak dihitung`} /></div>
-            <div className="pz-ins" style={{ fontSize: 12.5 }}><T k={KT('mkt.jual.ins')}>{`Lead marketing menyumbang ${persen(mktAll, semua)}% penjualan: ${IH.mkt} unit dijual sales in-house dan ${AG.mkt} unit oleh agent. ` +
-              (tot(AG) ? `Agent menjual ${tot(AG)} unit, ${persen(AG.non, tot(AG))}% dari jaringan sendiri. ` : '') + (IH.mkt >= IH.non ? `Lead marketing jadi sumber utama penjualan in-house (${persen(IH.mkt, tot(IH))}%).` : `Penjualan in-house lebih banyak dari referral & jaringan (${persen(IH.non, tot(IH))}%) — konversi lead marketing perlu didorong.`)}</T></div></div>
-          <div style={{ flex: .95, minWidth: 0 }}>
-            <table className="pz-tb s pz-rapat"><colgroup><col style={{ width: '38%' }} /><col style={{ width: '16%' }} /><col /><col style={{ width: '17%' }} /></colgroup>
-              <thead><tr><th>Penjual</th><th>Tipe</th><th>Unit</th><th>Nilai</th></tr></thead>
-              <tbody>{PJ.orang.slice(0, 10).map(o => <tr key={o.tipe + o.nama}><td className="kiri" style={{ wordBreak: 'break-word' }}><b>{o.nama}</b></td><td className="kiri">{o.tipe === 'agent' ? 'Agent' : 'In-house'}</td>
-                <td className="kiri"><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ display: 'flex', height: 10, width: Math.max(4, (o.mkt + o.non) / mxO * 90), borderRadius: 3, overflow: 'hidden' }}>
-                  <div style={{ flex: o.mkt, background: G }} /><div style={{ flex: o.non, background: '#C9A44C' }} /></div><b>{o.mkt + o.non}</b><span className="pz-sub" style={{ fontSize: 10.5 }}>{o.mkt} / {o.non}</span></div></td>
-                <td>{rpM(o.nilai)}</td></tr>)}</tbody></table>
-            <div className="pz-sub" style={{ fontSize: 10.5, display: 'flex', gap: 12, alignItems: 'center', marginTop: 4 }}>
-              <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: G, marginRight: 4 }} />dari lead marketing</span>
-              <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#C9A44C', marginRight: 4 }} />non-marketing</span>
-              {PJ.orang.length > 10 && <span>· +{PJ.orang.length - 10} penjual lain</span>}</div></div></div>
-        <div className="pz-sub" style={{ fontSize: 9, lineHeight: 1.3 }}>Penjualan = transaksi Booking di CRM sejak {sejak}, status terakhir per lead+unit (Batal tidak dihitung; Reserved belum diakui). Lead marketing = iklan & kanal digital, campaign, input Marcom, walk in dari iklan/banner/spanduk, walk in atau lead tanpa keterangan sumber. Agent = akun lead agent, sales eksternal, atau nama penjual di luar akun sales CRM.</div></>) });
+              <Kartu cls="emas" l="Berjalan dari lead marketing" v={`${TS.mktJl} dari ${TS.jl}`} s={`in-house ${IH.mktJl} · agent ${AG.mktJl}`} />
+              <Kartu l="Batal" v={`${TS.batal} (${persen(TS.batal, TS.n)}%)`} s={`in-house ${IH.batal} dari ${IH.n} · agent ${AG.batal} dari ${AG.n}`} />
+              <Kartu l="Reserved (belum Booking)" v={TS.rv} s={`in-house ${IH.rv} · agent ${AG.rv}`} /></div>
+            <div className="pz-ins" style={{ fontSize: 12.5 }}><T k={KT('mkt.jual.ins2')}>{`Dari ${TS.n} transaksi ${tahunIni}, sales in-house menyumbang ${IH.n} (${persen(IH.n, TS.n)}%) dan agent ${AG.n} (${persen(AG.n, TS.n)}%). ` +
+              `Tingkat batal in-house ${persen(IH.batal, IH.n)}% vs agent ${persen(AG.batal, AG.n)}%. ` +
+              `${TS.mkt} transaksi (${persen(TS.mkt, TS.n)}%) berasal dari lead marketing — ${IH.mkt} lewat sales in-house, ${AG.mkt} lewat agent.`}</T></div></div>
+          <div style={{ flex: .8, minWidth: 0 }}>
+            <table className="pz-tb s pz-rapat"><colgroup><col style={{ width: '38%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '17%' }} /></colgroup>
+              <thead style={{ fontSize: 10 }}><tr><th>Penjual</th><th>Tipe</th><th>Transaksi</th><th>Nilai jalan</th></tr></thead>
+              <tbody>{orang.slice(0, 10).map(o => <tr key={o.tipe + o.nama}><td className="kiri" style={{ wordBreak: 'break-word' }}><b>{o.nama}</b></td><td className="kiri">{o.tipe === 'agent' ? 'Agent' : 'In-house'}</td>
+                <td className="kiri"><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ display: 'flex', height: 10, width: Math.max(4, o.n / mxO * 80), borderRadius: 3, overflow: 'hidden' }}>
+                  <div style={{ flex: o.jl, background: G }} /><div style={{ flex: o.batal, background: R }} /><div style={{ flex: Math.max(0, o.n - o.jl - o.batal), background: '#C9A44C' }} /></div>
+                  <b>{o.n}</b><span className="pz-sub" style={{ fontSize: 10.5 }}>{[o.jl ? o.jl + ' jalan' : '', o.batal ? o.batal + ' batal' : '', o.mkt ? o.mkt + ' mkt' : ''].filter(Boolean).join(' · ')}</span></div></td>
+                <td>{o.nilai ? rpM(o.nilai) : '—'}</td></tr>)}</tbody></table>
+            <div className="pz-sub" style={{ fontSize: 10.5, display: 'flex', gap: 12, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+              <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: G, marginRight: 4 }} />masih berjalan</span>
+              <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: R, marginRight: 4 }} />batal</span>
+              <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#C9A44C', marginRight: 4 }} />Reserved</span>
+              <span>· mkt = dari lead marketing</span>{orang.length > 10 && <span>· +{orang.length - 10} penjual lain</span>}</div></div></div>
+        <div className="pz-sub" style={{ fontSize: 9, lineHeight: 1.3 }}>Transaksi = baris Laporan Penjualan {tahunIni} (Reserved/Booking, termasuk yang kemudian batal) — sama dengan slide penjualan {tahunIni} vs tahun lalu. Lead marketing = iklan & kanal digital, campaign, input Marcom, walk in dari iklan/banner/spanduk, walk in atau lead tanpa keterangan sumber. Agent = akun lead agent, sales eksternal, atau nama penjual di luar akun sales CRM.</div></>) });
     }
+
     // 7.2 Biaya & hasil per bulan
     // Bulan sebelum biaya tercatat digabung satu baris (atau per kuartal bila biaya belum pernah tercatat) agar tabel muat satu slide
     const BL0 = MK.bulan.filter(b => b.biaya || b.lead || b.booking);
