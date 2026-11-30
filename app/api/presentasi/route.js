@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { hitungVisitor, siapkanJanjian } from '@/lib/janjian';
 import { bolehPresentasi } from '@/lib/presentasi';
+import { ringkasMarketing } from '@/lib/presentasi-marketing';
 
 export const dynamic = 'force-dynamic';
 
@@ -191,5 +192,8 @@ export async function GET(req) {
     }
   } catch (e) { prospekBulan = []; }
   delete visitor._rows;
-  return Response.json({ project: pj, today, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan });
+  // Sisi marketing (iklan, kanal, campaign, konten, website, serah terima ke sales) — periode mengikuti 'sejak' presentasi (default 1 Jan)
+  let marketing = null;
+  try { marketing = await ringkasMarketing(sql, pj, dari); } catch (e) { console.error('presentasi marketing', e); }
+  return Response.json({ project: pj, today, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan, marketing });
 }

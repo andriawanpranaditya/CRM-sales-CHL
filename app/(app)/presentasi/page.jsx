@@ -598,6 +598,153 @@ function slideProyek(P, dari) {
         <Kartu l={promo.mulai ? 'Booking sejak promo' : `Booking ${tahunIni}`} v={bookSejak.length} s={`${rpM(bookSejak.reduce((a, r) => a + (Number(r.harga) || 0), 0))}`} /></div>
         <div className="pz-ins"><T k={KT("catatan4")}>{(V.offline || 0) >= (V.janji || 0) ? <>Media offline menghasilkan kunjungan terbanyak — hadiah promo paling efektif dipakai sebagai <b>alasan datang ke lokasi</b>.</> : <>Janji temu menjadi sumber kunjungan utama — promo dipakai sebagai <b>undangan kunjungan weekend</b> untuk lead Warm/Hot.</>}</T></div></div></div></>) });
 
+  // 7.1–7.5 · Sisi MARKETING: biaya iklan, kanal, campaign & promosi, konten & website, serah terima Marcom → sales (sejak tanggal 'sejak' presentasi)
+  const MK = pr.marketing;
+  if (MK && MK.total && (MK.total.lead || MK.total.biaya)) {
+    const TT = MK.total, BAB = '6 · Marketing & promosi';
+    const rpK = n => !n ? '—' : n >= 1e9 ? rpM(n) : n >= 1e6 ? 'Rp' + (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : 'Rp' + Math.round(n / 1e3).toLocaleString('id-ID') + ' rb';
+    const bagi = (a, b) => b ? a / b : 0;
+    const namaB = b => BLN[Number(b.slice(5, 7)) - 1] + ' ' + b.slice(2, 4);
+    const promoB = b => promo.mulaiGrandRewards && b >= promo.mulaiGrandRewards.slice(0, 7) && (!promo.selesai || b <= promo.selesai.slice(0, 7)) ? (promo.nama || 'Promo').split(',').pop().trim()
+      : promo.mulai && b >= promo.mulai.slice(0, 7) && (!promo.selesai || b <= promo.selesai.slice(0, 7)) ? (promo.nama || 'Promo berjalan')
+      : promo.mulaiDampak && b >= promo.mulaiDampak.slice(0, 7) ? 'Promo hadiah' : '—';
+    const sejak = `${tglPendek(MK.mulai)} ${MK.mulai.slice(0, 4)}`;
+    const bB = MK.bulanBiayaPertama, sejakBiaya = bB ? namaBln(bB) : null; // rasio biaya hanya dari bulan yang biayanya tercatat
+    const rasio = bagi(TT.biaya, TT.nilaiB);
+    // 7.1 Biaya & hasil per bulan
+    // Bulan sebelum biaya tercatat digabung satu baris (atau per kuartal bila biaya belum pernah tercatat) agar tabel muat satu slide
+    const BL0 = MK.bulan.filter(b => b.biaya || b.lead || b.booking);
+    const gabungB = (arr, label) => ({ bulan: arr[0].bulan, label, promoL: [...new Set(arr.map(b => promoB(b.bulan)))].join(' / '), biaya: 0,
+      ...Object.fromEntries(['lead', 'l2', 'datang', 'booking', 'nilai'].map(k => [k, arr.reduce((a, b) => a + (b[k] || 0), 0)])) });
+    let BL = BL0;
+    if (BL0.length > 6) {
+      const pra = BL0.filter(b => !b.biaya && (!bB || b.bulan < bB)), pasca = BL0.filter(b => !pra.includes(b));
+      if (pra.length > 1 && bB) BL = [gabungB(pra, `${BLN[Number(pra[0].bulan.slice(5, 7)) - 1]} – ${namaB(pra[pra.length - 1].bulan)}`), ...pasca];
+      else if (!bB) { const q = {}; BL0.forEach(b => { const k = b.bulan.slice(0, 4) + '-Q' + Math.ceil(Number(b.bulan.slice(5, 7)) / 3); (q[k] = q[k] || []).push(b); });
+        BL = Object.values(q).map(a => a.length > 1 ? gabungB(a, `${BLN[Number(a[0].bulan.slice(5, 7)) - 1]} – ${namaB(a[a.length - 1].bulan)}`) : a[0]); }
+    }
+    const rapat = BL.length > 6;
+    const cpqlB = BL.filter(b => b.l2 && b.biaya).map(b => ({ b, v: b.biaya / b.l2 })).sort((x, y) => x.v - y.v);
+    out.push({ judul: 'Marketing: biaya & hasil', isi: L(BAB, '7.1', <>
+      <h2><T k={KT('mkt.judul1b')}>{`Sejak ${sejak}: ${TT.lead} lead marketing, ${TT.l2} berkualitas & ${TT.booking} Booking (${rpM(TT.nilai)})` + (bB ? ` — biaya sejak ${sejakBiaya} ${rpM(TT.biaya)}, ${(rasio * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% dari nilai Booking` : '')}</T></h2>
+      <div className="pz-k4">
+        <Kartu l="Lead marketing" v={TT.lead} s={`dari ${TT.leadSemua} lead masuk sejak ${sejak}`} />
+        <Kartu l="Lead berkualitas" v={`${TT.l2} (${persen(TT.l2, TT.lead)}%)`} s={`${TT.datang} datang ke lokasi`} />
+        <Kartu l="Booking dari marketing" v={TT.booking} s={`${rpM(TT.nilai)}${MK.bookingNonMkt ? ` · +${MK.bookingNonMkt} Booking non-marketing` : ''}`} />
+        <Kartu cls="emas" l={bB ? `Biaya sejak ${sejakBiaya}` : 'Biaya marketing'} v={rpM(TT.biaya)} s={bB ? `per lead ${rpK(bagi(TT.biaya, TT.leadB))} · per lead berkualitas ${rpK(bagi(TT.biaya, TT.l2B))} · per Booking ${rpK(bagi(TT.biaya, TT.bookingB))}` : 'belum ada biaya iklan yang tercatat'} /></div>
+      <table className="pz-tb s cmp pz-rapat" style={rapat ? { fontSize: 11.5 } : undefined}><thead><tr><th>Bulan</th><th>Promo berjalan</th><th>Biaya</th><th>Lead</th><th>Berkualitas</th><th>Datang</th><th>Booking</th><th>Per lead</th><th>Per lead berkualitas</th><th>Per Booking</th></tr></thead>
+        <tbody>{BL.map(b => <tr key={b.bulan}><td className="kiri"><b>{b.label || namaB(b.bulan)}</b>{!b.label && b.bulan === hariIni().slice(0, 7) ? <span className="pz-th2">s.d. {tglPendek(MK.sampai)}</span> : null}</td><td className="kiri">{b.promoL || promoB(b.bulan)}</td>
+          <td>{b.biaya ? rpK(b.biaya) : <span className="pz-sub" style={{ fontSize: 10.5 }}>belum tercatat</span>}</td><td>{b.lead}</td><td>{b.l2} <span className="pz-sub" style={{ fontSize: 10.5 }}>({persen(b.l2, b.lead)}%)</span></td><td>{b.datang}</td><td><b>{b.booking}</b></td>
+          <td>{b.biaya ? rpK(bagi(b.biaya, b.lead)) : '—'}</td><td style={cpqlB[0]?.b === b && BL.length > 1 ? { color: G, fontWeight: 700 } : undefined}>{b.biaya ? rpK(bagi(b.biaya, b.l2)) : '—'}</td><td>{b.biaya && b.booking ? rpK(b.biaya / b.booking) : '—'}</td></tr>)}
+          <tr className="t"><td className="kiri">Total</td><td /><td>{rpK(TT.biaya)}</td><td>{TT.lead}</td><td>{TT.l2}</td><td>{TT.datang}</td><td>{TT.booking}</td><td>{rpK(bagi(TT.biaya, TT.leadB))}</td><td>{rpK(bagi(TT.biaya, TT.l2B))}</td><td>{rpK(bagi(TT.biaya, TT.bookingB))}</td></tr></tbody></table>
+      <div className="pz-row" style={{ gap: 12 }}>
+        <div className="pz-ins" style={{ flex: 1, fontSize: rapat ? 11.5 : 12.5, padding: rapat ? '8px 12px' : undefined }}><T k={KT('mkt.ins1')}>{cpqlB.length > 1 ? <>Biaya per lead berkualitas paling efisien di <b>{namaB(cpqlB[0].b.bulan)}</b> ({rpK(cpqlB[0].v)}), paling mahal di <b>{namaB(cpqlB[cpqlB.length - 1].b.bulan)}</b> ({rpK(cpqlB[cpqlB.length - 1].v)}). </> : null}
+          Rata-rata lead marketing butuh <b>{TT.hariMedian ?? '—'} hari</b> dan <b>{TT.fuMedian ?? '—'}× follow up</b> sampai Booking — hasil iklan bulan ini baru terlihat di penjualan 1–2 bulan berikutnya.</T></div>
+        <div className="pz-ins" style={{ flex: 1, fontSize: rapat ? 11.5 : 12.5, padding: rapat ? '8px 12px' : undefined }}><T k={KT('mkt.ins1c')}>{(bB ? `Biaya iklan tercatat di CRM sejak ${sejakBiaya}; sejak itu biaya marketing ${(rasio * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% dari nilai Booking marketing (${rpM(TT.nilaiB)}). ` : 'Biaya iklan belum tercatat di CRM — rasio biaya belum bisa dihitung. ') + (MK.bookingNonMkt ? `${MK.bookingNonMkt} Booking lain berasal dari referral, agent & jaringan sales (tidak dihitung sebagai hasil marketing).` : '')}</T></div></div>
+      <div className="pz-sub" style={{ fontSize: 9, lineHeight: 1.3 }}>Lead marketing = diinput Marcom, punya campaign, sumber kanal digital, atau walk in yang tahu dari kanal marketing/media offline. Berkualitas = pernah Warm/Hot/janji temu/visit/transaksi atau walk in. Biaya = belanja iklan Meta & Google (data API/entri Marcom) + biaya berulang media offline per bulan; rasio biaya hanya dari bulan yang biayanya tercatat. Booking dihitung di tanggal Booking, status terakhir.</div></>) });
+
+    // 7.2 Kanal
+    const KN = MK.kanal || [];
+    const digital = k => !/offline|walk in|pameran/i.test(k.kanal); // walk in & media offline otomatis berkualitas (sudah datang) → tidak dibandingkan
+    const kq = KN.filter(k => k.lead >= 5 && digital(k));
+    const terbaikQ = [...kq].sort((a, b) => b.l2 / b.lead - a.l2 / a.lead)[0], terlemahQ = [...kq].sort((a, b) => a.l2 / a.lead - b.l2 / b.lead)[0];
+    KN.forEach(k => { k.cpl = k.biaya && k.leadB ? k.biaya / k.leadB : 0; k.cpql = k.biaya && k.l2B ? k.biaya / k.l2B : 0; k.cpb = k.biaya && k.bookingB ? k.biaya / k.bookingB : 0; });
+    const berbayar = KN.filter(k => k.cpql && digital(k)), murah = [...berbayar].sort((a, b) => a.cpql - b.cpql)[0], mahal = [...berbayar].sort((a, b) => b.cpql - a.cpql)[0];
+    const mxL = Math.max(1, ...KN.map(k => k.lead));
+    out.push({ judul: 'Marketing: kanal', isi: L(BAB, '7.2', <>
+      <h2><T k={KT('mkt.judul2')}>{terbaikQ ? `Kanal digital: ${terbaikQ.kanal} menghasilkan lead paling berkualitas (${persen(terbaikQ.l2, terbaikQ.lead)}%)${murah ? `; biaya per lead berkualitas termurah di ${murah.kanal} (${rpK(murah.cpql)})` : ''}` : `Sebaran lead marketing per kanal sejak ${sejak}`}</T></h2>
+      <table className="pz-tb s cmp"><colgroup><col style={{ width: '21%' }} /><col style={{ width: '14%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} /><col /></colgroup>
+        <thead><tr><th>Kanal</th><th>Lead</th><th>Kualitas</th><th>Datang</th><th>Booking</th><th>Biaya</th><th>Per lead</th><th>Per lead kualitas</th><th>Per Booking</th></tr></thead>
+        <tbody>{KN.map(k => <tr key={k.kanal}><td className="kiri"><b>{k.kanal}</b></td>
+          <td className="kiri"><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ height: 10, borderRadius: 3, background: '#9DB8AC', width: Math.max(3, k.lead / mxL * 70) }} />{k.lead}</div></td>
+          <td style={terbaikQ === k ? { color: G, fontWeight: 700 } : terlemahQ === k && kq.length > 1 ? { color: R, fontWeight: 700 } : undefined}>{k.l2} ({persen(k.l2, k.lead)}%)</td>
+          <td>{k.datang}</td><td><b>{k.booking}</b></td><td>{k.biaya ? rpK(k.biaya) : <span className="pz-sub">tanpa biaya</span>}</td>
+          <td>{k.cpl ? rpK(k.cpl) : '—'}</td><td style={murah === k ? { color: G, fontWeight: 700 } : mahal === k && berbayar.length > 1 ? { color: R, fontWeight: 700 } : undefined}>{k.cpql ? rpK(k.cpql) : '—'}</td>
+          <td>{k.cpb ? rpK(k.cpb) : '—'}</td></tr>)}</tbody></table>
+      <div className="pz-row" style={{ gap: 12 }}>
+        <div className="pz-ins" style={{ flex: 1, fontSize: 12.5 }}><b>Membaca tabel</b><br /><T k={KT('mkt.ins2')}>{[
+          terbaikQ && terlemahQ && terbaikQ !== terlemahQ ? `Kualitas lead ${terbaikQ.kanal} ${persen(terbaikQ.l2, terbaikQ.lead)}% vs ${terlemahQ.kanal} ${persen(terlemahQ.l2, terlemahQ.lead)}% — kanal dengan lead banyak belum tentu menghasilkan kunjungan.` : '',
+          mahal && murah && mahal !== murah ? `Satu lead berkualitas dari ${mahal.kanal} ${rpK(mahal.cpql)}, ${(mahal.cpql / (murah.cpql)).toLocaleString('id-ID', { maximumFractionDigits: 1 })}× lebih mahal dari ${murah.kanal}.` : ''].filter(Boolean).join(' ')}</T></div>
+        <div className="pz-ins" style={{ flex: 1, fontSize: 12.5 }}><b>Media offline</b><br /><T k={KT('mkt.ins2b')}>{(() => { const o = KN.find(k => /offline/i.test(k.kanal)); return o ? `${o.lead} walk in datang karena banner/billboard (${o.booking} Booking)${o.biaya ? ` dengan biaya tercatat ${rpK(o.biaya)}` : ''} — kanal ini menghasilkan kunjungan langsung, jadi dinilai dari walk in, bukan klik.` : 'Belum ada walk in yang tercatat datang karena banner/billboard — pastikan sales mengisi kolom "tahu dari mana" saat input walk in.'; })()}</T></div></div>
+      <div className="pz-sub" style={{ fontSize: 9.5 }}>Kanal ditentukan dari platform campaign, sumber lead, dan info "tahu dari mana" pada walk in (contoh: walk in yang tahu dari Google Ads dihitung ke Google Ads). Biaya Meta mencakup iklan Facebook & Instagram; biaya per lead hanya dari bulan yang biaya kanalnya tercatat. Warna hijau/merah hanya membandingkan kanal digital; walk in & media offline selalu berkualitas karena konsumen sudah datang.</div></>) });
+
+    // 7.3 Campaign & promosi
+    const TJ = (MK.tujuan || []).filter(t => t.biaya || t.lead);
+    const CP = (MK.campaign || []).filter(c => c.biaya || c.lead).slice(0, 7);
+    const cpqlRata = bagi(TT.biayaIklan, MK.campaign.reduce((a, c) => a + (c.platform && !/offline/i.test(c.platform) ? c.l2 : 0), 0));
+    const saran = c => /awareness|engagement/i.test(c.tujuan) && !c.lead ? ['Ukur via walk in', '#8A5F14']
+      : c.booking && (!c.l2 || c.biaya / c.l2 <= cpqlRata * 1.2) ? ['Naikkan', G]
+      : c.lead >= 5 && persen(c.l2, c.lead) < persen(TT.l2, TT.lead) / 2 ? ['Perbaiki target', R]
+      : c.biaya && !c.l2 ? ['Evaluasi', R] : ['Pantau', '#5B6E66'];
+    const tjNama = t => ({ promo: 'Promo', leads: 'Cari lead', awareness: 'Awareness', engagement: 'Engagement', traffic: 'Traffic', event: 'Event' }[t] || t);
+    const pr0 = TJ.find(t => t.tujuan === 'promo'), ld0 = TJ.find(t => t.tujuan === 'leads');
+    out.push({ judul: 'Marketing: campaign & promosi', isi: L(BAB, '7.3', <>
+      <h2><T k={KT('mkt.judul3')}>{pr0 && ld0 && pr0.l2 && ld0.l2 ? `Campaign promo: ${pr0.lead} lead, ${pr0.booking} Booking, ${rpK(pr0.biaya / pr0.l2)} per lead berkualitas — dibanding campaign cari lead ${rpK(ld0.biaya / ld0.l2)}` : `${(MK.campaign || []).length} campaign berjalan sejak ${sejak}: hasil per tujuan & per campaign`}</T></h2>
+      <div className="pz-row" style={{ flex: 1, gap: 14 }}>
+        <div style={{ flex: .95, minWidth: 0 }} className="pz-col">
+          <table className="pz-tb s cmp pz-rapat" style={{ fontSize: 12 }}><colgroup><col style={{ width: '21%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} /><col style={{ width: '16%' }} /><col style={{ width: '17%' }} /><col /></colgroup>
+            <thead><tr><th>Tujuan</th><th>Biaya</th><th>Lead</th><th>Kualitas</th><th>Booking</th><th>Per lead kualitas</th></tr></thead>
+            <tbody>{TJ.map(t => <tr key={t.tujuan}><td className="kiri"><b>{tjNama(t.tujuan)}</b><span className="pz-th2">{t.campaign} campaign</span></td><td>{rpK(t.biaya)}</td><td>{t.lead}</td><td>{t.l2}</td><td><b>{t.booking}</b></td><td>{t.l2 ? rpK(t.biaya / t.l2) : '—'}</td></tr>)}</tbody></table>
+          <div className="pz-ins" style={{ fontSize: 12 }}><b>Promosi yang dijalankan</b><br /><T k={KT('mkt.ins3')}>{`${promo.nama ? `Promo ${promo.nama}` : 'Promo berjalan'} dipakai sebagai materi iklan${pr0 ? ` (${pr0.campaign} campaign promo, ${rpK(pr0.biaya)})` : ''}. ` + (pr0 && ld0 && pr0.l2 && ld0.l2 ? (pr0.biaya / pr0.l2 <= ld0.biaya / ld0.l2 ? 'Iklan bermateri promo menghasilkan lead berkualitas lebih murah — hadiah memberi alasan konsumen menanggapi.' : 'Iklan bermateri promo belum lebih efisien dari iklan cari lead biasa — promo lebih kuat dipakai sales sebagai alasan closing & kunjungan daripada sebagai pembuka iklan.') : '')}</T></div>
+          {MK.tanpaCampaign > 0 && <div className="pz-sub" style={{ fontSize: 11 }}>{MK.tanpaCampaign} lead marketing{bB ? ` sejak ${sejakBiaya}` : ''} ({persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead)}%) belum bertanda campaign — biayanya tidak bisa dikaitkan ke hasil.</div>}</div>
+        <div style={{ flex: 1.2, minWidth: 0 }}>
+          <table className="pz-tb s cmp pz-rapat" style={{ fontSize: 12 }}><colgroup><col style={{ width: '27%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '13%' }} /><col /></colgroup>
+            <thead><tr><th>Campaign</th><th>Biaya</th><th>Lead</th><th>Kualitas</th><th>Booking</th><th>Per lead kualitas</th><th>Saran</th></tr></thead>
+            <tbody>{CP.map(c => { const [sr, w] = saran(c); return <tr key={c.nama}><td className="kiri" style={{ wordBreak: 'break-word' }}><b>{c.nama}</b><span className="pz-th2">{tjNama(c.tujuan)} · {c.platform || '-'}</span></td>
+              <td>{rpK(c.biaya)}</td><td>{c.lead}</td><td>{c.l2}</td><td><b>{c.booking}</b></td><td>{c.l2 ? rpK(c.biaya / c.l2) : '—'}</td><td style={{ color: w, fontWeight: 700, fontSize: 11 }}>{sr}</td></tr>; })}</tbody></table>
+          <div className="pz-sub" style={{ fontSize: 9.5 }}>Kualitas = lead berkualitas. Saran otomatis: "Naikkan" bila sudah menghasilkan Booking dengan biaya per lead berkualitas ≤ rata-rata ({rpK(cpqlRata)}); "Perbaiki targeting" bila kualitas lead di bawah setengah rata-rata; "Evaluasi" bila berbiaya tanpa lead berkualitas.</div></div></div></>) });
+
+    // 7.4 Konten organik & website (bila datanya ada)
+    const KO = MK.konten, WB = MK.web;
+    if ((KO && KO.n) || WB) {
+      const fol = KO?.follower;
+      out.push({ judul: 'Marketing: konten & website', isi: L(BAB, '7.4', <>
+        <h2><T k={KT('mkt.judul4')}>{[KO?.n ? `${KO.n} konten tayang sejak ${sejak} menjangkau ${KO.reach.toLocaleString('id-ID')} akun` : '', fol?.awal ? `follower ${fol.kini >= fol.awal ? '+' : ''}${(fol.kini - fol.awal).toLocaleString('id-ID')}` : '', WB ? `website ${WB.sesi.toLocaleString('id-ID')} kunjungan` : ''].filter(Boolean).join('; ')}</T></h2>
+        <div className="pz-k4">
+          {KO?.n ? <Kartu l="Konten tayang" v={KO.n} s={KO.perBulan.filter(b => b.n).map(b => `${namaB(b.bulan)} ${b.n}`).join(' · ')} /> : null}
+          {KO?.n ? <Kartu l="Jangkauan & interaksi" v={KO.reach.toLocaleString('id-ID')} s={`${KO.interaksi.toLocaleString('id-ID')} interaksi · engagement ${(KO.er * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`} /> : null}
+          {fol ? <Kartu l="Follower Instagram" v={fol.kini.toLocaleString('id-ID')} s={fol.awal ? `${fol.kini - fol.awal >= 0 ? '+' : ''}${(fol.kini - fol.awal).toLocaleString('id-ID')} sejak ${sejak}` : 'tarikan terakhir'} /> : null}
+          {WB ? <Kartu cls="emas" l="Website" v={WB.sesi.toLocaleString('id-ID')} s={`${WB.konversi.toLocaleString('id-ID')} aksi (form/WA) · SEO ${WB.klikSeo.toLocaleString('id-ID')} klik dari ${WB.tayangSeo.toLocaleString('id-ID')} tayang`} /> : null}</div>
+        <div className="pz-row" style={{ flex: 1, gap: 14 }}>
+          {KO?.n ? <div style={{ flex: 1, minWidth: 0 }}><table className="pz-tb s cmp pz-rapat"><thead><tr><th>Format konten</th><th>Jumlah</th><th>Rata-rata jangkauan</th><th>Engagement</th></tr></thead>
+            <tbody>{KO.perFormat.slice(0, 5).map(f => <tr key={f.format}><td className="kiri"><b>{f.format}</b></td><td>{f.n}</td><td>{Math.round(f.reach / f.n).toLocaleString('id-ID')}</td><td>{f.reach ? (f.interaksi / f.reach * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%' : '—'}</td></tr>)}</tbody></table>
+            <table className="pz-tb s pz-rapat" style={{ marginTop: 8 }}><thead><tr><th>Konten jangkauan tertinggi</th><th>Tayang</th><th>Jangkauan</th></tr></thead>
+              <tbody>{KO.top.slice(0, 3).map((k, i) => <tr key={i}><td className="kiri">{String(k.topik || '-').slice(0, 60)}<span className="pz-th2">{k.format}</span></td><td>{tglPendek(k.tgl)}</td><td>{k.reach.toLocaleString('id-ID')}</td></tr>)}</tbody></table></div> : null}
+          {WB ? <div style={{ flex: 1, minWidth: 0 }}><table className="pz-tb s cmp pz-rapat"><colgroup><col style={{ width: '58%' }} /><col style={{ width: '24%' }} /><col /></colgroup><thead><tr><th>Sumber kunjungan website</th><th>Kunjungan</th><th>Aksi</th></tr></thead>
+            <tbody>{WB.sumber.map(s => <tr key={s.source_medium}><td className="kiri" style={{ wordBreak: 'break-all' }}>{s.source_medium}</td><td>{s.sessions.toLocaleString('id-ID')}</td><td>{s.key_events}</td></tr>)}</tbody></table>
+            {WB.kueri?.length > 0 && <table className="pz-tb s pz-rapat" style={{ marginTop: 8 }}><thead><tr><th>Kata kunci Google teratas</th><th>Klik</th><th>Tayang</th></tr></thead>
+              <tbody>{WB.kueri.slice(0, 4).map(q => <tr key={q.query}><td className="kiri">{q.query}</td><td>{q.clicks}</td><td>{q.impressions.toLocaleString('id-ID')}</td></tr>)}</tbody></table>}</div> : null}
+          <div className="pz-ins" style={{ flex: .7, fontSize: 12 }}><b>Catatan</b><br /><T k={KT('mkt.ins4')}>{[KO?.perFormat?.length > 1 ? `${KO.perFormat[0].format} paling luas jangkauannya — jadikan format utama materi promo.` : '',
+            KO?.n ? (KO.leadKonten ? `${KO.leadKonten} lead tercatat berasal dari konten tertentu.` : 'Belum ada lead yang ditandai berasal dari konten tertentu — kode konten perlu dipakai di link bio & pesan WA agar konten bisa dinilai sampai penjualan.') : '',
+            WB ? `Website menghasilkan ${WB.konversi.toLocaleString('id-ID')} aksi kontak; ${WB.klikSeo.toLocaleString('id-ID')} kunjungan datang dari pencarian Google tanpa biaya iklan.` : ''].filter(Boolean).join(' ')}</T></div></div></>) });
+    }
+
+    // 7.5 Serah terima Marcom → sales: di mana lead hilang + rekomendasi gabungan sales & marketing
+    const SR = MK.serah || {};
+    if (SR.marcom) {
+      const merespon = SR.marcom - SR.tanpaRespon;
+      const tahap = [['Lead masuk Marcom', SR.marcom, 'diinput tim Marcom'], ['Merespon Marcom', merespon, `${persen(SR.respon1, SR.marcom)}% merespon ≤1 hari`], ['Dioper ke sales', SR.dioper, 'Marcom hanya mengoper yang membalas'],
+        ['Membalas sales', SR.membalas, 'setelah dioper'], ['Berkualitas', SR.l2, 'Warm/Hot/janji temu'], ['Datang', SR.datang, 'visit / walk in'], ['Booking', SR.booking, 'status terakhir']];
+      let jatuh = null; for (let i = 1; i < tahap.length; i++) { const p = 1 - bagi(tahap[i][1], tahap[i - 1][1]); if (tahap[i - 1][1] >= 5 && (!jatuh || p > jatuh.p)) jatuh = { i, p }; }
+      const rek = [];
+      if (murah && mahal && murah !== mahal && mahal.cpql >= 1.5 * murah.cpql) rek.push(`Geser sebagian anggaran dari ${mahal.kanal} ke ${murah.kanal}: biaya per lead berkualitas ${rpK(mahal.cpql)} vs ${rpK(murah.cpql)}.`);
+      if (jatuh) rek.push(`Titik bocor terbesar: ${tahap[jatuh.i - 1][0].toLowerCase()} → ${tahap[jatuh.i][0].toLowerCase()} (${Math.round(jatuh.p * 100)}% hilang). ${jatuh.i === 3 ? 'Sales wajib menyapa dalam 5 menit di percakapan yang sama dengan Marcom.' : jatuh.i === 1 ? 'Template sambutan & form nama–domisili–budget dikirim otomatis begitu lead masuk.' : jatuh.i >= 5 ? 'Undangan kunjungan weekend dengan promo sebagai alasan datang.' : 'Follow up wajib hari 1-2-3-5-7 dengan rekomendasi pesan dari CRM.'}`);
+      if (MK.tanpaCampaign && persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead) >= 15) rek.push(`Tandai campaign di semua lead (${persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead)}% belum bertanda) agar biaya per Booking setiap iklan terukur.`);
+      rek.push(`Laporan bulanan sales & marketing memakai satu angka: biaya per lead berkualitas dan biaya per Booking per kanal — target ≤ ${rpK(bagi(TT.biaya, TT.l2B))} per lead berkualitas (rata-rata saat ini).`);
+      out.push({ judul: 'Marketing → sales', isi: L(BAB, '7.5', <>
+        <h2><T k={KT('mkt.judul5')}>{`Dari ${SR.marcom} lead Marcom, ${SR.dioper} dioper ke sales dan ${SR.booking} Booking${jatuh ? ` — kebocoran terbesar di tahap ${tahap[jatuh.i - 1][0].toLowerCase()} → ${tahap[jatuh.i][0].toLowerCase()}` : ''}`}</T></h2>
+        <div className="pz-funnel" style={{ gridTemplateColumns: 'repeat(7,1fr)' }}>{tahap.map(([l, v, ket], i) => <div key={l} className="f" style={jatuh?.i === i ? { borderColor: R, boxShadow: `0 0 0 1px ${R}` } : undefined}><span>{l}</span><b>{v || 0}</b>
+          <em>{i ? `${persen(v, tahap[i - 1][1])}% dari tahap sebelumnya` : ket}</em></div>)}</div>
+        <div className="pz-row" style={{ flex: 1, gap: 14 }}>
+          <div className="pz-col" style={{ flex: .8, gap: 8 }}>
+            <div className="pz-k3" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <Kartu l="Respon ≤ 1 hari" v={`${persen(SR.respon1, SR.marcom)}%`} s={`${SR.respon3} dalam 2–3 hari · ${SR.tanpaRespon} tidak merespon`} />
+              <Kartu l="Lead → Booking" v={TT.hariMedian != null ? `${TT.hariMedian} hari` : '—'} s={`median ${TT.fuMedian ?? '—'}× follow up sebelum Booking`} /></div>
+            <div className="pz-ins" style={{ fontSize: 12 }}><T k={KT('mkt.ins5')}>{`Masalah lead bukan hanya di iklan: ${persen(SR.dioper - SR.membalas, SR.dioper)}% lead yang sudah membalas Marcom diam lagi setelah dioper ke sales. Perbaikan di serah terima memberi tambahan Booking tanpa menambah biaya iklan.`}</T></div></div>
+          <div className="pz-box" style={{ flex: 1.2 }}><b>Rekomendasi sales & marketing</b><ol className="pz-ol">{rek.slice(0, 4).map((x, i) => <li key={i}><T k={KT('mkt.rek' + i)}>{x}</T></li>)}</ol></div></div></>) });
+    }
+  }
+
   // 8 · Langkah ke depan
   const langkah = [];
   if (promo.programPermai) langkah.push([`Luncurkan program ${PROGRAM_PERMAI.nama} — cicil bertahap hingga 20 tahun`, [
