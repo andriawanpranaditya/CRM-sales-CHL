@@ -98,7 +98,7 @@ function PriceListIsi({ plv }) {
     groups.forEach(g => { const w = X[g.to + 1] - X[g.from]; garis(X[g.from], y, w, HH, fillCol(g.from)); teksTengah(g.h, X[g.from], y, w, HH);
       for (let i = g.from; i <= g.to; i++) { garis(X[i], y + HH, L[i], HH, fillCol(i)); teksTengah(cols[i].h, X[i], y + HH, L[i], HH); } });
     y += HH * 2; doc.setFont('helvetica', 'normal');
-    rows.forEach(r0 => { const r = Array.isArray(r0) ? r0 : r0.r; doc.setFont('helvetica', r0.b ? 'bold' : 'normal'); if (r0.warna) doc.setTextColor(...r0.warna); else doc.setTextColor(20);
+    rows.forEach(r1 => { const r0 = Array.isArray(r1) ? { r: r1 } : r1, r = r0.r; doc.setFont('helvetica', r0.b ? 'bold' : 'normal'); if (r0.warna) doc.setTextColor(...r0.warna); else doc.setTextColor(20);
       r.forEach((v, i) => { garis(X[i], y, L[i], RH, r0.fill); const al = (r0.al && r0.al[i]) || cols[i].a || 'c';
       doc.text(String(v), al === 'r' ? X[i + 1] - 1.2 : al === 'l' ? X[i] + 1.2 : X[i] + L[i] / 2, y + RH * 0.68, { align: al === 'r' ? 'right' : al === 'l' ? 'left' : 'center' }); }); y += RH; });
     doc.setTextColor(20); doc.setFont('helvetica', 'normal');
