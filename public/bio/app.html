@@ -521,6 +521,23 @@ body::after{content:'';display:block;height:72px}
 .lok-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-bottom:1px dashed #e4d9bd;text-decoration:none;color:var(--ink)}
 .lok-row span:first-child{display:flex;flex-direction:column}.lok-row small{color:var(--muted);font-size:12px}
 .lok-go{font-size:13px;font-weight:800;color:var(--forest-2);white-space:nowrap}
+.sb{border:1px solid #e6d3a0;background:#fffdf6;border-radius:12px;padding:12px 14px}
+.sb-h{font-size:14px}
+.sb-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:0}
+.sb-l li{position:relative;padding:0 0 12px 24px;display:flex;flex-direction:column;font-size:13.5px;color:var(--muted)}
+.sb-l li::before{content:'';position:absolute;left:4px;top:4px;width:10px;height:10px;border-radius:50%;border:2px solid #d8c79a;background:#fff}
+.sb-l li::after{content:'';position:absolute;left:9px;top:16px;bottom:0;width:2px;background:#eee3c8}
+.sb-l li:last-child::after{display:none}
+.sb-l li.ok{color:var(--ink);font-weight:700}.sb-l li.ok::before{background:var(--ok);border-color:var(--ok)}
+.sb-l li.next{color:var(--ink)}.sb-l li.next::before{border-color:var(--sale)}
+.sb-l small{font-weight:400;font-size:12px;color:var(--muted)}
+.izin{position:fixed;left:12px;right:12px;bottom:12px;z-index:45;max-width:560px;margin:0 auto;background:#1f2b25;color:#f4ede0;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13.5px}
+.izin[hidden]{display:none}
+.izin p{margin:0;flex:1;line-height:1.4}.izin a{color:#f1cf86}
+.izin-b{display:flex;gap:6px;flex:none}
+.izin-b button{margin:0;padding:9px 14px;font-size:13.5px;width:auto}
+.izin-b .ghost{background:transparent;color:#f4ede0;border-color:rgba(255,255,255,.35)}
+@media (max-width:760px){body.has-bbar .izin{bottom:84px}.izin{flex-direction:column;align-items:stretch}.izin-b button{flex:1}}
 .kj-opt{display:flex;align-items:center;gap:8px;border:1.5px solid #d8c79a;border-radius:10px;padding:10px;font-size:13.5px;font-weight:700;cursor:pointer;background:#fff}
 </style>
 </head>
@@ -540,11 +557,12 @@ body::after{content:'';display:block;height:72px}
 
 <main id="app"></main>
 <div class="bbar" id="bbar" hidden></div>
+<div class="izin" id="izin" hidden role="region" aria-label="Persetujuan cookie"><p>Kami memakai cookie untuk melayani Anda dan mengukur iklan. <a href="#" data-privasi>Selengkapnya</a></p><div class="izin-b"><button type="button" class="ghost" data-izin="tidak">Tolak</button><button type="button" class="cta" data-izin="ya">Setuju</button></div></div>
 
 <footer>
   <div class="wrap">
     <span class="fbrand"><img src="/flashsale/assets/logo-chl.png" width="200" height="206" alt=""><strong>Bio District Serpong · PT Cipta Harmoni Lestari</strong></span>
-    <span>WhatsApp resmi: <a href="https://wa.me/6281385237865">+62 813-8523-7865</a> · Website: <a href="https://www.biodistrictofficial.com">www.biodistrictofficial.com</a> · Instagram: @biodistrictofficial</span>
+    <span>WhatsApp resmi: <a href="https://wa.me/6281385237865">+62 813-8523-7865</a> · Website: <a href="https://www.biodistrictofficial.com">www.biodistrictofficial.com</a> · Instagram: @biodistrictofficial · <a href="#" data-privasi>Privasi &amp; cookie</a></span>
     <span>Simulasi di halaman ini adalah ilustrasi, bukan penawaran dari bank. Harga mengikuti price list resmi yang berlaku; harga, hadiah, dan ketersediaan mengikuti konfirmasi tim Bio District.</span>
   </div>
 </footer>
@@ -780,7 +798,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'bdIn'){ const v = +e.target.value.replace(/\D/g, '').slice(0, 12); state.bd = v || 0;
     e.target.value = v ? v.toLocaleString('id-ID') : '';
-    const o = $('#bdOut'); if (o) o.innerHTML = budgetHasil(); const st = $('#bdSetara'); if (st) st.textContent = state.bd ? rp(bdBudget()) : '-';
+    const o = $('#bdOut'); if (o) o.innerHTML = budgetHasil(); if (state.bd >= 1e6) jejakSekali('budget', 'budget', String(Math.round(bdBudget() / 1e6)) + 'jt'); const st = $('#bdSetara'); if (st) st.textContent = state.bd ? rp(bdBudget()) : '-';
     document.querySelectorAll('[data-bd-cepat]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.bdCepat === state.bd)); return; }
   if (e.target.id === 'gHp' || e.target.id === 'vHp'){ const h = e.target.parentElement.querySelector('.hpcek'); if (!h) return;
     const v = e.target.value, er = v.replace(/\D/g, '').length >= 10 ? hpCek(v) : '';
@@ -886,6 +904,7 @@ function openKunjungan(){
     if (!tgl || !jam) return $('#kjErr').textContent = 'Pilih tanggal dan jam.';
     const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Mengirim…'; $('#kjErr').textContent = '';
     try {
+      jejak('kunjungan', p ? p.id : '', c ? c.s.unit : ''); px('kunjungan', p); kirimJejak();
       await call({aksi: 'kunjungan', token: state.user.token, jenis, tgl, jam, catatan: $('#kjCat').value, unit: c ? c.s.unit : '', cara: c ? SKEMA[c.k].lbl : ''});
       const lbl = (H.find(x => x[0] === tgl) || ['', tgl])[1], jn = jenis === 'video' ? 'video call' : 'kunjungan ke show unit Bio District';
       const msg = `Halo ${k.nama}, saya ${state.user.nama} sudah menjadwalkan ${jn} lewat Aplikasi Bio: ${lbl} pukul ${jam}${c ? `.\nUnit: ${c.s.unit || p.name} · ${SKEMA[c.k].lbl}` : ''}. Mohon konfirmasinya.`;
@@ -923,6 +942,95 @@ document.addEventListener('click', e => {
   const fh = t.closest('[data-fav-hapus]');
   if (fh){ state.fav.splice(+fh.dataset.favHapus, 1); store.set('bio_fav', state.fav); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
 });
+/* ---------- jejak perilaku & sumber kunjungan ---------- */
+const VID = (() => { let v = store.get('bio_vid', ''); if (!/^[a-z0-9]{12,32}$/.test(v)){ v = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).replace(/[^a-z0-9]/g, '').slice(0, 24); store.set('bio_vid', v); } return v; })();
+const SRC = (() => {   // sumber kunjungan pertama (first touch); UTM baru menimpa bila datang dari iklan lain
+  const q = new URLSearchParams(location.search), o = {};
+  [['utm_source', 'us'], ['utm_medium', 'um'], ['utm_campaign', 'uc'], ['utm_content', 'ut']].forEach(([a, b]) => { if (q.get(a)) o[b] = q.get(a).slice(0, 100); });
+  if (q.get('fbclid')) o.fb = '1'; if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) o.g = '1';
+  try { const r = document.referrer && new URL(document.referrer).hostname; if (r && r !== location.hostname) o.ref = r; } catch (e) {}
+  const lama = store.get('bio_src', null);
+  if (Object.keys(o).length && (o.us || o.fb || o.g || !lama)){ o.lp = (location.pathname + location.search).slice(0, 200); store.set('bio_src', o); return o; }
+  return lama;
+})();
+let JQ = [], jSudah = new Set();
+function jejak(j, i, u){ JQ.push({j, i: i || '', u: u || ''}); if (JQ.length >= 20) kirimJejak(); }
+function jejakSekali(k, j, i, u){ if (jSudah.has(k)) return; jSudah.add(k); jejak(j, i, u); }
+function kirimJejak(akhir){
+  if (izin() !== 'ya'){ if (izin() === 'tidak') JQ = []; else if (JQ.length > 100) JQ.splice(0, JQ.length - 100); return; }   // belum setuju: ditahan di perangkat
+  if (!JQ.length && !akhir) return;
+  const body = JSON.stringify({aksi: 'jejak', vid: VID, token: state.user && state.user.token || '', src: SRC, ev: JQ.splice(0, 40)});
+  try { if (akhir && navigator.sendBeacon) return navigator.sendBeacon(API, new Blob([body], {type: 'application/json'})); } catch (e) {}
+  fetch(API, {method: 'POST', headers: {'Content-Type': 'application/json'}, body, keepalive: true}).catch(() => {});
+}
+setInterval(() => kirimJejak(), 8000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) kirimJejak(true); });
+document.addEventListener('click', e => {   // klik yang menandakan minat (dicatat apa adanya; skor dihitung di CRM)
+  const t = e.target, p = current();
+  if (t.closest('[data-tour]')) jejak('tour', TOURS[+t.closest('[data-tour]').dataset.tour][0]);
+  else if (t.closest('.lok-row')) jejakSekali('rute', 'rute');
+  else if (t.closest('[data-banding]')) jejak('banding', p ? p.id : '');
+  else if (t.closest('[data-kirim]')) jejak('kirim', p ? p.id : '', p ? selOf(p).unit : '');
+  else if (t.closest('[data-fav]') && p && !adaFav(p)) jejak('fav', p.id, selOf(p).unit);
+  else if (t.closest('#chatFab,[data-bb=ask],[data-act=ask]')) jejak('tanya', p ? p.id : '');
+}, true);
+window.addEventListener('hashchange', () => { const p = current(); if (p){ jejak('lihat', p.id); px('lihat', p); } });
+setTimeout(() => { jejak('buka', SRC ? (SRC.us || SRC.ref || '') : ''); const p0 = current(); if (p0){ jejak('lihat', p0.id); px('lihat', p0); } }, 0);
+/* ---------- Meta Pixel / GA4 / Google Ads (ID dari pengaturan CRM) ---------- */
+let PX = null, pxAntre = [];
+function pasangPixel(c){
+  if (c) PX_CFG = c; if (izin() !== 'ya') return;
+  if (PX || !c || !(c.meta || c.ga4 || c.gads)) return; PX = c;
+  if (c.meta){ !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js'); fbq('init', c.meta); fbq('track', 'PageView'); }
+  if (c.ga4 || c.gads){ const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + (c.ga4 || c.gads); document.head.appendChild(sc);
+    window.dataLayer = window.dataLayer || []; window.gtag = function(){ dataLayer.push(arguments); }; gtag('js', new Date()); if (c.ga4) gtag('config', c.ga4); if (c.gads) gtag('config', c.gads); }
+  pxAntre.splice(0).forEach(a => px(...a));
+}
+function px(ev, p){
+  if (!PX){ if (izin() !== 'tidak'){ pxAntre.push([ev, p]); if (pxAntre.length > 20) pxAntre.shift(); } return; }
+  const nm = p ? 'Bio District ' + p.name : 'Bio District', val = p ? Math.round(p.price) : undefined;
+  const M = {lihat: ['ViewContent', 'view_item'], daftar: ['Lead', 'generate_lead'], ajukan: ['SubmitApplication', 'submit_booking'], kunjungan: ['Schedule', 'schedule_visit']}[ev]; if (!M) return;
+  try { if (PX.meta && window.fbq) fbq('track', M[0], {content_name: nm, content_category: 'Rumah', value: val, currency: 'IDR'}); } catch (e) {}
+  try { if (window.gtag){ if (PX.ga4) gtag('event', M[1], {item_name: nm, value: val, currency: 'IDR'}); if (ev === 'daftar' && PX.gads && PX.gadsLabel) gtag('event', 'conversion', {send_to: PX.gads + '/' + PX.gadsLabel}); } } catch (e) {}
+}
+/* ---------- status pembelian (dari CRM) ---------- */
+const tglPendek = t => { try { return new Date(String(t).length <= 10 ? t + 'T00:00:00+07:00' : t).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta'}); } catch (e) { return ''; } };
+function statusHTML(){
+  const st = state.statusBeli; if (!st) return '';
+  const trx = st.trx || [], ada = j => trx.filter(x => x.jenis === j).slice(-1)[0], batal = trx.length && trx[trx.length - 1].jenis === 'Batal';
+  const jj = st.janjian, kpr = st.kpr || {}, res = ada('Reserved'), bok = ada('Booking') || ada('Closing');
+  const L = [['Terdaftar di Aplikasi Bio', st.daftar], ['Pengajuan booking dikirim', st.ajukan],
+    [jj ? (jj.status === 'Datang' ? 'Sudah berkunjung' : jj.status === 'Terjadwal' ? 'Kunjungan / video call terjadwal' : 'Kunjungan ' + String(jj.status || '').toLowerCase()) : 'Kunjungan ke show unit', jj ? jj.tgl : null, jj && jj.status === 'Terjadwal' ? 'pukul ' + jj.jam : ''],
+    ['UTJ diterima · unit direservasi', res ? res.tgl : bok ? bok.tgl : null, (res || bok) ? (res || bok).unit : ''], ['Booking', bok ? bok.tgl : null],
+    ['Akad kredit', kpr.akad || null, !kpr.akad && kpr.rencana ? 'rencana ' + tglPendek(kpr.rencana) : '']];
+  let akhir = -1; L.forEach((x, i) => { if (x[1]) akhir = i; });
+  return `<div class="sb"><b class="sb-h">Status pembelian</b>${batal ? `<p class="note" style="margin:6px 0 0;color:var(--sale)">Pemesanan tercatat dibatalkan. Hubungi sales Anda untuk informasi lebih lanjut.</p>` : ''}
+    <ol class="sb-l">${L.map((x, i) => [x, i]).filter(([x, i]) => x[1] || i > akhir).map(([x, i]) => `<li class="${x[1] ? 'ok' : i === akhir + 1 ? 'next' : ''}"><span>${x[0]}</span><small>${x[1] ? tglPendek(x[1]) : i === akhir + 1 ? 'langkah berikutnya' : ''}${x[2] ? ' · ' + esc(x[2]) : ''}</small></li>`).join('')}</ol></div>`;
+}
+/* ---------- persetujuan pelacakan ---------- */
+let PX_CFG = null;
+const izin = () => (store.get('bio_izin', null) || {}).v || '';
+function setIzin(v){
+  store.set('bio_izin', {v, t: Date.now()}); const b = $('#izin'); if (b) b.hidden = true;
+  if (v === 'ya'){ if (PX_CFG) pasangPixel(PX_CFG); kirimJejak(); } else { JQ = []; pxAntre = []; }
+}
+function izinSegar(){ const b = $('#izin'); if (b) b.hidden = !!izin() || !!state.buat; }
+function bukaPrivasi(){
+  dlgBody.innerHTML = `<h2>Privasi &amp; cookie</h2>
+    <p style="margin:0;font-size:14px">Bio District memakai cookie dan pelacakan untuk:</p>
+    <ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.55">
+      <li><b>Melayani Anda lebih baik</b>: mencatat tipe, unit, dan simulasi yang Anda lihat supaya sales bisa menyiapkan penawaran yang pas.</li>
+      <li><b>Mengukur dan mengoptimalkan iklan</b>: mengirim kejadian seperti melihat tipe, mendaftar, dan mengajukan booking ke Meta (Facebook/Instagram) dan Google.</li></ul>
+    <p style="margin:0;font-size:14px">Nama dan nomor WhatsApp hanya kami terima bila Anda mendaftar, dan dipakai tim Bio District untuk menghubungi Anda soal pembelian rumah. Data tidak dijual ke pihak lain. Untuk pertanyaan, perubahan, atau penghapusan data, hubungi WhatsApp resmi Bio District <b>+62 813-8523-7865</b>.</p>
+    <p class="note" style="margin:0">Pilihan Anda saat ini: <b>${izin() === 'ya' ? 'setuju' : izin() === 'tidak' ? 'menolak' : 'belum memilih'}</b>.</p>
+    <button type="button" class="cta" style="margin-top:0" data-izin="ya">Setuju</button>
+    <button type="button" class="ghost" data-izin="tidak">Tolak pelacakan</button>`;
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', e => {
+  const z = e.target.closest('[data-izin]'); if (z){ setIzin(z.dataset.izin); if (dlg.open && dlg.contains(z)) dlg.close(); return; }
+  if (e.target.closest('[data-privasi]')){ e.preventDefault(); bukaPrivasi(); }
+});
 let syncing = false;
 async function sync(){
   if (syncing) return; syncing = true;
@@ -935,12 +1043,13 @@ async function sync(){
     state.closed = new Set(d.tutup || []); state.claimed = d.klaim || {}; state.refInfo = d.ref;
     srv.kontak = d.kontak || null; segarkanChatFab();
     if (d.pl) terapkanPL(d.pl);
+    if (d.pixel) pasangPixel(d.pixel);
     PRODUCTS.forEach(p => { const k = d.kuota && d.kuota[qk(p)]; if (k != null) p.quota = k; });
     PRODUCTS.filter(p => p.priceMax).forEach(p => { const us = UNITS.filter(u => u.type === p.id && unitOpen(u)).sort((x, y) => x.price - y.price); if (us[0]){ p.price = us[0].price; p.list = us[0].list; } });
     if (d.ref && d.ref.ok === false && !state.user){ state.ref = {ref:'', a:'', k:'', ag:''}; store.set('bio_fs_ref', state.ref); }
     if (state.user && d.tokenOk === false){ state.user = null; store.set('bio_fs_user', null); state.orders = []; }
     else if (d.pesanan) state.orders = d.pesanan.map(orderFrom);
-    if (state.user && d.saya){ state.verif = d.saya.verif || null; if (d.saya.sales && d.saya.sales !== state.user.sales){ state.user.sales = d.saya.sales; store.set('bio_fs_user', state.user); } }
+    if (state.user && d.saya){ state.verif = d.saya.verif || null; state.statusBeli = d.saya.status || null; if (d.saya.sales && d.saya.sales !== state.user.sales){ state.user.sales = d.saya.sales; store.set('bio_fs_user', state.user); } }
     else if (!state.user) state.verif = null;
     const after = JSON.stringify([[...state.closed].sort(), state.claimed, state.orders.map(o => o.code + o.status), srv.ok, srv.uji, state.refInfo, state.verif && state.verif.kode]);
     if (hadVerif && !state.verif){ render(); window.scrollTo(0,0); }
@@ -953,7 +1062,7 @@ const state = {
   orders: [],
   user: store.get('bio_fs_user', null),
   ref: store.get('bio_fs_ref', null) || {ref:'', a:'', k:'', ag:''},   // dari tautan: ?ref=<username sales>&ag=<kode agent> (link lama: &a=<nama agent>&k=<kantor>)
-  refInfo: null, closed: new Set(), buat: false, verif: null, gate: store.get('bio_gate', null), fav: store.get('bio_fav', []),
+  refInfo: null, closed: new Set(), buat: false, verif: null, statusBeli: null, gate: store.get('bio_gate', null), fav: store.get('bio_fav', []),
   sel: {},   // per produk: {gift, dp, years, price}
 };
 
@@ -1340,7 +1449,7 @@ function simHTML(p){
     <dt>Uang tanda jadi (UTJ)</dt><dd>${rp(c.utj)}</dd>
     ${c.rows.map(([a, b]) => `<dt>${a}</dt><dd>${typeof b === 'number' ? rp(b) : esc(b)}</dd>`).join('')}
     <dt class="hl">Hadiah ${esc(g.name)}</dt><dd class="hl">diserahkan setelah akad / pembayaran 50%</dd></dl>
-    ${opsi}${tenor}${opsi || tenor ? '' : '<div style="height:10px"></div>'}` + (setTimeout(bbarSegar), '');
+    ${opsi}${tenor}${opsi || tenor ? '' : '<div style="height:10px"></div>'}` + (setTimeout(bbarSegar), jejakSekali('s' + p.id + k, 'sim', k, s.unit), s.unit ? jejakSekali('u' + s.unit, 'unit', p.id, s.unit) : 0, '');
 }
 const GIFT_IMG = {ac:'ac', vespa:'vespa', aira:'aira', byd:'byd', premiere:'premiere'};
 // Video pada kartu hadiah (dibuka di popup tanpa memilih hadiah)
@@ -1491,6 +1600,7 @@ function openOrder(p){
     <button type="button" class="ghost" data-close>Batal</button>`;
   dlg.showModal();
   $('#oKirim').addEventListener('click', () => {   // WhatsApp dibuka langsung; pencatatan ke CRM berjalan di belakang
+    jejak('ajukan', p.id, c.s.unit); px('ajukan', p); kirimJejak();
     call({aksi:'ajukan', token:state.user.token, unit:c.s.unit, kodeCara:c.k, cara:SKEMA[c.k].lbl, harga:Math.round(c.c.harga), hadiah:c.g.name, simulasi:c.text})
       .then(d => { state.orders.unshift(orderFrom(d.pesanan)); render(); sync(); })
       .catch(x => { const e = $('#oErr'); if (e) e.textContent = x.message; });
@@ -1558,7 +1668,7 @@ function showDone(o){
 const STATUS = {diajukan:'Diajukan ke sales via WhatsApp', menunggu:'Menunggu pembayaran', dibayar:'Pembayaran sedang dicek', lunas:'UTJ diterima', kedaluwarsa:'Waktu bayar habis', batal:'Dibatalkan'};
 function showOrders(){
   const linkBtn = 'background:none;border:0;padding:0;color:var(--forest-2);font-weight:700;text-decoration:underline';
-  dlgBody.innerHTML = `<h2>Pengajuan booking saya</h2><div class="spec">Masuk sebagai <b>${esc(state.user.nama)}</b> · ${esc(state.user.hp)} · sales ${state.user.sales ? esc(state.user.sales) : 'Tim Bio District'} · <button type="button" data-logout style="${linkBtn}">Keluar</button></div>` + (state.orders.length ? state.orders.map(o => {
+  dlgBody.innerHTML = `<h2>Pengajuan booking saya</h2><div class="spec">Masuk sebagai <b>${esc(state.user.nama)}</b> · ${esc(state.user.hp)} · sales ${state.user.sales ? esc(state.user.sales) : 'Tim Bio District'} · <button type="button" data-logout style="${linkBtn}">Keluar</button></div>` + statusHTML() + (state.orders.length ? state.orders.map(o => {
       const st = o.status || 'diajukan';
       return `<div class="order"><b>${esc(o.unit || '')}</b> · Bio District ${esc(o.product)}<br><span class="spec num">${rp(o.price)} · ${esc(o.bayar || '')}${o.gift ? ' · hadiah ' + esc(o.gift) : ''}</span><br><span class="st st-${st}">${STATUS[st] || st}</span> <span class="spec">${o.code}</span>${st === 'batal' && o.alasan ? `<br><span class="spec">${esc(o.alasan)}</span>` : ''}</div>`;
     }).join('')
@@ -1593,7 +1703,7 @@ function render(){
   app.innerHTML = state.buat ? agentHTML() : state.gate ? (state.user && state.verif ? verifHTML() : gateHTML()) : p ? detailHTML(p) : homeHTML();
   const ob = $('#ordersBtn'); if (ob && ob.firstChild) ob.firstChild.nodeValue = state.user ? 'Pengajuan saya' : 'Masuk';
   $('#ordersN').hidden = !state.user;
-  bbarSegar();
+  bbarSegar(); izinSegar();
   { const fb = $('#chatFab'); if (fb) fb.hidden = !!state.buat || !!state.gate; }
   $('#ordersN').textContent = state.orders.filter(o => ['diajukan','menunggu','dibayar','lunas'].includes(o.status)).length;
   $('#preview').hidden = !srv.uji;
@@ -1740,10 +1850,10 @@ app.addEventListener('submit', async e => {
   { const eh = hpCek(hp); if (eh) return err(eh); }
   const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Mendaftarkan…'; err('');
   try {
-    const d = await call({aksi:'daftar', nama, hp, email, domisili:dom, ref:kode, ag:state.ref.ag || '', agent_nama:state.ref.a, agent_kantor:state.ref.k, website:$('#gWeb').value});
+    const d = await call({aksi:'daftar', vid: izin() === 'ya' ? VID : '', src: izin() === 'ya' ? SRC : null, nama, hp, email, domisili:dom, ref:kode, ag:state.ref.ag || '', agent_nama:state.ref.a, agent_kantor:state.ref.k, website:$('#gWeb').value});
     if (!d.token) throw new Error('Pendaftaran belum berhasil. Coba lagi.');
     state.user = {nama, hp, email, dom, token:d.token, sales:d.sales || '', at: Date.now()};
-    store.set('bio_fs_user', state.user); state.verif = d.verif || null;
+    store.set('bio_fs_user', state.user); state.verif = d.verif || null; jejak('daftar', current() ? current().id : ''); px('daftar', current()); kirimJejak();
     await sync(); render(); window.scrollTo(0,0);
   } catch (x) { err(x.message); btn.disabled = false; btn.textContent = 'Lanjut'; }
 });

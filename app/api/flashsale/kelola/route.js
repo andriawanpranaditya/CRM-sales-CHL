@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { denganLog } from '@/lib/log';
 import { bolehDigital } from '@/lib/digital-akses';
-import { siapkanFlash, bacaSetting, jadwal, posisi, sapuKedaluwarsa, hariIni, bersih, sahkanDaftar, perluVerif, PROJECT, BOOKING_FEE, NAMA_GRUP, BAWAAN } from '@/lib/flashsale';
+import { skorJejak, sumberKelompok, PIXEL_RE, siapkanFlash, bacaSetting, jadwal, posisi, sapuKedaluwarsa, hariIni, bersih, sahkanDaftar, perluVerif, PROJECT, BOOKING_FEE, NAMA_GRUP, BAWAAN } from '@/lib/flashsale';
 
 export const dynamic = 'force-dynamic';
 const PENGELOLA = ['manager', 'ceo'];
@@ -27,7 +27,30 @@ export async function GET(req) {
   const links = akun.map(a => ({ username: a.username, nama: a.name, leadAgent: !!a.lead_agent, manager: a.role === 'manager' }));
   const milik = r => semua || r.pemilik === user.name || r.ref_username === user.username;
   const daftar = (await sql`SELECT d.id, d.nama, d.wa, d.email, d.domisili, d.ref_username, d.agent_nama, d.agent_kantor, d.agent_wa, d.tanya_n, d.tanya_at, d.lead_code, d.pemilik, d.lead_baru, d.uji, d.created_at, d.verif_kode, d.verified_at, d.verif_oleh
-    FROM flash_daftar d ORDER BY d.id DESC LIMIT 500`).filter(milik).map(x => ({ ...x, belumSah: perluVerif(setting, x) }));
+    , d.src, d.panas_at FROM flash_daftar d ORDER BY d.id DESC LIMIT 500`).filter(milik).map(x => ({ ...x, belumSah: perluVerif(setting, x) }));
+  // Skor minat dari jejak perilaku di aplikasi
+  if (daftar.length) {
+    const jj = await sql`SELECT daftar_id, jenis, isi, unit, created_at FROM flash_jejak WHERE daftar_id = ANY(${daftar.map(x => x.id)}::int[])`.catch(() => []);
+    const per = {}; jj.forEach(r => { (per[r.daftar_id] = per[r.daftar_id] || []).push(r); });
+    daftar.forEach(x => { const sk = skorJejak(per[x.id] || []); x.skor = sk.skor; x.minat = sk.label; x.ringkas = sk.ringkas; x.sumber = x.src ? sumberKelompok(x.src) : ''; x.kampanye = x.src?.uc || ''; delete x.src; });
+  }
+  // Corong per sumber kunjungan (30 hari): pengunjung → daftar → ajukan / jadwal kunjungan → reserved / booking
+  let corong = [];
+  try {
+    const [kj, dl, pj, jn, tx] = await Promise.all([
+      sql`SELECT vid, src, daftar_id FROM flash_kunjungan WHERE created_at > now() - interval '30 days'`,
+      sql`SELECT id, lead_code, COALESCE(uji, false) AS uji FROM flash_daftar WHERE created_at > now() - interval '45 days'`,
+      sql`SELECT DISTINCT daftar_id FROM flash_pesan WHERE status = 'diajukan'`,
+      sql`SELECT DISTINCT lead_code FROM janjian WHERE created_by = 'aplikasi-bio'`.catch(() => []),
+      sql`SELECT DISTINCT lead_code FROM transactions WHERE jenis IN ('Reserved', 'Booking', 'Closing')`,
+    ]);
+    const lc = {}; dl.forEach(x => { if (!x.uji) lc[x.id] = x.lead_code; });
+    const A = new Set(pj.map(x => x.daftar_id)), J = new Set(jn.map(x => x.lead_code)), T = new Set(tx.map(x => x.lead_code));
+    const g = {};
+    kj.forEach(k => { const s0 = sumberKelompok(k.src), o = g[s0] = g[s0] || { sumber: s0, pengunjung: 0, daftar: 0, ajukan: 0, kunjungan: 0, booking: 0 };
+      o.pengunjung++; if (k.daftar_id && k.daftar_id in lc) { o.daftar++; if (A.has(k.daftar_id)) o.ajukan++; const l = lc[k.daftar_id]; if (l && J.has(l)) o.kunjungan++; if (l && T.has(l)) o.booking++; } });
+    corong = Object.values(g).sort((a, b) => b.daftar - a.daftar || b.pengunjung - a.pengunjung);
+  } catch (e) { console.error('corong', e); }
   // Kapan terakhir webhook menerima chat di nomor resmi Bio District (penanda sambungan WA hidup)
   let waTerakhir = null;
   try { waTerakhir = (await sql`SELECT max(created_at) AS t FROM wa_inbox WHERE project = ${PROJECT}`)[0]?.t || null; } catch {}
@@ -42,7 +65,7 @@ export async function GET(req) {
       FROM flash_agent a LEFT JOIN users u ON u.username = a.ref_username ORDER BY a.created_at DESC LIMIT 500`;
     if (!semua) agents = agents.filter(a => a.ref_username === user.username);
   } catch (e) { console.error('agents', e); }
-  return Response.json({ kelola, pemilik, setting, fase: j.fase, links, daftar, pesanan, ringkas, waTerakhir, agents, tutup: tutup.size, bookingFee: BOOKING_FEE, bawaan: BAWAAN });
+  return Response.json({ kelola, pemilik, setting, fase: j.fase, links, daftar, pesanan, ringkas, waTerakhir, agents, corong, tutup: tutup.size, bookingFee: BOOKING_FEE, bawaan: BAWAAN });
 }
 
 async function _POST(req) {
@@ -56,7 +79,11 @@ async function _POST(req) {
     const lama = await bacaSetting(sql);
     const tgl = (v, d) => (v && !isNaN(Date.parse(v))) ? new Date(v).toISOString() : d;
     // Membuka / menutup menu untuk semua akun hanya oleh Head of Sales & Marketing
-    const baru = { mulai: tgl(b.mulai, lama.mulai), selesai: tgl(b.selesai, lama.selesai), uji: !!b.uji, verifWA: !!b.verifWA, menu: bolehDigital(user) ? !!b.menu : lama.menu, kuota: { ...lama.kuota } };
+    const px = (v, re) => { const t = String(v || '').trim(); if (t && !re.test(t)) throw new Error('Format ID pelacakan belum benar: ' + t); return t; };
+    let pixel;
+    try { pixel = { pixelMeta: px(b.pixelMeta, PIXEL_RE.meta), ga4: px(b.ga4, PIXEL_RE.ga4), gads: px(b.gads, PIXEL_RE.gads), gadsLabel: px(b.gadsLabel, PIXEL_RE.gadsLabel) }; }
+    catch (e) { return Response.json({ error: e.message }, { status: 400 }); }
+    const baru = { mulai: tgl(b.mulai, lama.mulai), selesai: tgl(b.selesai, lama.selesai), uji: !!b.uji, verifWA: !!b.verifWA, menu: bolehDigital(user) ? !!b.menu : lama.menu, kuota: { ...lama.kuota }, ...pixel };
     if (Date.parse(baru.selesai) <= Date.parse(baru.mulai)) return Response.json({ error: 'Waktu selesai harus setelah waktu mulai' }, { status: 400 });
     for (const k of Object.keys(baru.kuota)) { const v = Number(b.kuota?.[k]); if (Number.isFinite(v) && v >= 0 && v <= 99) baru.kuota[k] = Math.floor(v); }
     await sql`INSERT INTO settings (key, items) VALUES ('flashsale', ${JSON.stringify(baru)}::jsonb) ON CONFLICT (key) DO UPDATE SET items = ${JSON.stringify(baru)}::jsonb`;

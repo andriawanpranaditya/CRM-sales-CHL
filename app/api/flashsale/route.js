@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { normWA } from '@/lib/kontak';
 import { BIO_TIPE, BIO_IRREG, BIO_PL, BIO_PROMO, bungaBio } from '@/lib/pricelist';
-import { hpValid, agentDariKode, kodeAgent, kontakChat, waAkun, siapkanFlash, bacaSetting, jadwal, posisi, pemilikLink, pemilikBawaan, infoUnit, daftarUnit, tokenBaru, kodePesan, hariIni, bersih, buatLeadFlash, sahkanDaftar, kodeVerif, teksVerif, perluVerif, WA_RESMI,
+import { hpValid, JENIS_JEJAK, skorJejak, bersihSrc, sumberTeks, AMBANG_PANAS, agentDariKode, kodeAgent, kontakChat, waAkun, siapkanFlash, bacaSetting, jadwal, posisi, pemilikLink, pemilikBawaan, infoUnit, daftarUnit, tokenBaru, kodePesan, hariIni, bersih, buatLeadFlash, sahkanDaftar, kodeVerif, teksVerif, perluVerif, WA_RESMI,
   PROJECT, BOOKING_FEE, MENIT_BAYAR, PAKET, CARA_BAYAR, NAMA_GRUP } from '@/lib/flashsale';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,18 @@ function plPublik() {
   return { tipe, irreg, ia: BIO_PL.ia || null, bunga: bungaBio(), tenor: BIO_PL.tenor, tanggal: BIO_PL.tanggal, promo: BIO_PROMO.hadiah, periode: BIO_PROMO.periode };
 }
 
+// Status pembelian untuk konsumen (menu Pengajuan saya): dari transaksi, KPR, dan janjian di CRM
+async function statusBeli(sql, d) {
+  if (!d.lead_code || d.uji) return null;
+  const [trx, kpr, jj, aj] = await Promise.all([
+    sql`SELECT jenis, tgl::text AS tgl, unit FROM transactions WHERE lead_code = ${d.lead_code} AND jenis IN ('Reserved', 'Booking', 'Closing', 'Batal') ORDER BY tgl, id`.catch(() => []),
+    sql`SELECT akad_tgl::text AS rencana, akad_realisasi::text AS akad FROM kpr WHERE lead_code = ${d.lead_code} LIMIT 1`.catch(() => []),
+    sql`SELECT tgl::text AS tgl, jam, jenis, status FROM janjian WHERE lead_code = ${d.lead_code} ORDER BY tgl DESC, jam DESC LIMIT 1`.catch(() => []),
+    sql`SELECT min(created_at) AS t FROM flash_pesan WHERE daftar_id = ${d.id} AND status = 'diajukan'`.catch(() => []),
+  ]);
+  return { daftar: d.created_at, ajukan: aj[0]?.t || null, janjian: jj[0] || null, trx, kpr: kpr[0] || null };
+}
+
 async function ambilDaftar(sql, token) {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(token || ''))) return null;
   return (await sql`SELECT * FROM flash_daftar WHERE token = ${token} LIMIT 1`)[0] || null;
@@ -43,12 +55,12 @@ export async function GET(req) {
   if (d && !setting.verifWA && d.verif_kode && !d.verified_at && !d.lead_code && !d.uji) { try { d = await sahkanDaftar(sql, d, 'aturan-mati'); } catch (e) { console.error('sahkan', e); } }
   if (d) {
     pesanan = (await sql`SELECT * FROM flash_pesan WHERE daftar_id = ${d.id} ORDER BY id DESC LIMIT 20`).map(bentukPesan);
-    saya = { nama: d.nama, sales: d.pemilik || '', agent: d.agent_nama || '', verif: verifInfo(setting, d) };
+    saya = { nama: d.nama, sales: d.pemilik || '', agent: d.agent_nama || '', verif: verifInfo(setting, d), status: perluVerif(setting, d) ? null : await statusBeli(sql, d) };
   }
   return Response.json({ ok: true, now: Date.now(), mulai: j.mulai, selesai: j.selesai, uji: setting.uji, kuota: setting.kuota, klaim,
     tutup: [...tutup], ref: q.get('ref') ? (ref ? { ok: true, nama: ref.nama, leadAgent: ref.leadAgent, agent: agent ? { nama: agent.nama, kantor: agent.kantor } : null } : { ok: false }) : null,
     kontak: await kontakChat(sql, { ref, agent, daftar: d }).then(k => ({ wa: k.wa, nama: k.nama })).catch(() => null),
-    tokenOk: q.get('token') ? !!d : null, saya, pesanan, bookingFee: BOOKING_FEE, menitBayar: MENIT_BAYAR, pl: plPublik() });
+    tokenOk: q.get('token') ? !!d : null, saya, pesanan, bookingFee: BOOKING_FEE, menitBayar: MENIT_BAYAR, pl: plPublik(), pixel: setting.pixel });
 }
 
 export async function POST(req) {
@@ -56,6 +68,41 @@ export async function POST(req) {
   const b = await req.json().catch(() => ({}));
   if (b.website) return Response.json({ ok: true }); // jebakan bot
   const setting = await bacaSetting(sql), j = jadwal(setting);
+
+  // ---- Jejak perilaku (anonim per perangkat; tersambung ke pendaftar bila ada token) → skor minat & notifikasi lead panas ----
+  if (b.aksi === 'jejak') {
+    const vid = String(b.vid || '');
+    if (!/^[a-z0-9]{12,32}$/.test(vid)) return Response.json({ ok: true });
+    const ev = (Array.isArray(b.ev) ? b.ev : []).slice(0, 40).map(e => ({ j: bersih(e && e.j, 20), i: bersih(e && e.i, 80), u: bersih(e && e.u, 40) })).filter(e => JENIS_JEJAK.includes(e.j));
+    const dj = b.token ? await ambilDaftar(sql, b.token) : null, src = bersihSrc(b.src);
+    await sql`INSERT INTO flash_kunjungan (vid, src, src_akhir, daftar_id) VALUES (${vid}, ${src ? JSON.stringify(src) : null}::jsonb, ${src ? JSON.stringify(src) : null}::jsonb, ${dj?.id || null})
+      ON CONFLICT (vid) DO UPDATE SET n_sesi = flash_kunjungan.n_sesi + CASE WHEN flash_kunjungan.last_at < now() - interval '30 minutes' THEN 1 ELSE 0 END, last_at = now(),
+        src_akhir = COALESCE(EXCLUDED.src_akhir, flash_kunjungan.src_akhir), daftar_id = COALESCE(flash_kunjungan.daftar_id, EXCLUDED.daftar_id)`;
+    if (!ev.length) return Response.json({ ok: true });
+    const hariIniN = (await sql`SELECT count(*)::int AS n FROM flash_jejak WHERE vid = ${vid} AND created_at > now() - interval '1 day'`)[0]?.n || 0;
+    if (hariIniN > 500) return Response.json({ ok: true });
+    await sql`INSERT INTO flash_jejak (vid, daftar_id, jenis, isi, unit) SELECT ${vid}, ${dj?.id || null}, j, i, u FROM unnest(${ev.map(e => e.j)}::text[], ${ev.map(e => e.i)}::text[], ${ev.map(e => e.u)}::text[]) AS t(j, i, u)`;
+    // Lead panas (sekali per pendaftar): kabari sales & catat di lead
+    if (dj && dj.lead_code && !dj.uji && !dj.panas_at && !perluVerif(setting, dj)) {
+      const rows = await sql`SELECT jenis, isi, unit, created_at FROM flash_jejak WHERE daftar_id = ${dj.id} OR vid = ${dj.vid || vid}`;
+      const sk = skorJejak(rows);
+      // Yang sudah ajukan booking / jadwalkan kunjungan sudah dikabari lewat notifikasinya sendiri → cukup ditandai
+      const sudahAksi = rows.some(r => r.jenis === 'ajukan' || r.jenis === 'kunjungan');
+      if (sk.skor >= AMBANG_PANAS && sudahAksi) await sql`UPDATE flash_daftar SET panas_at = now() WHERE id = ${dj.id} AND panas_at IS NULL`;
+      else if (sk.skor >= AMBANG_PANAS) {
+        const u = await sql`UPDATE flash_daftar SET panas_at = now() WHERE id = ${dj.id} AND panas_at IS NULL RETURNING id`;
+        if (u.length) {
+          try {
+            await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${' · 🔥 Lead panas di Aplikasi Bio (skor ' + sk.skor + '): ' + sk.ringkas}), updated_at = now() WHERE lead_code = ${dj.lead_code}`;
+            const { kirimPush } = await import('@/lib/push');
+            const tujuan = dj.pemilik ? { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${dj.pemilik})`).map(x => x.username) } : { role: 'manager' };
+            await kirimPush(sql, tujuan, { judul: `🔥 Lead panas: ${dj.nama}`, isi: `${sk.ringkas} · skor ${sk.skor}`, url: '/leads?lead=' + encodeURIComponent(dj.lead_code), tag: 'bio-panas-' + dj.id });
+          } catch (e) { console.error('lead panas', e); }
+        }
+      }
+    }
+    return Response.json({ ok: true });
+  }
 
   // ---- Agent di bawah lead agent membuat link pribadinya (tanpa persetujuan) ----
   if (b.aksi === 'agent-daftar') {
@@ -87,6 +134,10 @@ export async function POST(req) {
     // Aplikasi Bio: cukup nama + nomor WhatsApp (email & domisili opsional)
     if (nama.length < 3) return tolak('Isi nama Anda.');
     if (!hpSah(waN)) return tolak(HP_SALAH);
+    const vid = /^[a-z0-9]{12,32}$/.test(String(b.vid || '')) ? String(b.vid) : null, src = bersihSrc(b.src);
+    const sambung = async id => { if (!vid) return;
+      await sql`UPDATE flash_jejak SET daftar_id = ${id} WHERE vid = ${vid} AND daftar_id IS NULL`.catch(() => {});
+      await sql`UPDATE flash_kunjungan SET daftar_id = COALESCE(daftar_id, ${id}) WHERE vid = ${vid}`.catch(() => {}); };
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return tolak('Email belum benar. Contoh: nama@email.com.');
     // Nomor sudah pernah daftar: aturan verifikasi menyala → buktikan lagi lewat WhatsApp (token baru, perangkat lain keluar);
     // aturan mati → langsung dikenali
@@ -94,8 +145,10 @@ export async function POST(req) {
     if (lama) {
       if (setting.verifWA) {
         const u = (await sql`UPDATE flash_daftar SET token = ${tokenBaru()}, verif_kode = ${kodeVerif()}, verified_at = NULL WHERE id = ${lama.id} RETURNING *`)[0];
+        await sambung(lama.id);
         return Response.json({ ok: true, token: u.token, sales: u.pemilik || '', lama: true, verif: verifInfo(setting, u) });
       }
+      await sambung(lama.id);
       return Response.json({ ok: true, token: lama.token, sales: lama.pemilik || '', lama: true, verif: null });
     }
     const sehari = (await sql`SELECT count(*)::int AS n FROM flash_daftar WHERE created_at > now() - interval '1 day'`)[0]?.n || 0;
@@ -107,12 +160,13 @@ export async function POST(req) {
     const agentNama = ag ? ag.nama : ref?.leadAgent ? bersih(b.agent_nama, 80) : '', agentKantor = ag ? ag.kantor : ref?.leadAgent ? bersih(b.agent_kantor, 100) : '';
     const bawaan = ref ? null : await pemilikBawaan(sql);
     let pemilik = ref ? ref.nama : bawaan.nama, leadCode = null, leadBaru = false;
-    const data = { nama, wa, wa_norm: waN, email, domisili, ref_username: ref?.username || '', agent_nama: agentNama, agent_kantor: agentKantor, agent_wa: ag?.wa_norm || '', pemilik };
+    const data = { nama, wa, wa_norm: waN, email, domisili, ref_username: ref?.username || '', agent_nama: agentNama, agent_kantor: agentKantor, agent_wa: ag?.wa_norm || '', pemilik, src };
     // Verifikasi WA menyala → lead CRM baru dibuat setelah nomornya terbukti benar
     if (!setting.uji && !setting.verifWA) { const r = await buatLeadFlash(sql, data); leadCode = r.leadCode; pemilik = r.pemilik; leadBaru = r.leadBaru; }
     const token = tokenBaru(), kode = setting.verifWA ? kodeVerif() : null;
-    const baru = (await sql`INSERT INTO flash_daftar (token, nama, wa, wa_norm, email, domisili, ref_username, agent_nama, agent_kantor, agent_kode, agent_wa, lead_code, pemilik, lead_baru, uji, verif_kode)
-      VALUES (${token}, ${nama}, ${wa}, ${waN}, ${email}, ${domisili}, ${ref?.username || ''}, ${agentNama}, ${agentKantor}, ${ag?.kode || null}, ${ag?.wa_norm || null}, ${leadCode}, ${pemilik}, ${leadBaru}, ${setting.uji}, ${kode}) RETURNING *`)[0];
+    const baru = (await sql`INSERT INTO flash_daftar (token, nama, wa, wa_norm, email, domisili, ref_username, agent_nama, agent_kantor, agent_kode, agent_wa, lead_code, pemilik, lead_baru, uji, verif_kode, vid, src)
+      VALUES (${token}, ${nama}, ${wa}, ${waN}, ${email}, ${domisili}, ${ref?.username || ''}, ${agentNama}, ${agentKantor}, ${ag?.kode || null}, ${ag?.wa_norm || null}, ${leadCode}, ${pemilik}, ${leadBaru}, ${setting.uji}, ${kode}, ${vid}, ${src ? JSON.stringify(src) : null}::jsonb) RETURNING *`)[0];
+    await sambung(baru.id);
     return Response.json({ ok: true, token, sales: pemilik, verif: verifInfo(setting, baru) });
   }
 
