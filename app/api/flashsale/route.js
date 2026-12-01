@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 // PUBLIK (tanpa login) — dipakai Aplikasi Bio District (/bio; link lama /flashsale diarahkan ke /bio)
 const tolak = (error, status = 400) => Response.json({ error }, { status });
+const SLOT_KUNJUNGAN = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];   // jam kunjungan: setiap hari 08.00–17.00
 const bentukPesan = p => ({ kode: p.kode, status: p.status, unit: p.unit, tipe: p.tipe, paket: p.paket, paketIsi: p.paket_isi, bayar: p.cara_bayar, simulasi: p.simulasi,
   harga: Number(p.harga) || 0, expires: p.expires_at ? new Date(p.expires_at).getTime() : 0, dibuat: new Date(p.created_at).getTime(), alasan: p.alasan || '' });
 
@@ -145,6 +146,39 @@ export async function POST(req) {
     return Response.json({ ok: true });
   }
   if (perluVerif(setting, d)) return tolak('Verifikasi nomor WhatsApp Anda dulu untuk melanjutkan.', 403);
+
+  // ---- Jadwalkan kunjungan show unit / video call → Janjian & Visitor CRM atas sales pemilik lead ----
+  if (b.aksi === 'kunjungan') {
+    const { siapkanJanjian, sekarangWIB, namaHari, NAIK_KE_APPOINTMENT } = await import('@/lib/janjian');
+    const jenis = b.jenis === 'video' ? 'Online meeting' : 'Lihat show unit', lokasi = b.jenis === 'video' ? 'Video call WhatsApp' : 'Show unit Bio District';
+    const tgl = String(b.tgl || ''), jam = String(b.jam || ''), kini = sekarangWIB();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl) || !SLOT_KUNJUNGAN.includes(jam)) return tolak('Pilih tanggal dan jam kunjungan.');
+    const batas = new Date(Date.parse(kini.tgl + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10);
+    if (tgl < kini.tgl || tgl > batas) return tolak('Pilih tanggal dalam 30 hari ke depan.');
+    if (tgl === kini.tgl && jam <= String(kini.jam || '').slice(0, 5)) return tolak('Jam itu sudah lewat. Pilih jam lain.');
+    const catatan = bersih(b.catatan, 200), unit = bersih(b.unit, 40);
+    if (d.uji || !d.lead_code) return Response.json({ ok: true, uji: true });
+    await siapkanJanjian(sql);
+    const lead = (await sql`SELECT lead_code, project, sales, status FROM leads WHERE lead_code = ${d.lead_code}`)[0];
+    if (!lead) return tolak('Data Anda belum tercatat. Coba lagi sebentar.', 409);
+    const aktif = (await sql`SELECT count(*)::int AS n FROM janjian WHERE lead_code = ${lead.lead_code} AND status = 'Terjadwal' AND tgl >= ${kini.tgl}::date AND created_by = 'aplikasi-bio'`)[0]?.n || 0;
+    if (aktif >= 3) return tolak('Anda sudah punya 3 jadwal aktif. Hubungi sales Anda untuk mengubah jadwal.', 429);
+    const sales = lead.sales || d.pemilik || '';
+    const ket = ['Dijadwalkan konsumen dari Aplikasi Bio', unit ? 'unit ' + unit : '', bersih(b.cara, 80), catatan].filter(Boolean).join(' · ');
+    const r = await sql`INSERT INTO janjian (lead_code, project, sales, jenis, lokasi, tgl, jam, peserta, catatan, created_by)
+      VALUES (${lead.lead_code}, ${lead.project || PROJECT}, ${sales}, ${jenis}, ${lokasi}, ${tgl}, ${jam}, ${d.nama || ''}, ${ket}, 'aplikasi-bio') RETURNING id`;
+    const hariTgl = `${namaHari(tgl)} ${Number(tgl.slice(8, 10))}/${Number(tgl.slice(5, 7))}`;
+    await sql`INSERT INTO janjian_log (janjian_id, oleh, aksi, isi) VALUES (${r[0].id}, 'Konsumen (Aplikasi Bio)', 'Dibuat', ${`${jenis} · ${lokasi} · ${hariTgl} ${jam}`})`.catch(() => {});
+    if (NAIK_KE_APPOINTMENT.includes(lead.status)) await sql`UPDATE leads SET status = 'Appointment', updated_at = now() WHERE lead_code = ${lead.lead_code}`.catch(() => {});
+    await sql`INSERT INTO followups (lead_code, tgl, detail, objection, next_action, next_tgl, wa_pesan, created_by)
+      VALUES (${lead.lead_code}, ${kini.tgl}, ${`Konsumen menjadwalkan ${jenis.toLowerCase()} dari Aplikasi Bio: ${hariTgl} pukul ${jam} · ${lokasi}${unit ? ' · ' + unit : ''}`}, '', '', null, '', 'aplikasi-bio')`.catch(e => console.error('fu kunjungan', e));
+    try {
+      const { kirimPush } = await import('@/lib/push');
+      const tujuan = sales ? { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${sales})`).map(x => x.username) } : { role: 'manager' };
+      await kirimPush(sql, tujuan, { judul: '📅 Jadwal kunjungan dari Aplikasi Bio', isi: `${d.nama} · ${jenis} · ${hariTgl} ${jam}${unit ? ' · ' + unit : ''}`, url: '/janjian', tag: 'bio-jj-' + r[0].id });
+    } catch (e) { console.error('push kunjungan', e); }
+    return Response.json({ ok: true, id: r[0].id });
+  }
 
   // ---- Ajukan booking via WhatsApp sales: dicatat (tidak mengunci unit), pemilik lead diberi tahu ----
   if (b.aksi === 'ajukan') {

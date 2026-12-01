@@ -495,6 +495,33 @@ body::after{content:'';display:block;height:72px}
 .bd-st{font-size:12.5px;font-weight:800;color:var(--ok);padding:0 12px}.bd-st.no{color:var(--muted)}
 .bd-ops{display:grid;gap:6px;padding:0 12px}
 .bd-card .rw-go{margin-top:auto}
+.act2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 18px 0}
+.act2 button{border:1.5px solid #d8c79a;background:#fff;border-radius:12px;padding:10px 8px;font-weight:800;font-size:13.5px;color:var(--forest-2);cursor:pointer}
+.act2 button[aria-pressed=true]{background:var(--gold-soft);color:#5a4514}
+.bc-grp{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sale);margin:10px 0 2px}
+.bc-row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr;gap:8px;align-items:center;width:100%;text-align:left;border:1.5px solid #e4d9bd;background:#fff;border-radius:10px;padding:9px 10px;margin-top:6px;cursor:pointer}
+.bc-row.on{border-color:var(--sale);background:var(--sale-soft)}
+.bc-n{display:flex;flex-direction:column;gap:2px;font-size:13.5px}.bc-n small,.bc-v small{font-size:11.5px;color:var(--muted)}
+.bc-v{display:flex;flex-direction:column;text-align:right;font-size:14px}
+@media (max-width:520px){.bc-row{grid-template-columns:1fr 1fr}.bc-n{grid-column:1/-1}.bc-v{text-align:left}}
+.banding,.lokasi,.favs{margin-top:26px}
+.bt-wrap{padding:0;overflow-x:auto}
+.bt{border-collapse:collapse;width:100%;min-width:720px;font-size:13.5px}
+.bt th,.bt td{padding:10px 12px;border-bottom:1px solid #eee3c8;text-align:left;vertical-align:top}
+.bt thead th{background:var(--forest);color:#f1cf86;font-weight:800}.bt thead th a{color:#f1cf86}
+.bt tbody th{position:sticky;left:0;background:#fffdf6;font-weight:700;color:var(--muted);white-space:nowrap}
+.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.fav-card{position:relative;border:1px solid #e6d3a0;background:var(--gold-soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.fav-card .chip{align-self:flex-start;margin-top:4px}
+.fav-x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer}
+.lok-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media (max-width:760px){.lok-grid{grid-template-columns:1fr}}
+.lok-map{padding:0;overflow:hidden;display:flex;flex-direction:column}.lok-map iframe{border:0;width:100%;height:320px;display:block}.lok-map .chip{margin:10px;align-self:flex-start;text-decoration:none}
+.lok-list{padding:8px 14px 14px}
+.lok-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-bottom:1px dashed #e4d9bd;text-decoration:none;color:var(--ink)}
+.lok-row span:first-child{display:flex;flex-direction:column}.lok-row small{color:var(--muted);font-size:12px}
+.lok-go{font-size:13px;font-weight:800;color:var(--forest-2);white-space:nowrap}
+.kj-opt{display:flex;align-items:center;gap:8px;border:1.5px solid #d8c79a;border-radius:10px;padding:10px;font-size:13.5px;font-weight:700;cursor:pointer;background:#fff}
 </style>
 </head>
 <body>
@@ -661,6 +688,7 @@ function hpCek(x){
 const ALASAN = {
   buy: ['Ajukan booking', 'Daftar singkat supaya pengajuan Anda tercatat dan sales kami bisa menyiapkan langkah berikutnya.'],
   ask: ['Konsultasi dengan sales', 'Daftar singkat supaya sales kami bisa menyiapkan simulasi yang pas untuk Anda.'],
+  visit: ['Jadwalkan kunjungan', 'Daftar singkat supaya jadwal kunjungan atau video call Anda tercatat dan dikonfirmasi sales.'],
   orders: ['Pengajuan saya', 'Masuk dengan nomor WhatsApp Anda untuk melihat pengajuan booking Anda.'],
   daftar: ['Konsultasi gratis', 'Daftar 30 detik untuk menyimpan pilihan Anda dan dihubungi sales Bio District.'],
 };
@@ -676,6 +704,7 @@ function lanjutGate(g){   // setelah daftar & nomor terverifikasi: kembali ke ha
     const p = current();
     if (g.act === 'buy' && p && selOf(p).unit) openOrder(p);
     else if (g.act === 'orders') showOrders();
+    else if (g.act === 'visit') openKunjungan();
     else if (g.act === 'ask'){
       dlgBody.innerHTML = `<h2>Nomor Anda terverifikasi</h2><p style="margin:0">Lanjutkan konsultasi dengan ${kontakChat().nama === 'Bio District' ? 'tim Bio District' : esc(kontakChat().nama)} di WhatsApp.</p>
         <a class="cta wa" style="margin-top:0" href="${chatLink(chatKonteks())}" target="_blank" rel="noopener" data-chatlog>Buka WhatsApp</a><button type="button" class="ghost" data-close>Tutup</button>`;
@@ -757,6 +786,143 @@ document.addEventListener('input', e => {
     const v = e.target.value, er = v.replace(/\D/g, '').length >= 10 ? hpCek(v) : '';
     h.textContent = er || (hpNorm(v).length >= 9 && !hpCek(v) ? '✓ Format nomor benar' : ''); h.classList.toggle('bad', !!er); }
 });
+/* ---------- bandingkan cara bayar ---------- */
+function infoCara(k, H, s){
+  const c = hitungCara(k, H, s), U = c.utj, y = s.years || 25;
+  const m = {keras: {awal: 0.3 * H, lama: 'lunas ± 2,5 bulan'}, kpr: {awal: U, lama: `KPR ${y} tahun`}, kpr5: {awal: 0.05 * H, lama: `KPR ${y} tahun`},
+    dp20: {awal: 0.2 * H, lama: '18 bulan'}, dp30: {awal: 0.3 * H, lama: '24 bulan'}, flat60: {awal: 0.2 * H, lama: '60 bulan'}}[k] || {awal: U, lama: SKEMA[k].n + ' bulan'};
+  return Object.assign({}, c, m);
+}
+function bukaBanding(p){
+  const c0 = simCalc(p), s = c0.s, H = c0.H, grup = MODES.map(([t, nm]) => [nm, SKEMA_URUT.filter(k => SKEMA[k].tab === t)]);
+  dlgBody.innerHTML = `<h2>Bandingkan cara bayar</h2><div class="spec">${esc(s.unit || p.name)} · harga ${c0.allin ? 'jual all in' : 'jual'} ${rp(H)}${c0.k.startsWith('kpr') ? '' : ''} · ketuk untuk memilih</div>
+    ${grup.map(([nm, ks]) => `<div class="bc-grp">${nm}</div>${ks.map(k => { const x = infoCara(k, H, s);
+      return `<button type="button" class="bc-row${k === c0.k ? ' on' : ''}" data-banding-pilih="${k}">
+        <span class="bc-n"><b>${SKEMA[k].no} · ${SKEMA[k].lbl}</b><small>${x.lama}${x.harga !== H ? ' · harga ' + rpShort(x.harga) : ''}</small></span>
+        <span class="bc-v"><small>Bayar di awal</small><b class="num">${rpShort(x.awal)}</b></span>
+        <span class="bc-v"><small>${k === 'keras' ? 'Pelunasan' : 'Per bulan'}</small><b class="num">${k === 'keras' ? rpShort(0.4 * H) : rpShort(x.per)}</b></span></button>`; }).join('')}`).join('')}
+    <p class="terms">Bayar di awal = UTJ + DP (tunai keras: UTJ + DP 1; DP dicicil 3× untuk DP 5% dan flat 60 bulan). Angsuran KPR memakai bunga ${rateStr(rateOf(s))}% dan tenor ${s.years || 25} tahun, estimasi; ketentuan bank yang berlaku.</p>
+    <button type="button" class="ghost" data-close>Tutup</button>`;
+  dlg.showModal();
+}
+/* ---------- bandingkan tipe ---------- */
+const KAMAR = p => /c$/.test(p.id) ? '5+1 / 3+1' : /b$/.test(p.id) ? '3 / 3' : '3 / 2';
+function bandingTipeHTML(){
+  const U = CONFIG.utjIA, R = [
+    ['Luas bangunan', p => p.lb + ' m²'], ['Luas tanah', p => (p.priceMax ? ltRange(p) : p.lt) + ' m²'], ['Kamar tidur / mandi', KAMAR], ['Bangunan', p => p.floors],
+    ['Status', p => p.status], ['Harga jual', p => (p.priceMax ? 'mulai ' : '') + rpShort(p.price)], ['KPR tanpa DP 25 th', p => rpShort(annuity(p.price - U, CONFIG.rate, 25)) + '/bln'],
+    ['Cicil 60× tanpa DP', p => rpShort(hitungCara('t60', p.price, {}).per) + '/bln'], ['Hadiah langsung', p => hadiahTipe(p)]];
+  return `<section class="banding" id="banding"><div class="sec-h"><h2>Bandingkan tipe</h2><span>Geser tabel ke samping untuk melihat semua tipe</span></div>
+    <div class="panel bt-wrap"><table class="bt"><thead><tr><th></th>${PRODUCTS.map(p => `<th><a href="#${p.id}">${p.name}</a></th>`).join('')}</tr></thead>
+      <tbody>${R.map(([l, f]) => `<tr><th>${l}</th>${PRODUCTS.map(p => `<td class="num">${esc(f(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
+/* ---------- favorit & kirim ke pasangan ---------- */
+const favKunci = c => [c.p, c.unit, c.k, c.y || '', c.basis || 'jual'].join('|');
+function favDari(p){ const c = simCalc(p); return {p: p.id, unit: c.s.unit, k: c.k, y: c.s.years || 25, basis: c.allin ? 'allin' : 'jual'}; }
+const adaFav = p => state.fav.some(f => favKunci(f) === favKunci(favDari(p)));
+function terapkanPilihan(f){
+  const p = PRODUCTS.find(x => x.id === f.p); if (!p) return null;
+  const sx = selOf(p), u = UNITS.find(x => x.id === f.unit && x.type === p.id);
+  if (u && unitOpen(u)){ sx.unit = u.id; sx.price = u.price; }
+  if (SKEMA[f.k]){ sx.mode = SKEMA[f.k].tab; sx.months = f.k; }
+  if (+f.y) sx.years = +f.y; sx.basis = f.basis === 'allin' ? 'allin' : 'jual';
+  return p;
+}
+function linkPilihan(p){
+  const f = favDari(p), q = new URLSearchParams();
+  if (state.ref.ref){ q.set('ref', state.ref.ref); if (state.ref.ag) q.set('ag', state.ref.ag); }
+  q.set('lihat', f.p); if (f.unit) q.set('unit', f.unit); q.set('cara', f.k); if (f.k.startsWith('kpr')) q.set('th', f.y); if (f.basis === 'allin') q.set('basis', 'allin');
+  return location.origin + '/bio?' + q;
+}
+function kirimPilihan(p){
+  const c = simCalc(p), url = linkPilihan(p);
+  const teks = `Coba lihat rumah ini di Bio District Serpong:\n${p.name}${c.s.unit ? ' · ' + c.s.unit : ''}\nHarga ${c.allin ? 'jual all in' : 'jual'} ${rp(c.H)}\nCara bayar: ${SKEMA[c.k].lbl}${c.k === 'keras' ? '' : ' · ' + rp(c.c.per) + '/bulan'}\nHadiah: ${c.g.name}\n\nSimulasinya di sini: ${url}`;
+  if (navigator.share) { navigator.share({title: 'Bio District ' + p.name, text: teks}).catch(() => {}); return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank', 'noopener');
+}
+function aksi2HTML(p){
+  const on = adaFav(p);
+  return `<div class="act2"><button type="button" data-fav aria-pressed="${on}">${on ? '★ Tersimpan' : '☆ Simpan pilihan'}</button><button type="button" data-kirim>Kirim ke pasangan</button></div>
+    <div class="act2"><button type="button" data-banding>Bandingkan semua cara bayar</button><button type="button" data-visit>Jadwalkan kunjungan</button></div>`;
+}
+function favHTML(){
+  const L = state.fav.map(f => ({f, p: PRODUCTS.find(x => x.id === f.p)})).filter(x => x.p);
+  if (!L.length) return '';
+  return `<section class="favs"><div class="sec-h"><h2>Pilihan tersimpan</h2><span>${L.length} pilihan · tersimpan di perangkat ini</span></div><div class="fav-grid">${L.map(({f, p}, i) => {
+    const u = UNITS.find(x => x.id === f.unit) || p, H = f.basis === 'allin' ? u.list : u.price, c = SKEMA[f.k] ? hitungCara(f.k, H, {years: f.y}) : null;
+    return `<div class="fav-card"><button type="button" class="fav-x" data-fav-hapus="${i}" aria-label="Hapus pilihan ${esc(p.name)}">×</button>
+      <b>${p.name}${f.unit ? ' · ' + esc(f.unit) : ''}</b><span>${c ? SKEMA[f.k].lbl : ''}</span><span class="num"><b>${c ? (f.k === 'keras' ? rpShort(H) : rpShort(c.per) + '/bln') : ''}</b></span>
+      <button type="button" class="chip" data-fav-buka="${i}">Buka simulasi</button></div>`; }).join('')}</div></section>`;
+}
+/* ---------- jadwalkan kunjungan / video call ---------- */
+const SLOT = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];   // setiap hari 08.00–17.00
+function hariKunjungan(){
+  const out = [], f = new Intl.DateTimeFormat('id-ID', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short'});
+  const iso = d => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'}).format(d);
+  for (let i = 0; i < 14; i++){ const d = new Date(Date.now() + i * 864e5); out.push([iso(d), (i === 0 ? 'Hari ini, ' : i === 1 ? 'Besok, ' : '') + f.format(d)]); }
+  return out;
+}
+function openKunjungan(){
+  const p = current(), c = p ? simCalc(p) : null, k = kontakChat();
+  const jamKini = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date());
+  const H = hariKunjungan(), slotOk = t => SLOT.filter(j => t !== H[0][0] || j > jamKini);
+  dlgBody.innerHTML = `<h2>Jadwalkan kunjungan</h2>
+    <form id="kjForm" class="stack" style="gap:10px" novalidate>
+      <div class="bd-mode" role="radiogroup" aria-label="Jenis kunjungan"><label class="kj-opt"><input type="radio" name="kjJenis" value="lokasi" checked> Lihat show unit di lokasi</label><label class="kj-opt"><input type="radio" name="kjJenis" value="video"> Video call dengan sales</label></div>
+      <div class="field"><label for="kjTgl">Tanggal</label><select id="kjTgl">${H.filter(([t]) => slotOk(t).length).map(([t, l]) => `<option value="${t}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label for="kjJam">Jam</label><select id="kjJam"></select></div>
+      <div class="field"><label for="kjCat">Catatan (opsional)</label><input id="kjCat" maxlength="200" placeholder="mis. datang berdua dengan pasangan"></div>
+      ${p ? `<p class="note" style="margin:0">Unit yang ingin dilihat: <b>${esc(c.s.unit || p.name)}</b> · ${esc(SKEMA[c.k].lbl)}</p>` : ''}
+      <div class="err" id="kjErr" role="alert"></div>
+      <button type="submit" class="cta" style="margin-top:0">Kirim jadwal</button>
+      <button type="button" class="ghost" data-close>Batal</button>
+    </form>`;
+  const isiJam = () => { const t = $('#kjTgl').value; $('#kjJam').innerHTML = slotOk(t).map(j => `<option>${j}</option>`).join(''); };
+  isiJam(); $('#kjTgl').addEventListener('change', isiJam);
+  dlg.showModal();
+  $('#kjForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const jenis = (document.querySelector('input[name=kjJenis]:checked') || {}).value || 'lokasi', tgl = $('#kjTgl').value, jam = $('#kjJam').value;
+    if (!tgl || !jam) return $('#kjErr').textContent = 'Pilih tanggal dan jam.';
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Mengirim…'; $('#kjErr').textContent = '';
+    try {
+      await call({aksi: 'kunjungan', token: state.user.token, jenis, tgl, jam, catatan: $('#kjCat').value, unit: c ? c.s.unit : '', cara: c ? SKEMA[c.k].lbl : ''});
+      const lbl = (H.find(x => x[0] === tgl) || ['', tgl])[1], jn = jenis === 'video' ? 'video call' : 'kunjungan ke show unit Bio District';
+      const msg = `Halo ${k.nama}, saya ${state.user.nama} sudah menjadwalkan ${jn} lewat Aplikasi Bio: ${lbl} pukul ${jam}${c ? `.\nUnit: ${c.s.unit || p.name} · ${SKEMA[c.k].lbl}` : ''}. Mohon konfirmasinya.`;
+      dlgBody.innerHTML = `<h2>Jadwal terkirim</h2><p style="margin:0">${jenis === 'video' ? 'Video call' : 'Kunjungan ke show unit'} <b>${esc(lbl)} pukul ${jam}</b> sudah tercatat. ${k.nama === 'Bio District' ? 'Tim Bio District' : esc(k.nama)} akan mengonfirmasi lewat WhatsApp.</p>
+        <a class="cta wa" style="margin-top:0" href="${chatLink(msg)}" target="_blank" rel="noopener" data-chatlog>Kabari ${k.nama === 'Bio District' ? 'tim Bio District' : esc(k.nama)} di WhatsApp</a>
+        <button type="button" class="ghost" data-close>Tutup</button>`;
+    } catch (x) { $('#kjErr').textContent = x.message; btn.disabled = false; btn.textContent = 'Kirim jadwal'; }
+  });
+}
+/* ---------- lokasi & rute ---------- */
+const LOKASI_Q = 'Bio District Serpong';
+const TUJUAN = [['Stasiun Serpong', 'KRL Commuter Line · ± 3 menit', 'Stasiun Serpong'], ['Stasiun Rawa Buntu', 'KRL Commuter Line', 'Stasiun Rawa Buntu'], ['Gerbang Tol Serpong', 'Tol Jakarta–Serpong', 'Gerbang Tol Serpong'],
+  ['Eka Hospital BSD', 'Rumah sakit', 'Eka Hospital BSD'], ['AEON Mall BSD City', 'Belanja & hiburan', 'AEON Mall BSD City'], ['Bandara Soekarno-Hatta', 'Bandara', 'Bandara Soekarno-Hatta']];
+const rute = t => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(LOKASI_Q) + '&destination=' + encodeURIComponent(t);
+function lokasiHTML(){
+  return `<section class="lokasi" id="lokasi"><div class="sec-h"><h2>Lokasi &amp; akses</h2><span>Serpong, Tangerang Selatan · 3 menit ke Stasiun Serpong</span></div>
+    <div class="lok-grid"><div class="panel lok-map"><iframe title="Peta lokasi Bio District" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(LOKASI_Q)}&z=14&output=embed"></iframe>
+      <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(LOKASI_Q)}" target="_blank" rel="noopener">Buka di Google Maps</a></div>
+      <div class="panel lok-list">${TUJUAN.map(([n, k, q]) => `<a class="lok-row" href="${rute(q)}" target="_blank" rel="noopener"><span><b>${n}</b><small>${k}</small></span><span class="lok-go">Lihat rute →</span></a>`).join('')}
+      <p class="note" style="margin:8px 0 0">Waktu tempuh dan rute langsung dari Google Maps, mengikuti lalu lintas saat Anda membuka.</p></div></div></section>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target, p = current();
+  if (t.closest('[data-fav]') && p){ const f = favDari(p), k = favKunci(f);
+    state.fav = adaFav(p) ? state.fav.filter(x => favKunci(x) !== k) : [f, ...state.fav].slice(0, 12); store.set('bio_fav', state.fav);
+    const a = $('#act2'); if (a) a.innerHTML = aksi2HTML(p); return; }
+  if (t.closest('[data-kirim]') && p) return kirimPilihan(p);
+  if (t.closest('[data-banding]') && p) return bukaBanding(p);
+  const bp = t.closest('[data-banding-pilih]');
+  if (bp && p){ const k = bp.dataset.bandingPilih, sx = selOf(p); sx.mode = SKEMA[k].tab; sx.months = k; dlg.close(); refreshSim(p); const a = $('#act2'); if (a) a.innerHTML = aksi2HTML(p);
+    const so = $('#simOut'); if (so) so.scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+  if (t.closest('[data-visit]')) return perlu('visit', openKunjungan);
+  const fb = t.closest('[data-fav-buka]');
+  if (fb){ const f = state.fav[+fb.dataset.favBuka], pp = f && terapkanPilihan(f); if (pp){ if (location.hash === '#' + pp.id) render(); else location.hash = '#' + pp.id; } return; }
+  const fh = t.closest('[data-fav-hapus]');
+  if (fh){ state.fav.splice(+fh.dataset.favHapus, 1); store.set('bio_fav', state.fav); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+});
 let syncing = false;
 async function sync(){
   if (syncing) return; syncing = true;
@@ -787,7 +953,7 @@ const state = {
   orders: [],
   user: store.get('bio_fs_user', null),
   ref: store.get('bio_fs_ref', null) || {ref:'', a:'', k:'', ag:''},   // dari tautan: ?ref=<username sales>&ag=<kode agent> (link lama: &a=<nama agent>&k=<kantor>)
-  refInfo: null, closed: new Set(), buat: false, verif: null, gate: store.get('bio_gate', null),
+  refInfo: null, closed: new Set(), buat: false, verif: null, gate: store.get('bio_gate', null), fav: store.get('bio_fav', []),
   sel: {},   // per produk: {gift, dp, years, price}
 };
 
@@ -1013,6 +1179,7 @@ function homeHTML(){
       <div class="boom"><span><img class="bp" src="/flashsale/assets/g-aira.jpg" width="300" height="200" alt="Wuling Aira ev, hadiah langsung Tipe C"><span><b>Hadiah langsung</b>tanpa diundi</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="24" height="20" rx="3"/><path d="M4 13h24M10 4v6M22 4v6"/></svg></i><span><b>s.d. 60× tanpa DP</b>cicil langsung ke developer</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><span><b>UTJ ${rpShort(CONFIG.utjIA)}</b>untuk semua cara bayar</span></span></div>
     </div></section>
     <div class="wrap">
+      ${favHTML()}
       <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Foto fasilitas Bio District">
         <div class="track" id="track" style="transform:translateX(-${state.slide * 100}%)">${FAC_PHOTOS.map(([f, c], i) => `<figure class="slide" aria-label="${i + 1} dari ${FAC_PHOTOS.length}"><img src="/flashsale/assets/${f}.jpg" width="1280" height="712" alt="${c}" ${i ? 'loading="lazy"' : ''}><figcaption>${c}</figcaption></figure>`).join('')}</div>
         <button type="button" class="snav prev" data-slide="-1" aria-label="Foto sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1023,6 +1190,7 @@ function homeHTML(){
       <div class="sec-h"><h2>Produk Bio District</h2><span>${list.length} produk · private resort living di Serpong</span></div>
       ${list.length ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : `<div class="empty">Tidak ada produk yang cocok dengan pencarian. Coba kata lain, mis. "Tipe C".</div>`}
       ${budgetHTML()}
+      ${bandingTipeHTML()}
       <section class="tours" aria-label="Video virtual tour">
         <div class="sec-h"><h2>Virtual tour</h2><span>Lihat rumahnya dari dekat sebelum datang ke lokasi</span></div>
         <div class="tour-grid">${TOURS.map((t, i) => `<figure class="tour"><div class="tour-box" id="tour-${i}"><button type="button" class="tour-play" data-tour="${i}" aria-label="Putar video ${t[1]}"><img src="/flashsale/assets/${t[0]}.jpg" width="848" height="478" alt="" loading="lazy"><span class="pbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="dur num">${t[2]}</span></button></div><figcaption><b>${t[1]}</b><span>${t[3]}</span></figcaption></figure>`).join('')}</div>
@@ -1039,10 +1207,11 @@ function homeHTML(){
           </article>`; }).join('')}</div>
         <p class="rw-note">Unit corner Tipe B dan Tipe C memilih salah satu: BYD Atto 1 atau Bio Premier Corner. S&amp;K berlaku.</p>
       </section>
+      ${lokasiHTML()}
       <div class="usp">
         <div class="u1"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><p><b>KPR tanpa DP</b><span>Subsidi DP 10% dari developer. UTJ ${rpShort(CONFIG.utjIA)} mengurangi plafon KPR.</span></p></div>
         <div class="u2"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 5l12 10"/><path d="M7 13v13h18V13"/><path d="M13 26v-7h6v7"/></svg></i><p><b>Tipe B dan C siap huni</b><span>Tipe A serah terima 12 bulan. Datang dan lihat rumahnya langsung.</span></p></div>
-        <div class="u3"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="19" rx="4"/><path d="M8 15h16M12 19h.01M20 19h.01M11 28l2-5M21 28l-2-5"/></svg></i><p><b>3 menit ke Stasiun Rawa Buntu</b><span>Lingkungan tematik resort Bali di Serpong.</span></p></div>
+        <div class="u3"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="19" rx="4"/><path d="M8 15h16M12 19h.01M20 19h.01M11 28l2-5M21 28l-2-5"/></svg></i><p><b>3 menit ke Stasiun Serpong</b><span>Lingkungan tematik resort Bali di Serpong.</span></p></div>
         <div class="u4"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 16 5l12 7H4zM7 12v11M13 12v11M19 12v11M25 12v11M4 27h24"/></svg></i><p><b>9 bank partner KPR</b><span>${BANKS}.</span></p></div>
       </div>
     </div>`;
@@ -1244,6 +1413,7 @@ function detailHTML(p){
           <div class="result" id="simOut">${simHTML(p)}</div>
           <div class="disc" id="simDisc">${simDiscHTML(p)}</div>
           <div id="cta">${ctaHTML(p)}</div>
+          <div id="act2">${aksi2HTML(p)}</div>
         </div>
       </div>
     </div>
@@ -1277,7 +1447,7 @@ function detailHTML(p){
         </div>
         <div class="panel"><h2>Fasilitas kawasan</h2>
           <ul class="ticks">${FACILITIES.map(f => `<li>${f}</li>`).join('')}</ul>
-          <p class="note">Huruf A sampai H pada siteplan menunjukkan lokasi fasilitas. 3 menit dari Stasiun Rawa Buntu. Bank partner KPR: ${BANKS}.</p>
+          <p class="note">Huruf A sampai H pada siteplan menunjukkan lokasi fasilitas. 3 menit dari Stasiun Serpong. Bank partner KPR: ${BANKS}.</p>
         </div>
       </div>
     </div>
@@ -1599,6 +1769,11 @@ window.addEventListener('hashchange', () => { if (state.gate){ state.gate = null
   const q = new URLSearchParams(location.search), ref = (q.get('ref') || '').trim().toLowerCase();
   if (/^[a-z0-9._-]{2,40}$/.test(ref)){ const ag = (q.get('ag') || '').trim().toUpperCase(); state.ref = {ref, a: (q.get('a') || '').trim().slice(0, 80), k: (q.get('k') || '').trim().slice(0, 100), ag: /^[A-Z0-9]{4,8}$/.test(ag) ? ag : ''}; if (!q.get('buat')) store.set('bio_fs_ref', state.ref); }
   state.buat = q.get('buat') === '1' && !!ref;
+  const lihat = q.get('lihat');
+  if (lihat && PRODUCTS.some(x => x.id === lihat)){
+    terapkanPilihan({p: lihat, unit: q.get('unit') || '', k: q.get('cara') || '', y: q.get('th') || '', basis: q.get('basis') || ''});
+    history.replaceState(null, '', location.pathname + (ref ? '?ref=' + encodeURIComponent(ref) + (state.ref.ag ? '&ag=' + state.ref.ag : '') : '') + '#' + lihat);
+  }
 })();
 let slidePause = 0;
 function goSlide(i){

@@ -470,7 +470,7 @@ export default function MarcomPage() {
       'Tutup caption dengan pertanyaan, balas setiap komentar dalam 1 jam pertama, pakai carousel untuk informasi detail.');
     const ssRata = totalEng.reach ? (totalEng.share + totalEng.save) / totalEng.reach : null;
     add('Algoritma & engagement', 'Rasio save + share terhadap reach', ssRata, ssRata !== null ? pct(ssRata) : '—', 'bagus ≥2% · cukup ≥1%', v(ssRata, 0.02, 0.01),
-      'Save & share paling diperhitungkan algoritma. Buat konten referensi yang layak disimpan: checklist KPR, rute ke St. Rawa Buntu, perbandingan tipe & cicilan.');
+      'Save & share paling diperhitungkan algoritma. Buat konten referensi yang layak disimpan: checklist KPR, rute ke Stasiun Serpong, perbandingan tipe & cicilan.');
     // Iklan
     const meta = (data.ads || []).filter(x => x.sumber === 'meta-api');
     const imp = meta.reduce((t, x) => t + (Number(x.impresi) || 0), 0), klk = meta.reduce((t, x) => t + (Number(x.klik) || 0), 0), spM = meta.reduce((t, x) => t + (Number(x.spend) || 0), 0);
@@ -485,7 +485,7 @@ export default function MarcomPage() {
       const gImp = goog.reduce((t, x) => t + (Number(x.impresi) || 0), 0), gKlk = goog.reduce((t, x) => t + (Number(x.klik) || 0), 0), gSp = goog.reduce((t, x) => t + (Number(x.spend) || 0), 0), gHasil = goog.reduce((t, x) => t + (Number(x.hasil) || 0), 0);
       const gCtr = gImp ? gKlk / gImp : null, gCpc = gKlk ? gSp / gKlk : null;
       add('Iklan', 'CTR Google Ads (klik ÷ impresi)', gCtr, gCtr !== null ? pct(gCtr) : '—', 'bagus ≥3% · cukup ≥1,5% (search)', v(gCtr, 0.03, 0.015),
-        'Rapikan kata kunci: tambah kata kunci negatif (sewa, kontrakan, kos), pakai headline yang menyebut lokasi (Serpong, Rawa Buntu) dan harga; uji 2 RSA per ad group.');
+        'Rapikan kata kunci: tambah kata kunci negatif (sewa, kontrakan, kos), pakai headline yang menyebut lokasi (Serpong, dekat Stasiun Serpong) dan harga; uji 2 RSA per ad group.');
       add('Iklan', 'Biaya per klik Google Ads', gCpc, gCpc !== null ? rp0(gCpc) : '—', 'bagus ≤Rp5.000 · cukup ≤Rp10.000 (kata kunci properti)', v(gCpc, 5000, 10000, true),
         'Turunkan bid pada kata kunci umum (rumah dijual), fokuskan ke kata kunci lokasi + tipe; aktifkan penjadwalan iklan di jam chat terbanyak.');
       const namaGoog = new Set(goog.map(x => x.campaign).filter(Boolean).concat((data.campaigns || []).filter(c => c.sumber === 'google-api' || /google/i.test(c.platform || '')).map(c => c.nama)));
@@ -554,7 +554,7 @@ export default function MarcomPage() {
       const tj = (T.datang || 0) + (T.batal || 0) + (T.belum || 0);
       const rDatang = tj ? (T.datang || 0) / tj : null;
       add('Kunjungan', 'Janji temu yang benar-benar datang (show-up rate)', rDatang, rDatang !== null ? `${pct(rDatang)} (${T.datang || 0} datang · ${T.batal || 0} batal · ${T.belum || 0} belum di-update)` : '—', 'bagus ≥60% · cukup ≥40% (min. 5 janji)', tj < 5 ? '⚪' : v(rDatang, 0.6, 0.4),
-        'Ingatkan H-1 dan pagi hari-H via WA (tombol "Ingatkan via WA"), tawarkan petunjuk rute ke Rawa Buntu, dan pastikan sales mengisi hasil janji temu hari itu juga.');
+        'Ingatkan H-1 dan pagi hari-H via WA (tombol "Ingatkan via WA"), tawarkan petunjuk rute ke Bio District (3 menit dari Stasiun Serpong), dan pastikan sales mengisi hasil janji temu hari itu juga.');
       if (T.belum) add('Kunjungan', 'Janji temu belum di-update hasilnya', T.belum, `${T.belum} janji`, 'bagus 0 · cukup ≤2', v(T.belum, 0, 2, true),
         'Hasil kunjungan (datang / reschedule / batal + alasan) diisi maksimal 1 jam setelah jam janji; Manager memantau di beranda "Perlu perhatian".');
     }
