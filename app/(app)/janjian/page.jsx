@@ -275,6 +275,7 @@ export default function JanjianPage() {
                 {j.reschedule_n > 0 && j.status === 'Terjadwal' && (() => { const r = (j.log || []).find(x => x.aksi === 'Reschedule'); return r ? <div className="jj-ket emas">{r.isi}</div> : null; })()}
                 {j.status === 'Batal' && <div className="jj-ket merah">Alasan: {j.batal_alasan}{j.lanjut === 'drop' ? ' · lead Drop' : ' · tetap follow up'}</div>}
                 {j.status === 'Datang' && <div className="jj-ket hijau">{[j.unit_dilihat, j.hasil, j.hasil_catatan].filter(Boolean).join(' · ') || 'Konsumen datang'}</div>}
+                {(j.agentDetail || []).length > 0 && <div className="hint" style={{ marginTop: 4 }}><KetAgent list={j.agentDetail} /></div>}
                 {j.catatan && j.status === 'Terjadwal' && <div className="hint">Catatan: {j.catatan}</div>}
                 {j.status === 'Terjadwal' && (me?.role === 'sales' || me?.role === 'manager' || me?.role === 'ceo') && (
                   <div className="jj-aksi">
@@ -458,7 +459,8 @@ function TabRiwayat({ me, fSales }) {
   if (fSt === 'Reschedule') rows = rows.filter(r => r.reschedule_n > 0); else if (fSt) rows = rows.filter(r => stOf(r) === fSt);
   rows = [...rows].sort((a, b) => (b.tgl + b.jam).localeCompare(a.tgl + a.jam));
   const ket = r => {
-    if (r.status === 'Datang') return [r.jam_datang ? 'datang ' + jamTitik(r.jam_datang) : '', r.unit_dilihat, r.hasil, r.hasil_catatan].filter(Boolean).join(' · ');
+    if (r.status === 'Datang') return [r.jam_datang ? 'datang ' + jamTitik(r.jam_datang) : '', r.unit_dilihat ? 'lihat ' + r.unit_dilihat : '', r.hasil, r.hasil_catatan,
+      (r.agentDetail || []).length ? '' : r.catatan].filter(Boolean).join(' · ');
     if (r.status === 'Batal') return (r.batal_alasan || '') + (r.lanjut === 'drop' ? ' · lead Drop' : ' · tetap follow up');
     const rs = (r.log || []).find(x => x.aksi === 'Reschedule');
     return [rs ? rs.isi : '', r.peserta, r.catatan].filter(Boolean).join(' · ');
@@ -484,7 +486,7 @@ function TabRiwayat({ me, fSales }) {
             <td data-label="Sales">{r.sales || '—'}</td>
             <td data-label="Jenis">{r.jenis}<span className="sub2">{r.lokasi}</span></td>
             <td data-label="Status"><span className={'kp-pill sm ' + (WARNA_JJ[stOf(r)] || 'kp-wait')} style={{ whiteSpace: 'nowrap' }}>{stOf(r)}</span></td>
-            <td data-label="Keterangan">{ket(r) || '—'}</td>
+            <td data-label="Keterangan"><KetAgent list={r.agentDetail} />{ket(r) ? <div className={(r.agentDetail || []).length ? 'hint' : undefined} style={(r.agentDetail || []).length ? { marginTop: 4 } : undefined}>{ket(r)}</div> : (r.agentDetail || []).length ? null : '—'}</td>
             <td data-label="Riwayat"><button className="sort-btn" style={{ padding: '2px 8px' }} onClick={() => setBuka(buka === r.id ? null : r.id)}>{buka === r.id ? '▲' : '▼'} {(r.log || []).length}</button></td>
           </tr>
           {buka === r.id && <tr><td colSpan={7} style={{ background: 'var(--paper)' }}>

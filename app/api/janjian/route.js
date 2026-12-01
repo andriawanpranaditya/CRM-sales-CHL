@@ -198,7 +198,14 @@ export async function GET(req) {
   rows = [...lama.filter(r => lihatBaris(user, { project: r.project, sales: r.sales, created_by: r.lead_by })), ...rows];
   const ids = rows.map(r => r.id);
   const log = ids.length ? await sql`SELECT janjian_id, waktu, oleh, aksi, isi FROM janjian_log WHERE janjian_id = ANY(${ids}::int[]) ORDER BY waktu DESC` : [];
-  const out = rows.map(r => ({ ...r, hari: namaHari(r.tgl), perlu_update: perluUpdate(r, now), bisa_koreksi: bolehKoreksi(r, user), log: log.filter(x => x.janjian_id === r.id) }));
+  // Detail laporan kunjungan agent (minat tipe, cara bayar, domisili, budget, catatan) untuk janji temu berjenis Kunjungan agent
+  const kodeAgent = [...new Set(rows.filter(r => /kunjungan agent/i.test(r.jenis || '')).map(r => r.lead_code))];
+  const lapAgent = kodeAgent.length ? await sql`SELECT lead_code, tgl::text AS tgl, agent_nama, agent_kantor, agent_hp, tipe, bayar, domisili, budget, catatan
+    FROM agent_laporan WHERE status = 'Disetujui' AND lead_code = ANY(${kodeAgent}::text[])`.catch(() => []) : [];
+  const detailAgent = r => /kunjungan agent/i.test(r.jenis || '') ? lapAgent.filter(a => a.lead_code === r.lead_code && a.tgl === r.tgl).map(a => ({
+    agent: (a.agent_nama || '-') + (a.agent_kantor ? ' (' + a.agent_kantor + ')' : ''), hp: a.agent_hp || '', tipe: a.tipe || '', bayar: a.bayar || '',
+    domisili: a.domisili || '', budget: a.budget || '', catatan: a.catatan || '' })) : [];
+  const out = rows.map(r => ({ ...r, hari: namaHari(r.tgl), perlu_update: perluUpdate(r, now), bisa_koreksi: bolehKoreksi(r, user), log: log.filter(x => x.janjian_id === r.id), agentDetail: detailAgent(r) }));
 
   // Lead yang bisa dibuatkan janjian (sales: lead miliknya yang masih aktif)
   let leads = [];
