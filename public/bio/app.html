@@ -471,6 +471,30 @@ body::after{content:'';display:block;height:72px}
 .chatfab small{display:block;font-weight:600;font-size:11px;opacity:.9;margin-top:3px}
 .chatfab:focus-visible{outline:3px solid var(--sale);outline-offset:3px}
 @media (max-width:560px){.chatfab{padding:12px 14px}.chatfab small{display:none}}
+.bbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fffdf6;border-top:1px solid #e6d3a0;box-shadow:0 -6px 18px rgba(60,30,10,.12);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:none;align-items:center;gap:8px}
+.bbar .bb-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.bbar .bb-t span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bbar .bb-t b{font-size:18px;color:var(--ink)}
+.bbar button{border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px;border:1.5px solid var(--forest-2);background:#fff;color:var(--forest-2);cursor:pointer;flex:none}
+.bbar button.go{background:#1fa855;border-color:#1fa855;color:#fff}
+@media (max-width:760px){.bbar:not([hidden]){display:flex}body.has-bbar{padding-bottom:84px}body.has-bbar .chatfab{display:none}}
+.joinbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--gold-soft);border:1px solid #e6d3a0;border-radius:12px;padding:10px 14px;margin:4px 0 12px;font-size:13.5px;color:#5a4514}
+.disc details summary{cursor:pointer;font-weight:800;color:#5a4514}
+.hpcek{font-size:12.5px;color:var(--ok);min-height:16px}.hpcek.bad{color:var(--sale)}
+.budget{margin-top:26px}
+.bd-panel{padding:16px;display:flex;flex-direction:column;gap:12px}
+.bd-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:440px}
+.bd-in{display:flex;align-items:center;gap:8px;border:1.5px solid #d8c79a;border-radius:12px;padding:0 14px;background:#fff;max-width:440px}
+.bd-in span{font-weight:800;color:var(--muted)}
+.bd-in input{border:0;outline:0;font-size:22px;font-weight:800;padding:10px 0;width:100%;background:transparent;font-variant-numeric:tabular-nums}
+.bd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.bd-card{border:1px solid #e4d9bd;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;gap:8px;background:#fffdf6;opacity:.72}
+.bd-card.ok{opacity:1;border-color:var(--ok);box-shadow:0 4px 14px rgba(30,90,60,.10)}
+.bd-card header{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:12px 12px 0}
+.bd-card header span{font-size:12.5px;color:var(--muted)}
+.bd-st{font-size:12.5px;font-weight:800;color:var(--ok);padding:0 12px}.bd-st.no{color:var(--muted)}
+.bd-ops{display:grid;gap:6px;padding:0 12px}
+.bd-card .rw-go{margin-top:auto}
 </style>
 </head>
 <body>
@@ -488,6 +512,7 @@ body::after{content:'';display:block;height:72px}
 </header>
 
 <main id="app"></main>
+<div class="bbar" id="bbar" hidden></div>
 
 <footer>
   <div class="wrap">
@@ -622,6 +647,116 @@ function terapkanPL(pl){   // harga & skema dari price list aktif CRM
     else if (!IRREG[u.id]){ const p = PRODUCTS.find(x => x.id === u.type); if (p && !p.priceMax){ u.price = p.price; u.list = p.list; } } });
   Object.values(state.sel).forEach(x => { const u = UNITS.find(v => v.id === x.unit); if (u) x.price = u.price; });
 }
+/* ---------- nomor WhatsApp: format & awalan operator Indonesia ---------- */
+const PREFIX_HP = /^8(1[1-9]|2[1-3]|3[1-3]|38|5[1-9]|7[7-8]|8[1-9]|9[5-9])/;
+function hpNorm(x){ let d = String(x || '').replace(/\D/g, ''); if (d.startsWith('62')) d = d.slice(2); else if (d.startsWith('0')) d = d.slice(1); return d; }
+function hpCek(x){
+  const d = hpNorm(x);
+  if (!/^8\d{8,11}$/.test(d)) return 'Nomor WhatsApp belum lengkap atau belum benar. Contoh: 0812 3456 7890.';
+  if (!PREFIX_HP.test(d)) return 'Awalan nomor tidak dikenal. Pakai nomor HP Indonesia yang aktif di WhatsApp.';
+  if (/(\d)\1{6,}/.test(d.slice(3))) return 'Nomor tampak tidak valid. Pakai nomor WhatsApp Anda yang aktif.';
+  return '';
+}
+/* ---------- daftar hanya saat dibutuhkan ---------- */
+const ALASAN = {
+  buy: ['Ajukan booking', 'Daftar singkat supaya pengajuan Anda tercatat dan sales kami bisa menyiapkan langkah berikutnya.'],
+  ask: ['Konsultasi dengan sales', 'Daftar singkat supaya sales kami bisa menyiapkan simulasi yang pas untuk Anda.'],
+  orders: ['Pengajuan saya', 'Masuk dengan nomor WhatsApp Anda untuk melihat pengajuan booking Anda.'],
+  daftar: ['Konsultasi gratis', 'Daftar 30 detik untuk menyimpan pilihan Anda dan dihubungi sales Bio District.'],
+};
+function perlu(act, fn){
+  if (state.user && !state.verif) return fn();
+  const p = current();
+  state.gate = {act, hash: location.hash, pid: p ? p.id : null, sel: p ? Object.assign({}, selOf(p)) : null};
+  store.set('bio_gate', state.gate); render(); window.scrollTo(0, 0);
+}
+function lanjutGate(g){   // setelah daftar & nomor terverifikasi: kembali ke halaman semula lalu lanjutkan aksinya
+  if (g.pid && g.sel) state.sel[g.pid] = Object.assign(state.sel[g.pid] || {}, g.sel);
+  const jalan = () => {
+    const p = current();
+    if (g.act === 'buy' && p && selOf(p).unit) openOrder(p);
+    else if (g.act === 'orders') showOrders();
+    else if (g.act === 'ask'){
+      dlgBody.innerHTML = `<h2>Nomor Anda terverifikasi</h2><p style="margin:0">Lanjutkan konsultasi dengan ${kontakChat().nama === 'Bio District' ? 'tim Bio District' : esc(kontakChat().nama)} di WhatsApp.</p>
+        <a class="cta wa" style="margin-top:0" href="${chatLink(chatKonteks())}" target="_blank" rel="noopener" data-chatlog>Buka WhatsApp</a><button type="button" class="ghost" data-close>Tutup</button>`;
+      dlg.showModal();
+    }
+  };
+  if (g.hash && location.hash !== g.hash){ location.hash = g.hash; setTimeout(jalan, 250); }
+  else { render(); window.scrollTo(0, 0); setTimeout(jalan, 50); }
+}
+function tanya(){   // tombol Tanya: yang sudah terdaftar langsung ke WA; yang belum boleh pilih daftar dulu atau chat langsung
+  if (state.user && !state.verif) return bukaChat();
+  dlgBody.innerHTML = `<h2>Tanya Bio District</h2><p style="margin:0">Daftar singkat (nama dan nomor WhatsApp) supaya sales bisa menyiapkan simulasi yang pas untuk Anda, atau langsung chat.</p>
+    <button type="button" class="cta" style="margin-top:0" data-gate-ask>Daftar 30 detik</button>
+    <a class="ghost" style="text-align:center;text-decoration:none;color:var(--forest-2);font-weight:800" href="${chatLink(chatKonteks())}" target="_blank" rel="noopener">Chat langsung di WhatsApp</a>
+    <button type="button" data-close style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">Tutup</button>`;
+  dlg.showModal();
+}
+/* ---------- bar bawah (HP) ---------- */
+function bbarSegar(){
+  const bb = $('#bbar'); if (!bb) return;
+  const p = current(), show = !state.buat && !state.gate;
+  bb.hidden = !show; document.body.classList.toggle('has-bbar', show);
+  if (!show) return;
+  if (p){ const c = simCalc(p);
+    bb.innerHTML = `<div class="bb-t"><span>${esc(SKEMA[c.k].lbl)}</span><b class="num">${c.k === 'keras' ? rpShort(c.H) : rpShort(c.c.per) + '/bln'}</b></div><button type="button" data-bb="ask">Tanya</button><button type="button" class="go" data-bb="buy">Ajukan</button>`; }
+  else { const m = Math.min(...PRODUCTS.map(x => annuity(x.price - CONFIG.utjIA, CONFIG.rate, 25)));
+    bb.innerHTML = `<div class="bb-t"><span>KPR tanpa DP mulai</span><b class="num">${rpShort(m)}/bln</b></div><button type="button" data-bb="ask">Tanya</button><button type="button" class="go" data-bb="budget">Hitung budget</button>`; }
+}
+/* ---------- kalkulator budget cicilan ---------- */
+const BD_OPSI = [['kpr', 25], ['kpr', 20], ['kpr', 15], ['t60'], ['flat60'], ['t48'], ['t36'], ['t24'], ['dp30'], ['t18'], ['dp20']];
+const bdBudget = () => (state.bd || 0) * (state.bdMode === 'gaji' ? 0.4 : 1);
+function budgetHasil(){
+  const bud = bdBudget();
+  if (!bud) return `<p class="note" style="margin:0">Masukkan angka untuk melihat tipe dan cara bayar yang pas dengan kemampuan Anda.</p>`;
+  return `<div class="bd-grid">${PRODUCTS.map(p => {
+    const all = BD_OPSI.map(([k, y]) => ({k, y, per: hitungCara(k, p.price, {years: y || 25}).per})), fit = all.filter(o => o.per <= bud).sort((a, b) => b.per - a.per), min = Math.min(...all.map(o => o.per));
+    const lbl = o => o.k === 'kpr' ? `KPR ${o.y} th` : SKEMA[o.k].pendek;
+    return `<article class="bd-card${fit.length ? ' ok' : ''}"><header><b>${p.name}</b><span class="num">${p.priceMax ? 'mulai ' : ''}${rpShort(p.price)}</span></header>
+      ${fit.length ? `<span class="bd-st">✓ ${fit.length} cara bayar masuk budget</span><div class="bd-ops">${fit.slice(0, 3).map(o => `<button type="button" class="ten" data-bd-pilih="${p.id}|${o.k}|${o.y || ''}"><b>${lbl(o)}</b><span class="num">${rpShort(o.per)}/bln</span></button>`).join('')}</div>`
+        : `<span class="bd-st no">Cicilan mulai ${rpShort(min)}/bln</span>`}
+      <a class="rw-go" href="#${p.id}">Lihat ${p.name}</a></article>`; }).join('')}</div>`;
+}
+function budgetHTML(){
+  const gaji = state.bdMode === 'gaji', chips = [10, 15, 20, 30, 50].map(j => `<button type="button" class="chip" data-bd-cepat="${j * 1e6}" aria-pressed="${!gaji && state.bd === j * 1e6}">${j} jt</button>`).join('');
+  return `<section class="budget" id="budget"><div class="sec-h"><h2>Hitung budget Anda</h2><span>Cari tipe dan cara bayar yang pas dengan kemampuan Anda</span></div>
+    <div class="panel bd-panel">
+      <div class="bd-mode" role="radiogroup" aria-label="Hitung dari"><button type="button" class="mode" role="radio" aria-checked="${!gaji}" data-bd-mode="cicil">Cicilan per bulan</button><button type="button" class="mode" role="radio" aria-checked="${gaji}" data-bd-mode="gaji">Penghasilan per bulan</button></div>
+      <label class="bd-in"><span>Rp</span><input id="bdIn" inputmode="numeric" autocomplete="off" placeholder="${gaji ? 'mis. 40.000.000' : 'mis. 15.000.000'}" value="${state.bd ? state.bd.toLocaleString('id-ID') : ''}" aria-label="${gaji ? 'Penghasilan per bulan' : 'Cicilan per bulan yang nyaman'}"></label>
+      ${gaji ? `<p class="note" style="margin:0">Dihitung 40% dari penghasilan, batas umum cicilan KPR bank: <b id="bdSetara">${state.bd ? rp(bdBudget()) : '-'}</b> per bulan.</p>` : `<div class="chips" style="margin:0">${chips}</div>`}
+      <div id="bdOut">${budgetHasil()}</div>
+    </div></section>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('[data-gate-back]')){ state.gate = null; store.set('bio_gate', null); render(); window.scrollTo(0, 0); return; }
+  if (t.closest('[data-gate-ask]')){ dlg.close(); return perlu('ask', bukaChat); }
+  if (t.closest('[data-gate-daftar]')) return perlu('daftar', () => {});
+  const bb = t.closest('[data-bb]');
+  if (bb){ const a = bb.dataset.bb, p = current();
+    if (a === 'ask') return tanya();
+    if (a === 'budget'){ const b = $('#budget'); if (b) b.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+    if (a === 'buy' && p) return selOf(p).unit ? perlu('buy', () => openOrder(p)) : tanya();
+    return; }
+  const bc = t.closest('[data-bd-cepat]');
+  if (bc){ state.bdMode = 'cicil'; state.bd = +bc.dataset.bdCepat; $('#budget').outerHTML = budgetHTML(); return; }
+  const bm = t.closest('[data-bd-mode]');
+  if (bm){ state.bdMode = bm.dataset.bdMode; $('#budget').outerHTML = budgetHTML(); const i = $('#bdIn'); if (i) i.focus(); return; }
+  const bp = t.closest('[data-bd-pilih]');
+  if (bp){ const [pid, k, y] = bp.dataset.bdPilih.split('|'), p = PRODUCTS.find(x => x.id === pid), sx = selOf(p);
+    sx.mode = SKEMA[k].tab; sx.months = k; if (y) sx.years = +y;
+    if (location.hash === '#' + pid) render(); else location.hash = '#' + pid; return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'bdIn'){ const v = +e.target.value.replace(/\D/g, '').slice(0, 12); state.bd = v || 0;
+    e.target.value = v ? v.toLocaleString('id-ID') : '';
+    const o = $('#bdOut'); if (o) o.innerHTML = budgetHasil(); const st = $('#bdSetara'); if (st) st.textContent = state.bd ? rp(bdBudget()) : '-';
+    document.querySelectorAll('[data-bd-cepat]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.bdCepat === state.bd)); return; }
+  if (e.target.id === 'gHp' || e.target.id === 'vHp'){ const h = e.target.parentElement.querySelector('.hpcek'); if (!h) return;
+    const v = e.target.value, er = v.replace(/\D/g, '').length >= 10 ? hpCek(v) : '';
+    h.textContent = er || (hpNorm(v).length >= 9 && !hpCek(v) ? '✓ Format nomor benar' : ''); h.classList.toggle('bad', !!er); }
+});
 let syncing = false;
 async function sync(){
   if (syncing) return; syncing = true;
@@ -652,7 +787,7 @@ const state = {
   orders: [],
   user: store.get('bio_fs_user', null),
   ref: store.get('bio_fs_ref', null) || {ref:'', a:'', k:'', ag:''},   // dari tautan: ?ref=<username sales>&ag=<kode agent> (link lama: &a=<nama agent>&k=<kantor>)
-  refInfo: null, closed: new Set(), buat: false, verif: null,
+  refInfo: null, closed: new Set(), buat: false, verif: null, gate: store.get('bio_gate', null),
   sel: {},   // per produk: {gift, dp, years, price}
 };
 
@@ -874,7 +1009,7 @@ function homeHTML(){
       <div class="ttl"><div class="eyebrow">Bio District Serpong · Private Resort Living</div>
         <h1>Rumah Resort di Serpong, <em>Cara Bayarnya Fleksibel</em></h1>
         <p class="hsub">Pilih unitnya di siteplan, simulasikan cara bayarnya, dapatkan hadiah langsung</p>
-        <p><span class="camp">Resort Living, Grand Rewards</span> · KPR tanpa DP, atau cicil langsung ke developer sampai 60 bulan tanpa DP (Instant Approval).</p></div>
+        <p><span class="camp">Resort Living, Grand Rewards</span> · KPR tanpa DP atau cicil ke developer s.d. 60× tanpa DP.</p></div>
       <div class="boom"><span><img class="bp" src="/flashsale/assets/g-aira.jpg" width="300" height="200" alt="Wuling Aira ev, hadiah langsung Tipe C"><span><b>Hadiah langsung</b>tanpa diundi</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="24" height="20" rx="3"/><path d="M4 13h24M10 4v6M22 4v6"/></svg></i><span><b>s.d. 60× tanpa DP</b>cicil langsung ke developer</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><span><b>UTJ ${rpShort(CONFIG.utjIA)}</b>untuk semua cara bayar</span></span></div>
     </div></section>
     <div class="wrap">
@@ -887,6 +1022,7 @@ function homeHTML(){
       <div class="chips" role="group" aria-label="Filter tipe">${chips}</div>
       <div class="sec-h"><h2>Produk Bio District</h2><span>${list.length} produk · private resort living di Serpong</span></div>
       ${list.length ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : `<div class="empty">Tidak ada produk yang cocok dengan pencarian. Coba kata lain, mis. "Tipe C".</div>`}
+      ${budgetHTML()}
       <section class="tours" aria-label="Video virtual tour">
         <div class="sec-h"><h2>Virtual tour</h2><span>Lihat rumahnya dari dekat sebelum datang ke lokasi</span></div>
         <div class="tour-grid">${TOURS.map((t, i) => `<figure class="tour"><div class="tour-box" id="tour-${i}"><button type="button" class="tour-play" data-tour="${i}" aria-label="Putar video ${t[1]}"><img src="/flashsale/assets/${t[0]}.jpg" width="848" height="478" alt="" loading="lazy"><span class="pbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="dur num">${t[2]}</span></button></div><figcaption><b>${t[1]}</b><span>${t[3]}</span></figcaption></figure>`).join('')}</div>
@@ -914,23 +1050,20 @@ function homeHTML(){
 
 /* ---------- daftar / masuk ---------- */
 function gateHTML(){
+  const g = state.gate || {act: 'daftar'}, [jd, ket] = ALASAN[g.act] || ALASAN.daftar;
   return `<section class="flash"><div class="wrap">
-      <div class="ttl"><div class="eyebrow">Bio District Serpong</div>
-        <h1>Resort Living, Grand Rewards</h1>
-        <p>Daftar dulu untuk melihat produk, harga, siteplan, simulasi cara bayar, dan promo hadiah langsung.</p></div>
+      <div class="ttl"><div class="eyebrow">Bio District Serpong</div><h1>${jd}</h1><p>${ket}</p></div>
     </div></section>
     <div class="wrap"><form class="panel gate stack" id="gateForm" novalidate>
-      <h2 style="font-size:18px;margin:0">Daftar untuk masuk</h2>
-      <div class="field"><label for="gNama">Nama lengkap</label><input id="gNama" autocomplete="name" required></div>
-      <div class="field"><label for="gHp">Nomor HP / WhatsApp</label><input id="gHp" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required></div>
-      <div class="field"><label for="gEmail">Email</label><input id="gEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
-      <div class="field"><label for="gDom">Alamat domisili</label><input id="gDom" autocomplete="street-address" placeholder="Alamat, kecamatan, kota" required></div>
+      <div class="field"><label for="gNama">Nama</label><input id="gNama" autocomplete="name" required></div>
+      <div class="field"><label for="gHp">Nomor WhatsApp aktif</label><input id="gHp" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" required><span class="hpcek" aria-live="polite"></span></div>
       ${state.refInfo && state.refInfo.ok ? `<div class="refbox"><span>Anda didampingi</span><b>${esc((state.refInfo.agent && state.refInfo.agent.nama) || state.ref.a || state.refInfo.nama)}</b>${state.refInfo.agent || state.ref.a ? `<span>${esc([(state.refInfo.agent && state.refInfo.agent.kantor) || state.ref.k, state.refInfo.nama].filter(Boolean).join(' · '))}</span>` : ''}</div>`
         : `<div class="field"><label for="gKode">Kode sales (opsional)</label><input id="gKode" placeholder="Isi bila Anda mendapat kode dari sales" autocapitalize="none" autocomplete="off"></div>`}
       <input id="gWeb" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <div class="err" id="gErr" role="alert"></div>
-      <button type="submit" class="cta" style="margin-top:0">Masuk</button>
-      <p class="note" style="margin:0">Sudah pernah daftar? Isi nomor HP yang sama, data Anda akan dikenali. Data dipakai tim Bio District untuk menghubungi Anda soal pembelian rumah.</p>
+      <button type="submit" class="cta" style="margin-top:0">Lanjut</button>
+      <p class="note" style="margin:0">Nomor Anda kami pastikan lewat WhatsApp supaya tim Bio District menghubungi nomor yang benar. Sudah pernah daftar? Pakai nomor yang sama.</p>
+      <button type="button" data-gate-back style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">← Kembali lihat-lihat</button>
     </form></div>`;
 }
 
@@ -994,7 +1127,8 @@ function simCtlHTML(p){
 const SIMLBL = {kpr:'Atur tenor dan bunga KPR', keras:'', dp:'', tanpa:''};
 const HADIAH_TX = () => HADIAH_SERAH;
 const UTJ_TX = () => `Uang tanda jadi (UTJ) ${rp(CONFIG.utjIA)} untuk semua cara bayar: pada KPR tanpa DP mengurangi plafon KPR, pada cara bayar dengan DP mengurangi DP pertama, dan pada bertahap tanpa DP dikurangkan dari harga lalu sisanya dibagi rata.`;
-function simDiscHTML(p){
+function simDiscHTML(p){ return `<details><summary>Ketentuan &amp; disclaimer simulasi</summary><p style="margin:6px 0 0">${simDiscIsi(p)}</p></details>`; }
+function simDiscIsi(p){
   const m = modeOf(selOf(p));
   if (m === 'kpr') return `<b>*Disclaimer:</b> angsuran dan suku bunga di atas hanya estimasi dan tidak mengikat. Persetujuan, plafon, bunga, dan angsuran yang berlaku mengikuti ketentuan bank pemberi KPR. Bunga awal ${rateStr(CONFIG.rate)}% mengikuti ilustrasi price list dan bisa Anda ubah. ${UTJ_TX()} ${HADIAH_TX()}`;
   if (m === 'keras') return `<b>*Disclaimer:</b> jadwal di atas mengikuti ketentuan price list dan tertuang dalam surat pesanan. ${UTJ_TX()} ${HADIAH_TX()}`;
@@ -1037,7 +1171,7 @@ function simHTML(p){
     <dt>Uang tanda jadi (UTJ)</dt><dd>${rp(c.utj)}</dd>
     ${c.rows.map(([a, b]) => `<dt>${a}</dt><dd>${typeof b === 'number' ? rp(b) : esc(b)}</dd>`).join('')}
     <dt class="hl">Hadiah ${esc(g.name)}</dt><dd class="hl">diserahkan setelah akad / pembayaran 50%</dd></dl>
-    ${opsi}${tenor}${opsi || tenor ? '' : '<div style="height:10px"></div>'}`;
+    ${opsi}${tenor}${opsi || tenor ? '' : '<div style="height:10px"></div>'}` + (setTimeout(bbarSegar), '');
 }
 const GIFT_IMG = {ac:'ac', vespa:'vespa', aira:'aira', byd:'byd', premiere:'premiere'};
 // Video pada kartu hadiah (dibuka di popup tanpa memilih hadiah)
@@ -1051,7 +1185,7 @@ function giftsHTML(p){
   const s = selOf(p), L = PACKS[p.id];
   return L.map(g => `<button type="button" class="gift" role="radio" aria-checked="${s.gift===g.id}" data-gift="${g.id}">
       <img class="gph" src="/flashsale/assets/g-${GIFT_IMG[g.id]}.jpg" width="300" height="200" alt="" loading="lazy">
-      <span><b>${g.name}</b><span class="plist">${L.length > 1 ? 'Pilih salah satu hadiah untuk unit corner' : 'Hadiah langsung tanpa diundi'}</span><span class="plist ok">${HADIAH_SERAH}</span>${GIFT_VID[g.id] ? `<span class="gvid" role="link" tabindex="0" data-gvid="${g.id}" aria-label="Tonton video ${GIFT_VID[g.id][1]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Tonton video</span>` : ''}</span>
+      <span><b>${g.name}</b><span class="plist">${L.length > 1 ? 'Pilih salah satu hadiah untuk unit corner' : 'Hadiah langsung tanpa diundi'}</span>${GIFT_VID[g.id] ? `<span class="gvid" role="link" tabindex="0" data-gvid="${g.id}" aria-label="Tonton video ${GIFT_VID[g.id][1]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Tonton video</span>` : ''}</span>
       <span class="pick" aria-hidden="true"></span></button>`).join('');
 }
 function ctaHTML(p){
@@ -1059,7 +1193,7 @@ function ctaHTML(p){
     <button type="button" class="cta alt" data-act="ask">Tanya unit berikutnya</button>`;
   const k = kontakChat();
   return `<button type="button" class="cta wa" data-act="buy">Ajukan booking via WhatsApp</button>
-    <p class="terms" style="margin-top:10px">Pengajuan dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)}, lengkap dengan unit, cara bayar, dan simulasinya. Unit belum terkunci sampai UTJ ${rp(CONFIG.utjIA)} diterima tim Bio District.</p>`;
+    <p class="terms" style="margin-top:10px">Dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)} beserta simulasinya. Unit terkunci setelah UTJ ${rpShort(CONFIG.utjIA)} diterima.</p>`;
 }
 // Harga di halaman tipe: harga jual unit pilihan + harga jual all in
 function hargaPaketHTML(p){
@@ -1077,6 +1211,7 @@ function detailHTML(p){
   const opt = (arr, cur, suf) => arr.map(v => `<option value="${v}" ${v===cur?'selected':''}>${v}${suf}</option>`).join('');
   return `<div class="wrap">
     <a class="back" href="#beranda">← Semua produk</a>
+    ${state.user ? '' : `<div class="joinbar"><span><b>Konsultasi gratis &amp; simpan pilihan Anda</b> · cukup nama dan nomor WhatsApp</span><button type="button" class="chip" data-gate-daftar>Daftar 30 detik</button></div>`}
     <div class="dhero">
         <div class="gal">
           <figure class="galmain">${stripHTML(p.gal, p.name, 'galStrip')}<button type="button" class="zoombtn" data-lb-open aria-label="Perbesar foto"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Perbesar</button><figcaption id="galCap">${p.gal[0][1]}</figcaption></figure>
@@ -1105,8 +1240,9 @@ function detailHTML(p){
           <div class="simgrid" id="simCtl" data-m="${modeOf(s)}" ${modeOf(s) !== 'kpr' ? 'hidden' : ''}>${simCtlHTML(p)}</div>
           <div class="sublbl">${PACKS[p.id].length > 1 ? 'Pilih hadiah' : 'Hadiah langsung'}</div>
           <div class="gifts" role="radiogroup" aria-label="Hadiah" id="gifts">${giftsHTML(p)}</div>
+          <p class="note" style="margin:6px 18px 0">${HADIAH_SERAH}</p>
           <div class="result" id="simOut">${simHTML(p)}</div>
-          <p class="disc" id="simDisc">${simDiscHTML(p)}</p>
+          <div class="disc" id="simDisc">${simDiscHTML(p)}</div>
           <div id="cta">${ctaHTML(p)}</div>
         </div>
       </div>
@@ -1282,11 +1418,16 @@ dlg.addEventListener('click', e => {
 const app = $('#app');
 function current(){ return PRODUCTS.find(p => '#' + p.id === location.hash); }
 function render(){
+  if (state.gate && state.user && !state.verif){ const g = state.gate; state.gate = null; store.set('bio_gate', null); return lanjutGate(g); }
   const p = current();
-  app.innerHTML = state.buat ? agentHTML() : !state.user ? gateHTML() : state.verif ? verifHTML() : p ? detailHTML(p) : homeHTML();
+  app.innerHTML = state.buat ? agentHTML() : state.gate ? (state.user && state.verif ? verifHTML() : gateHTML()) : p ? detailHTML(p) : homeHTML();
+  const ob = $('#ordersBtn'); if (ob && ob.firstChild) ob.firstChild.nodeValue = state.user ? 'Pengajuan saya' : 'Masuk';
+  $('#ordersN').hidden = !state.user;
+  bbarSegar();
+  { const fb = $('#chatFab'); if (fb) fb.hidden = !!state.buat || !!state.gate; }
   $('#ordersN').textContent = state.orders.filter(o => ['diajukan','menunggu','dibayar','lunas'].includes(o.status)).length;
   $('#preview').hidden = !srv.uji;
-  const fab = $('#chatFab'); if (fab) fab.hidden = !!state.buat;   // halaman pembuat link agent tanpa tombol Tanya
+
 }
 function softRender(){   // data server berubah: jangan mengganggu orang yang sedang mengetik atau menonton video
   const a = document.activeElement, sibuk = a && app.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName);
@@ -1309,11 +1450,12 @@ function verifHTML(){
       <div class="vwait" id="vWait"><i></i>Menunggu pesan Anda…</div>
       <details class="vganti"><summary>Nomor di atas salah? Ganti nomor</summary>
         <form id="verifGanti" class="stack" style="gap:8px;margin-top:10px" novalidate>
-          <div class="field"><label for="vHp">Nomor WhatsApp yang benar</label><input id="vHp" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
+          <div class="field"><label for="vHp">Nomor WhatsApp yang benar</label><input id="vHp" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890"><span class="hpcek" aria-live="polite"></span></div>
           <div class="err" id="vErr" role="alert"></div>
           <button type="submit" class="ghost">Simpan nomor baru</button>
         </form></details>
       <p class="note" style="margin:0">Pesan harus dikirim dari nomor yang Anda daftarkan. Sudah kirim tetapi halaman belum terbuka setelah 1 menit? Hubungi sales Anda atau WhatsApp resmi Bio District.</p>
+      <button type="button" data-gate-back style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">← Kembali lihat-lihat dulu</button>
       <button type="button" data-logout style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">Daftar ulang dengan data lain</button>
     </div></div>`;
 }
@@ -1395,9 +1537,9 @@ app.addEventListener('click', e => {
   const g = e.target.closest('[data-gift]');
   if (g && !g.disabled){ selOf(p).gift = g.dataset.gift; $('#gifts').innerHTML = giftsHTML(p); $('#simOut').innerHTML = simHTML(p); return; }
   const a = e.target.closest('[data-act]'); if (!a) return;
-  if (a.dataset.act === 'buy') return openOrder(p);
+  if (a.dataset.act === 'buy') return perlu('buy', () => openOrder(p));
   const s = selOf(p), gift = packOf(p, s.gift);
-  if (a.dataset.act === 'ask') return bukaChat();
+  if (a.dataset.act === 'ask') return tanya();
   const k = kontakChat();
   const msg = `Halo ${k.nama}, saya berminat Bio District ${p.name}. Mohon info unit yang tersedia.`;
   dlgBody.innerHTML = `<h2>Lanjut lewat WhatsApp</h2><p style="margin:0">Pesan Anda sudah kami siapkan untuk ${k.nama === 'Bio District' ? 'nomor resmi Bio District' : esc(k.nama)}, <b>+${k.wa}</b>.</p>
@@ -1405,7 +1547,7 @@ app.addEventListener('click', e => {
   dlg.showModal();
 });
 document.addEventListener('click', e => {
-  if (e.target.closest('#chatFab')) return bukaChat();
+  if (e.target.closest('#chatFab')) return tanya();
   if (e.target.closest('[data-chatlog]')) onChat();
 });
 app.addEventListener('submit', async e => {
@@ -1413,7 +1555,7 @@ app.addEventListener('submit', async e => {
   if (e.target.id === 'verifGanti'){
     e.preventDefault();
     const hp = $('#vHp').value.replace(/[^\d+]/g,''), er = $('#vErr');
-    if (!/^(\+?62|0)8\d{7,12}$/.test(hp)){ er.textContent = 'Nomor HP belum benar. Contoh: 081234567890.'; return; }
+    { const eh = hpCek(hp); if (eh){ er.textContent = eh; return; } }
     const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; er.textContent = '';
     try { const d = await call({aksi:'ganti-nomor', token:state.user.token, hp}); state.user.hp = hp; store.set('bio_fs_user', state.user); state.verif = d.verif || null; render(); }
     catch (x) { er.textContent = x.message; btn.disabled = false; }
@@ -1421,13 +1563,11 @@ app.addEventListener('submit', async e => {
   }
   if (e.target.id !== 'gateForm') return;
   e.preventDefault();
-  const nama = $('#gNama').value.trim(), hp = $('#gHp').value.replace(/[^\d+]/g,''), email = $('#gEmail').value.trim(), dom = $('#gDom').value.trim();
+  const nama = $('#gNama').value.trim(), hp = $('#gHp').value.replace(/[^\d+]/g,''), email = '', dom = '';
   const kodeEl = $('#gKode'), kode = kodeEl ? kodeEl.value.trim().toLowerCase() : state.ref.ref;
   const err = t => { $('#gErr').textContent = t; };
-  if (nama.length < 3) return err('Isi nama lengkap Anda.');
-  if (!/^(\+?62|0)8\d{7,12}$/.test(hp)) return err('Nomor HP belum benar. Contoh: 081234567890.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('Email belum benar. Contoh: nama@email.com.');
-  if (dom.length < 5) return err('Isi alamat domisili Anda.');
+  if (nama.length < 3) return err('Isi nama Anda.');
+  { const eh = hpCek(hp); if (eh) return err(eh); }
   const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Mendaftarkan…'; err('');
   try {
     const d = await call({aksi:'daftar', nama, hp, email, domisili:dom, ref:kode, ag:state.ref.ag || '', agent_nama:state.ref.a, agent_kantor:state.ref.k, website:$('#gWeb').value});
@@ -1435,7 +1575,7 @@ app.addEventListener('submit', async e => {
     state.user = {nama, hp, email, dom, token:d.token, sales:d.sales || '', at: Date.now()};
     store.set('bio_fs_user', state.user); state.verif = d.verif || null;
     await sync(); render(); window.scrollTo(0,0);
-  } catch (x) { err(x.message); btn.disabled = false; btn.textContent = 'Masuk'; }
+  } catch (x) { err(x.message); btn.disabled = false; btn.textContent = 'Lanjut'; }
 });
 app.addEventListener('input', e => {
   const p = current(); if (!p) return;
@@ -1453,8 +1593,8 @@ $('#q').addEventListener('input', e => {
   state.q = e.target.value;
   if (current()) location.hash = '#beranda'; else if (state.user) render();
 });
-$('#ordersBtn').addEventListener('click', () => { if (state.user) showOrders(); });
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0,0); });
+$('#ordersBtn').addEventListener('click', () => perlu('orders', showOrders));
+window.addEventListener('hashchange', () => { if (state.gate){ state.gate = null; store.set('bio_gate', null); } render(); window.scrollTo(0,0); });
 (() => {   // tautan berkode: ?ref=<username>&a=<nama agent>&k=<kantor> · ?buat=1 = halaman pembuat link agent
   const q = new URLSearchParams(location.search), ref = (q.get('ref') || '').trim().toLowerCase();
   if (/^[a-z0-9._-]{2,40}$/.test(ref)){ const ag = (q.get('ag') || '').trim().toUpperCase(); state.ref = {ref, a: (q.get('a') || '').trim().slice(0, 80), k: (q.get('k') || '').trim().slice(0, 100), ag: /^[A-Z0-9]{4,8}$/.test(ag) ? ag : ''}; if (!q.get('buat')) store.set('bio_fs_ref', state.ref); }

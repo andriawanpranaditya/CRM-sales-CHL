@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { normWA } from '@/lib/kontak';
 import { BIO_TIPE, BIO_IRREG, BIO_PL, BIO_PROMO, bungaBio } from '@/lib/pricelist';
-import { agentDariKode, kodeAgent, kontakChat, waAkun, siapkanFlash, bacaSetting, jadwal, posisi, pemilikLink, pemilikBawaan, infoUnit, daftarUnit, tokenBaru, kodePesan, hariIni, bersih, buatLeadFlash, sahkanDaftar, kodeVerif, teksVerif, perluVerif, WA_RESMI,
+import { hpValid, agentDariKode, kodeAgent, kontakChat, waAkun, siapkanFlash, bacaSetting, jadwal, posisi, pemilikLink, pemilikBawaan, infoUnit, daftarUnit, tokenBaru, kodePesan, hariIni, bersih, buatLeadFlash, sahkanDaftar, kodeVerif, teksVerif, perluVerif, WA_RESMI,
   PROJECT, BOOKING_FEE, MENIT_BAYAR, PAKET, CARA_BAYAR, NAMA_GRUP } from '@/lib/flashsale';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,8 @@ const bentukPesan = p => ({ kode: p.kode, status: p.status, unit: p.unit, tipe: 
 
 // Yang perlu diketahui halaman publik untuk layar verifikasi (null = tidak perlu verifikasi)
 const verifInfo = (setting, d) => perluVerif(setting, d) ? { kode: d.verif_kode, nomor: WA_RESMI, teks: teksVerif(d.verif_kode), hp: d.wa } : null;
-const hpSah = waN => waN && /^628\d{7,12}$/.test(waN);
+const hpSah = waN => !!waN && /^628\d{8,11}$/.test(waN) && hpValid(waN);
+const HP_SALAH = 'Nomor WhatsApp belum benar. Pakai nomor HP Indonesia yang aktif di WhatsApp, contoh: 0812 3456 7890.';
 
 // Price list aktif CRM (sudah diterapkan oleh bacaSetting) untuk simulasi di aplikasi: harga jual & all in, skema Instant Approval, promo hadiah
 function plPublik() {
@@ -82,19 +83,20 @@ export async function POST(req) {
   // ---- Daftar: konsumen masuk platform → lead CRM ----
   if (b.aksi === 'daftar') {
     const nama = bersih(b.nama, 100), email = bersih(b.email, 120).toLowerCase(), domisili = bersih(b.domisili, 200), wa = bersih(b.hp, 30), waN = normWA(wa);
-    if (nama.length < 3) return tolak('Isi nama lengkap Anda.');
-    if (!hpSah(waN)) return tolak('Nomor HP belum benar. Contoh: 081234567890.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return tolak('Email belum benar. Contoh: nama@email.com.');
-    if (domisili.length < 5) return tolak('Isi alamat domisili Anda.');
-    // Sudah pernah daftar dengan nomor ini → dikenali (email harus sama)
+    // Aplikasi Bio: cukup nama + nomor WhatsApp (email & domisili opsional)
+    if (nama.length < 3) return tolak('Isi nama Anda.');
+    if (!hpSah(waN)) return tolak(HP_SALAH);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return tolak('Email belum benar. Contoh: nama@email.com.');
+    // Nomor sudah pernah daftar: aturan verifikasi menyala → buktikan lagi lewat WhatsApp (token baru, perangkat lain keluar);
+    // aturan mati → langsung dikenali
     const lama = (await sql`SELECT * FROM flash_daftar WHERE wa_norm = ${waN} AND COALESCE(uji, false) = ${setting.uji} ORDER BY id LIMIT 1`)[0];
-    const lamaBelumSah = lama && perluVerif(setting, lama);
-    if (lama && !lamaBelumSah) {
-      if ((lama.email || '').toLowerCase() !== email) return tolak('Nomor ini sudah terdaftar dengan email lain. Pakai email yang sama seperti saat mendaftar.', 409);
+    if (lama) {
+      if (setting.verifWA) {
+        const u = (await sql`UPDATE flash_daftar SET token = ${tokenBaru()}, verif_kode = ${kodeVerif()}, verified_at = NULL WHERE id = ${lama.id} RETURNING *`)[0];
+        return Response.json({ ok: true, token: u.token, sales: u.pemilik || '', lama: true, verif: verifInfo(setting, u) });
+      }
       return Response.json({ ok: true, token: lama.token, sales: lama.pemilik || '', lama: true, verif: null });
     }
-    // Pendaftaran lama dengan nomor ini belum terverifikasi dan emailnya sama → lanjutkan verifikasinya
-    if (lamaBelumSah && (lama.email || '').toLowerCase() === email) return Response.json({ ok: true, token: lama.token, sales: lama.pemilik || '', lama: true, verif: verifInfo(setting, lama) });
     const sehari = (await sql`SELECT count(*)::int AS n FROM flash_daftar WHERE created_at > now() - interval '1 day'`)[0]?.n || 0;
     if (sehari >= 3000) return tolak('Pendaftaran sedang sangat ramai. Coba lagi beberapa saat.', 429);
     let ref = null;
@@ -108,8 +110,6 @@ export async function POST(req) {
     // Verifikasi WA menyala → lead CRM baru dibuat setelah nomornya terbukti benar
     if (!setting.uji && !setting.verifWA) { const r = await buatLeadFlash(sql, data); leadCode = r.leadCode; pemilik = r.pemilik; leadBaru = r.leadBaru; }
     const token = tokenBaru(), kode = setting.verifWA ? kodeVerif() : null;
-    // Nomor yang sama pernah didaftarkan orang lain tetapi tidak pernah terverifikasi → digantikan pendaftaran ini
-    if (lamaBelumSah) await sql`DELETE FROM flash_daftar WHERE id = ${lama.id} AND verified_at IS NULL AND NOT EXISTS (SELECT 1 FROM flash_pesan WHERE daftar_id = ${lama.id})`;
     const baru = (await sql`INSERT INTO flash_daftar (token, nama, wa, wa_norm, email, domisili, ref_username, agent_nama, agent_kantor, agent_kode, agent_wa, lead_code, pemilik, lead_baru, uji, verif_kode)
       VALUES (${token}, ${nama}, ${wa}, ${waN}, ${email}, ${domisili}, ${ref?.username || ''}, ${agentNama}, ${agentKantor}, ${ag?.kode || null}, ${ag?.wa_norm || null}, ${leadCode}, ${pemilik}, ${leadBaru}, ${setting.uji}, ${kode}) RETURNING *`)[0];
     return Response.json({ ok: true, token, sales: pemilik, verif: verifInfo(setting, baru) });
@@ -122,7 +122,7 @@ export async function POST(req) {
   if (b.aksi === 'ganti-nomor') {
     if (!perluVerif(setting, d)) return tolak('Nomor Anda sudah terverifikasi.');
     const wa = bersih(b.hp, 30), waN = normWA(wa);
-    if (!hpSah(waN)) return tolak('Nomor HP belum benar. Contoh: 081234567890.');
+    if (!hpSah(waN)) return tolak(HP_SALAH);
     const pakai = (await sql`SELECT id FROM flash_daftar WHERE wa_norm = ${waN} AND id <> ${d.id} AND verified_at IS NOT NULL AND COALESCE(uji, false) = ${!!d.uji} LIMIT 1`)[0];
     if (pakai) return tolak('Nomor ini sudah terdaftar. Masuk dengan nomor dan email yang sama seperti saat mendaftar.', 409);
     const u = (await sql`UPDATE flash_daftar SET wa = ${wa}, wa_norm = ${waN}, verif_kode = ${kodeVerif()} WHERE id = ${d.id} RETURNING *`)[0];
