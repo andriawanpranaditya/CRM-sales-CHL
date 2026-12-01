@@ -4,10 +4,9 @@ import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp } from '@/components/util';
 import KartuQR from '@/components/KartuQR';
 
-const JUDUL = 'Flash Sale Bio District';
-const AJAKAN = 'Flash Sale Bio District 11–13 Desember 2026. Diskon s.d. Rp500 juta, hadiah langsung tanpa diundi, kuota terbatas. Daftar di sini:';
-const FASE = { before: ['Belum dibuka', 'b-upcoming'], live: ['Sedang berlangsung', 'b-today'], ended: ['Sudah ditutup', 'b-lost'] };
-const CHIP = { menunggu: ['Menunggu bayar', 'b-upcoming'], dibayar: ['Perlu dicek', 'b-overdue'], lunas: ['Booking fee lunas', 'b-today'], kedaluwarsa: ['Waktu habis', 'b-lost'], batal: ['Batal', 'b-lost'] };
+const JUDUL = 'Aplikasi Bio District';
+const AJAKAN = 'Bio District Serpong: KPR tanpa DP atau cicil langsung ke developer s.d. 60x tanpa DP, plus hadiah langsung tanpa diundi. Lihat unit & simulasinya di sini:';
+const CHIP = { diajukan: ['Diajukan via WA', 'b-upcoming'], menunggu: ['Menunggu bayar', 'b-upcoming'], dibayar: ['Perlu dicek', 'b-overdue'], lunas: ['Booking fee lunas', 'b-today'], kedaluwarsa: ['Waktu habis', 'b-lost'], batal: ['Batal', 'b-lost'] };
 const waktu = t => t ? new Date(t).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
 const keWIB = iso => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 16);   // untuk input datetime-local (WIB)
 const dariWIB = v => v ? v + ':00+07:00' : '';
@@ -17,8 +16,8 @@ export default function FlashSaleKelola() {
   const muat = () => api('/api/flashsale/kelola').then(x => { setD(x); setSt(s => s || { mulai: keWIB(x.setting.mulai), selesai: keWIB(x.setting.selesai), uji: x.setting.uji, menu: x.setting.menu, verifWA: x.setting.verifWA, kuota: { ...x.setting.kuota } }); }).catch(e => { if (e.status === 403) setTutup(true); else toast(e.message); });
   useEffect(() => { muat(); const t = setInterval(() => { if (document.visibilityState === 'visible') api('/api/flashsale/kelola', { silent: true }).then(setD).catch(() => {}); }, 30000); return () => clearInterval(t); }, []);
   const aksi = async (body, pesan) => { setBusy(true); try { const r = await api('/api/flashsale/kelola', { method: 'POST', body: JSON.stringify(body) }); toast(typeof pesan === 'function' ? pesan(r) : pesan); await muat(); } catch (e) { toast(e.message); } finally { setBusy(false); } };
-  if (tutup) return <div className="card"><b>⚡ Flash Sale</b><p className="hint" style={{ marginTop: 6 }}>Menu ini belum dibuka. Link flash sale akan tersedia di sini setelah programnya diumumkan.</p></div>;
-  if (!d) return <><Toast /><div className="loading">Memuat Flash Sale…</div></>;
+  if (tutup) return <div className="card"><b>🏡 Aplikasi Bio</b><p className="hint" style={{ marginTop: 6 }}>Menu ini belum dibuka. Link Aplikasi Bio District akan tersedia di sini setelah dibuka oleh Head of Sales &amp; Marketing.</p></div>;
+  if (!d) return <><Toast /><div className="loading">Memuat Aplikasi Bio…</div></>;
   const asal = typeof window !== 'undefined' ? window.location.origin : '';
   const salin = url => { navigator.clipboard?.writeText(url); toast('Link disalin'); };
   const Baris = ({ judul, ket, url }) => <div className="lk-row">
@@ -27,28 +26,24 @@ export default function FlashSaleKelola() {
       <button className="sort-btn" onClick={() => salin(url)}>📋 Salin link</button>
       <a className="sort-btn" style={{ textDecoration: 'none' }} target="_blank" rel="noreferrer" href={'https://wa.me/?text=' + encodeURIComponent(`${AJAKAN} ${url}`)}>💬 Kirim via WA</a></div></div>;
   const perlu = d.pesanan.filter(x => x.status === 'dibayar').length;
-  const [fl, fc] = FASE[d.fase] || FASE.before;
+  const ajuan = d.pesanan.filter(x => x.status === 'diajukan').length;
   return (<>
     <Toast />
-    <div className="page-head"><div><h1>Flash Sale Bio District <span className={'badge ' + fc} style={{ fontSize: 12, verticalAlign: 'middle' }}>{fl}</span>
+    <div className="page-head"><div><h1>Aplikasi Bio District
       {d.setting.uji ? <span className="badge b-overdue" style={{ fontSize: 12, verticalAlign: 'middle', marginLeft: 6 }}>MODE UJI</span> : null}
       {d.pemilik && !d.setting.menu ? <span className="badge b-upcoming" style={{ fontSize: 12, verticalAlign: 'middle', marginLeft: 6 }}>Menu hanya terlihat oleh Anda</span> : null}
-      {perlu ? <span className="badge b-overdue" style={{ fontSize: 12, verticalAlign: 'middle', marginLeft: 6 }}>{perlu} pembayaran perlu dicek</span> : null}</h1>
-      <div className="sub">{waktu(d.setting.mulai)} – {waktu(d.setting.selesai)} WIB · konsumen mendaftar lewat link, lead langsung masuk Database Lead atas nama pemilik link</div></div>
-      <a className="sort-btn" style={{ textDecoration: 'none' }} href="/flashsale" target="_blank" rel="noreferrer">↗ Buka halaman publik</a></div>
+      {perlu ? <span className="badge b-overdue" style={{ fontSize: 12, verticalAlign: 'middle', marginLeft: 6 }}>{perlu} pembayaran perlu dicek</span> : null}
+      {ajuan ? <span className="badge b-upcoming" style={{ fontSize: 12, verticalAlign: 'middle', marginLeft: 6 }}>{ajuan} pengajuan booking</span> : null}</h1>
+      <div className="sub">Produk, siteplan, simulasi cara bayar Instant Approval (price list CRM) & promo hadiah · konsumen mendaftar lewat link, lead langsung masuk Database Lead atas nama pemilik link · pengajuan booking dikirim ke WhatsApp sales</div></div>
+      <a className="sort-btn" style={{ textDecoration: 'none' }} href="/bio" target="_blank" rel="noreferrer">↗ Buka aplikasi</a></div>
 
-    <div className="card"><b>🎯 Kuota promo</b>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>{d.ringkas.map(r => <div key={r.grup} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 16px', minWidth: 120 }}>
-        <div className="hint">{r.nama}</div><div style={{ fontSize: 22, fontWeight: 800 }}>{r.terpakai}<span className="hint" style={{ fontSize: 14 }}> / {r.kuota}</span></div></div>)}</div>
-      <p className="hint" style={{ marginTop: 10 }}>Terpakai = pesanan yang sedang menunggu bayar, perlu dicek, atau sudah lunas. Stok unit mengikuti Master Stock.</p></div>
-
-    <div className="card" style={{ marginTop: 14 }}><b>🔗 Link Flash Sale</b>
+    <div className="card"><b>🔗 Link Aplikasi Bio</b>
       <div className="lk-list">
         {d.links.map(l => <div key={l.username}>
-          <Baris judul={l.nama} ket={l.leadAgent ? 'Lead agent · link langsung ke konsumen' : l.manager ? 'Link atas nama Anda' : 'Sales · lead & penjualan tercatat atas namanya'} url={`${asal}/flashsale?ref=${encodeURIComponent(l.username)}`} />
-          {l.leadAgent && <Baris judul={l.nama + ' · untuk agent'} ket="Bagikan ke agent: mereka mengisi nama, kantor & nomor WhatsApp, lalu mendapat link sendiri — tombol Tanya konsumennya tersambung ke WA agent itu" url={`${asal}/flashsale?ref=${encodeURIComponent(l.username)}&buat=1`} />}
+          <Baris judul={l.nama} ket={l.leadAgent ? 'Lead agent · link langsung ke konsumen' : l.manager ? 'Link atas nama Anda' : 'Sales · lead & penjualan tercatat atas namanya'} url={`${asal}/bio?ref=${encodeURIComponent(l.username)}`} />
+          {l.leadAgent && <Baris judul={l.nama + ' · untuk agent'} ket="Bagikan ke agent: mereka mengisi nama, kantor & nomor WhatsApp, lalu mendapat link sendiri — tombol Tanya konsumennya tersambung ke WA agent itu" url={`${asal}/bio?ref=${encodeURIComponent(l.username)}&buat=1`} />}
         </div>)}
-        {d.kelola && <Baris judul="Link umum" ket="Tanpa kode · iklan, Instagram, website, banner — lead masuk atas nama Head of Sales & Marketing" url={`${asal}/flashsale`} />}
+        {d.kelola && <Baris judul="Link umum" ket="Tanpa kode · iklan, Instagram, website, banner — lead masuk atas nama Head of Sales & Marketing" url={`${asal}/bio`} />}
       </div>
       <p className="hint" style={{ marginTop: 10 }}>Nomor HP yang sudah ada di Database Lead tetap milik sales yang lebih dulu mencatatnya, walaupun mendaftar lewat link lain.</p></div>
 
@@ -58,8 +53,8 @@ export default function FlashSaleKelola() {
           <td><a href={'https://wa.me/' + String(a.wa || '').replace(/\D/g, '').replace(/^0/, '62')} target="_blank" rel="noopener noreferrer">{a.wa}</a></td>
           <td>{a.lead_agent || a.ref_username}</td><td>{a.pendaftar}</td><td style={{ fontFamily: 'monospace' }}>{a.kode}</td><td style={{ whiteSpace: 'nowrap' }}>{waktu(a.created_at)}</td></tr>)}</tbody></table></div></div>}
 
-    <div className="card" style={{ marginTop: 14 }}><b>🧾 Pesanan</b>
-      {d.pesanan.length ? <div><table className="tg-tb lk-tabel" style={{ marginTop: 8 }}><thead><tr><th>Waktu</th><th>Kode</th><th>Konsumen</th><th>Unit</th><th>Paket &amp; cara bayar</th><th>Harga</th><th>Sales</th><th>Status</th><th></th></tr></thead>
+    <div className="card" style={{ marginTop: 14 }}><b>🧾 Pengajuan booking &amp; pesanan</b>
+      {d.pesanan.length ? <div><table className="tg-tb lk-tabel" style={{ marginTop: 8 }}><thead><tr><th>Waktu</th><th>Kode</th><th>Konsumen</th><th>Unit</th><th>Hadiah &amp; cara bayar</th><th>Harga</th><th>Sales</th><th>Status</th><th></th></tr></thead>
         <tbody>{d.pesanan.map(x => { const [sl, sc] = CHIP[x.status] || [x.status, '']; return <tr key={x.id}>
           <td style={{ whiteSpace: 'nowrap' }}>{waktu(x.created_at)}</td>
           <td><b>{x.kode}</b>{x.uji ? <span className="tg-sub">uji coba</span> : null}</td>
@@ -73,7 +68,8 @@ export default function FlashSaleKelola() {
             <button className="btn btn-primary" style={{ width: 'auto', padding: '4px 10px' }} disabled={busy} onClick={() => { if (confirm(`Booking fee ${x.kode} (${x.nama}, ${x.unit}) sudah masuk rekening? Unit akan menjadi Reserved di Master Stock.`)) aksi({ aksi: 'lunas', id: x.id }, 'Booking fee dicatat lunas — unit Reserved'); }}>Booking fee masuk</button>{' '}
             <button className="sort-btn" disabled={busy} onClick={() => { const a = prompt('Alasan pesanan ditolak / dibatalkan?'); if (a) aksi({ aksi: 'tolak', id: x.id, alasan: a }, 'Pesanan dibatalkan, unit dibuka kembali'); }}>Tolak</button></>}</td>
         </tr>; })}</tbody></table></div>
-        : <p className="hint" style={{ marginTop: 6 }}>Belum ada pesanan.</p>}</div>
+        : <p className="hint" style={{ marginTop: 6 }}>Belum ada pengajuan.</p>}
+      <p className="hint" style={{ marginTop: 8 }}>Pengajuan booking dari aplikasi tidak mengunci unit. Unit menjadi Reserved setelah UTJ masuk dan transaksinya dicatat di menu Booking.</p></div>
 
     <div className="card" style={{ marginTop: 14 }}><b>👥 Pendaftar</b> <span className="hint">{d.daftar.length} orang</span>
       {d.daftar.length ? <div><table className="tg-tb lk-tabel" style={{ marginTop: 8 }}><thead><tr><th>Waktu</th><th>Nama</th><th>Kontak</th><th>Domisili</th><th>Sales</th><th>Lead</th></tr></thead>
@@ -92,17 +88,14 @@ export default function FlashSaleKelola() {
 
     {d.kelola && st && <div className="card" style={{ marginTop: 14 }}><b>⚙ Pengaturan</b>
       <div className="form-grid" style={{ marginTop: 10 }}>
-        <div className="field"><label>Mulai (WIB)</label><input type="datetime-local" value={st.mulai} onChange={e => setSt({ ...st, mulai: e.target.value })} /></div>
-        <div className="field"><label>Selesai (WIB)</label><input type="datetime-local" value={st.selesai} onChange={e => setSt({ ...st, selesai: e.target.value })} /></div>
-        {d.ringkas.map(r => <div className="field" key={r.grup}><label>Kuota {r.nama}</label><input type="number" min="0" max="99" value={st.kuota[r.grup] ?? ''} onChange={e => setSt({ ...st, kuota: { ...st.kuota, [r.grup]: e.target.value } })} /></div>)}
-        {d.pemilik && <div className="field full"><label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!st.menu} onChange={e => setSt({ ...st, menu: e.target.checked })} /> Tampilkan menu Flash Sale ke semua akun (sales, lead agent, Marcom, CEO) supaya mereka bisa menyalin &amp; mengirim link-nya</label></div>}
+        {d.pemilik && <div className="field full"><label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!st.menu} onChange={e => setSt({ ...st, menu: e.target.checked })} /> Tampilkan menu Aplikasi Bio ke semua akun (sales, lead agent, Marcom, CEO) supaya mereka bisa menyalin &amp; mengirim link-nya</label></div>}
         <div className="field full"><label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!st.verifWA} onChange={e => setSt({ ...st, verifWA: e.target.checked })} /> Wajib verifikasi nomor WhatsApp: pendaftar mengirim kode dari WA-nya ke nomor resmi Bio District sebelum bisa masuk. Lead baru tercatat setelah nomornya terverifikasi</label>
           <span className="hint">Chat terakhir yang diterima CRM di nomor resmi Bio District: {d.waTerakhir ? waktu(d.waTerakhir) : 'belum ada'}. Bila waktunya tidak bergerak saat ada chat masuk, sambungan WA sedang tidak menerima pesan, jadi jangan nyalakan aturan ini dulu.</span></div>
-        <div className="field full"><label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!st.uji} onChange={e => setSt({ ...st, uji: e.target.checked })} /> Mode uji coba: halaman publik langsung "berlangsung", pendaftar & pesanan TIDAK masuk Database Lead maupun Master Stock</label></div></div>
+        <div className="field full"><label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!!st.uji} onChange={e => setSt({ ...st, uji: e.target.checked })} /> Mode uji coba: pendaftar &amp; pengajuan dari aplikasi TIDAK masuk Database Lead maupun Master Stock</label></div></div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
-        <button className="sort-btn" disabled={busy} onClick={() => { if (confirm('Hapus semua pendaftar & pesanan uji coba?')) aksi({ aksi: 'hapus-uji' }, r => `Data uji dihapus: ${r.daftar} pendaftar, ${r.pesanan} pesanan`); }}>🗑 Hapus data uji</button>
+        <button className="sort-btn" disabled={busy} onClick={() => { if (confirm('Hapus semua pendaftar & pengajuan uji coba?')) aksi({ aksi: 'hapus-uji' }, r => `Data uji dihapus: ${r.daftar} pendaftar, ${r.pesanan} pengajuan`); }}>🗑 Hapus data uji</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={busy} onClick={() => aksi({ aksi: 'setting', mulai: dariWIB(st.mulai), selesai: dariWIB(st.selesai), uji: st.uji, menu: st.menu, verifWA: st.verifWA, kuota: st.kuota }, 'Pengaturan disimpan')}>Simpan pengaturan</button></div>
     </div>}
-    {qr && <KartuQR {...qr} ket="Scan untuk ikut Flash Sale" onTutup={() => setQr(null)} />}
+    {qr && <KartuQR {...qr} ket="Scan untuk buka Aplikasi Bio District" onTutup={() => setQr(null)} />}
   </>);
 }

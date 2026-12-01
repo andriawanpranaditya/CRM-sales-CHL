@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bio District Serpong · Private Resort Living</title>
+<meta name="description" content="Aplikasi Bio District Serpong: tipe rumah, siteplan, simulasi cara bayar KPR dan cicilan langsung ke developer s.d. 60x tanpa DP, serta hadiah langsung.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.png">
+<!--OG-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: marketplace satu kolom maks 1120px. Header hijau menempel, band flash sale merah burgundy #800020, warna dasar krem #fff5e1,
+     grid kartu produk; halaman produk dua kolom (info kiri, kotak beli menempel di kanan). */
+  --cream:#fff5e1; --cream-2:#f6e6c4; --forest:#800020; --forest-2:#9b2340; --gold:#c9a24b; --gold-soft:#f3e9cf;
+  --sale:#800020; --sale-soft:#f9e6eb;
+  --paper:#fffaf0; --card:#ffffff; --ink:#2a171b; --muted:#6b5a55; --line:#ecdfc6; --ok:#7a5a12;
+  --display:'Marcellus',Georgia,'Times New Roman',serif;
+  --body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r:14px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3{margin:0;text-wrap:balance}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.num{font-variant-numeric:tabular-nums}
+
+/* pratinjau */
+.preview{background:#22302a;color:#d6dfd9;font-size:12.5px}
+.preview .wrap{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-top:8px;padding-bottom:8px}
+.preview b{color:var(--gold)}
+.seg{display:inline-flex;border:1px solid #47564f;border-radius:999px;overflow:hidden}
+.seg button{background:none;border:0;color:#d6dfd9;padding:4px 11px;font-size:12px}
+.seg button[aria-pressed="true"]{background:var(--gold);color:#1b1b12;font-weight:700}
+.preview .link{background:none;border:0;color:#d6dfd9;text-decoration:underline;padding:0;font-size:12px}
+
+/* header */
+header.top{background:var(--cream);color:var(--ink);position:sticky;top:0;z-index:20;border-bottom:1px solid var(--cream-2);box-shadow:0 2px 10px rgba(80,40,20,.06)}
+header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:11px;padding-bottom:11px}
+.brand{display:flex;flex-direction:column;line-height:1;text-decoration:none;color:var(--ink);flex:none}
+.brand{flex-direction:row;align-items:center;gap:10px}
+.brand img{height:40px;width:auto;display:block}
+.brand img.chl{height:34px}
+.brand .sep{width:1px;height:28px;background:rgba(42,23,27,.2);margin:0}
+.fbrand{display:flex;align-items:center;gap:10px}
+.fbrand img{height:30px;width:auto}
+.brand span{font-size:10px;letter-spacing:.42em;color:var(--gold);margin-top:3px}
+.search{flex:1;min-width:0;position:relative}
+.search input{width:100%;border:1px solid var(--cream-2);border-radius:999px;padding:10px 16px;background:#fff;color:var(--ink);font-size:14px}
+.orders-btn{flex:none;background:var(--sale);border:1px solid var(--sale);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
+.orders-btn b{background:var(--gold);color:#1b1b12;border-radius:999px;padding:1px 7px;margin-left:5px;font-size:12px}
+
+/* flash band */
+.flash{background:var(--sale);color:#fff}
+.flash .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;padding-top:20px;padding-bottom:20px}
+.flash .ttl{flex:1 1 300px}
+.flash .eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#f1cf86;font-weight:700}
+.flash h1{font-family:var(--display);font-weight:400;font-size:clamp(26px,4.4vw,38px);line-height:1.12;margin-top:4px}
+.flash p{margin:8px 0 0;max-width:56ch;color:#f6dedb}
+.flash.hero{background:radial-gradient(900px 320px at 85% 0%,rgba(226,168,98,.20),transparent 60%),linear-gradient(115deg,#4a0013 0%,#800020 55%,#a0263f 100%)}
+.flash.hero .wrap{padding-top:18px;padding-bottom:18px;align-items:center}
+.flash.hero .eyebrow{display:inline-block;background:#f1cf86;color:#3b1210;border-radius:999px;padding:4px 12px;font-weight:800;letter-spacing:.1em;font-size:11.5px}
+.flash.hero h1{font-family:var(--body);font-weight:800;font-style:italic;font-size:clamp(22px,3.3vw,34px);line-height:1.12;margin-top:8px;text-shadow:0 2px 0 #4f100e}
+.flash.hero h1 em{font-style:italic;color:#ffd978}
+.flash.hero .hsub{margin:6px 0 0;font-size:clamp(17px,2.5vw,26px);font-weight:700;line-height:1.2;color:#ffe9c4;letter-spacing:.01em}
+.flash.hero .camp{font-family:var(--display);color:#f1cf86}
+.boom{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto;min-width:0}
+.boom span{background:rgba(255,255,255,.12);border:1.5px solid rgba(255,217,120,.7);border-radius:12px;padding:8px 12px;font-size:12px;color:#ffe9c4;line-height:1.3}
+.boom b{display:block;font-size:16px;font-weight:800;color:#fff}
+.boom b.big{font-size:clamp(19px,2.1vw,23px);line-height:1.15}
+.flash.hero .ttl{flex:1 1 100%}
+.flash.hero .wrap{gap:12px 28px}
+.boom > span{display:flex;align-items:center;gap:10px}
+.boom > span > span{background:none;border:0;padding:0;border-radius:0}
+.boom .bi{flex:none;width:40px;height:40px;border-radius:50%;background:#f1cf86;color:#800020;display:grid;place-items:center}
+.boom .bi svg{width:24px;height:24px}
+.boom .bp{flex:none;width:66px;height:44px;object-fit:cover;border-radius:8px;border:1.5px solid #f1cf86}
+.flash.hero p{margin-top:8px;font-size:14px;color:#ffe3d6;max-width:none}
+.clock{flex:none}
+.clock .lbl{font-size:12.5px;color:#f6dedb;margin-bottom:6px}
+.digits{display:flex;gap:6px;align-items:center;font-weight:800;font-size:22px}
+.digits span{background:#fff;color:var(--sale);border-radius:8px;min-width:46px;padding:6px 4px 4px;text-align:center;line-height:1.1}
+.digits small{display:block;font-size:9.5px;font-weight:600;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+
+.fsbig{margin-top:14px;border-radius:14px;padding:10px 18px;background:linear-gradient(110deg,#4a0013 0%,#800020 55%,#a0263f 100%);color:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+.fs-t{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fs-word{font-weight:800;font-style:italic;font-size:clamp(22px,3.4vw,30px);line-height:1;color:#fff;text-shadow:0 2px 0 #5e1512}
+.fs-date{display:inline-block;background:#f1cf86;color:#3b1210;font-weight:800;font-size:13.5px;border-radius:999px;padding:3px 12px}
+#bigclock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fs-lbl{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ffe3b0}
+.fs-digits{display:flex;align-items:center;gap:4px}
+.fs-digits span{background:#fff;color:var(--sale);border-radius:8px;min-width:46px;padding:5px 4px 4px;text-align:center}
+.fs-digits b{display:block;font-size:20px;font-weight:800;line-height:1}
+.fs-digits small{display:block;margin-top:2px;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fs-digits i{font-style:normal;font-weight:800;font-size:18px;color:#ffe3b0}
+@media (max-width:560px){.fsbig{justify-content:center;text-align:center}.fs-t,#bigclock{justify-content:center}}
+.tours{margin-top:26px}
+.tour-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.tour{margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tour-box{aspect-ratio:848/478;background:#2a171b}
+.tour-box video{display:block;width:100%;height:100%;background:#000}
+.tour-play{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:none;line-height:0}
+.tour-play img{display:block;width:100%;height:100%;object-fit:cover}
+.tour-play .pbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.tour-play .pbtn svg{width:32px;height:32px;margin-left:3px}
+.tour-play:hover .pbtn{background:#b88f37}
+.tour-play .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:700;line-height:1;border-radius:6px;padding:4px 7px}
+.tour figcaption{padding:10px 14px 12px}
+.tour figcaption b{display:block;font-size:15px}
+.tour figcaption span{font-size:13px;color:var(--muted)}
+/* filter */
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:18px 0 4px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 15px;font-size:13.5px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:18px 0 12px}
+.sec-h h2{font-size:18px;font-weight:800}
+.sec-h span{color:var(--muted);font-size:13px}
+
+/* grid produk */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px}
+@media (min-width:760px){.grid{grid-template-columns:repeat(3,1fr);gap:18px}.grid .pbody h3{font-size:18px}}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;color:inherit;text-decoration:none}
+.pcard:hover{border-color:var(--forest-2);box-shadow:0 6px 18px rgba(80,40,20,.1)}
+.art{position:relative;aspect-ratio:4/3;background:#efe2c8;display:block}
+.art svg{width:100%;height:100%;display:block}
+.tag{position:absolute;left:10px;top:10px;background:var(--sale);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 9px;border-radius:6px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px}
+.tag svg{width:9px;height:12px;color:#f1cf86}
+.tag.st,.off.st{position:static}
+.off{position:absolute;right:10px;top:10px;background:#f1cf86;color:#5a1512;font-size:12.5px;font-weight:800;padding:4px 8px;border-radius:6px}
+.fbar{position:absolute;left:0;right:0;bottom:0;background:rgba(128,0,32,.94);color:#fff;font-size:12.5px;font-weight:700;padding:6px 12px;text-align:center}
+.art .tile{padding-bottom:42px}
+.prow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prow.big{margin-top:8px;gap:12px;align-items:center}
+.prow.big .d-price{margin-top:0}
+.was{color:var(--muted);font-size:13.5px;font-weight:600}
+.prow.big .was{font-size:17px}
+.wasnote{font-size:11.5px;color:var(--muted)}
+.flashline{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--sale);font-weight:800;font-size:14px}
+.art .illus-unused{position:absolute;right:8px;bottom:6px;font-size:10px;color:#fff;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:999px}
+.pbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pbody h3{font-size:15.5px;font-weight:700}
+.spec{color:var(--muted);font-size:12.5px}
+.price{color:var(--sale);font-weight:800;font-size:18px}
+.price small{font-size:11px;font-weight:700;color:var(--muted);margin-left:4px}
+.inst{font-size:12.5px;color:var(--muted)}
+.giftline{font-size:12px;background:var(--gold-soft);color:#5a4514;border-radius:6px;padding:4px 8px;align-self:flex-start;font-weight:600}
+.quota{margin-top:auto;padding-top:6px}
+.bar{height:16px;border-radius:999px;background:var(--sale-soft);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--sale);border-radius:999px}
+.bar em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:10.5px;font-weight:800;color:#fff;letter-spacing:.05em;text-transform:uppercase;mix-blend-mode:normal;text-shadow:0 0 3px rgba(90,20,16,.7)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted)}
+
+/* strip info */
+.usp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0 26px}
+.usp div{--c:#9b2340;--bg:var(--cream);display:flex;gap:12px;align-items:flex-start;background:var(--bg);border-radius:var(--r);padding:14px 16px;border-left:5px solid var(--c)}
+.usp i{flex:none;width:42px;height:42px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center}
+.usp i svg{width:24px;height:24px}
+.usp p{margin:0;min-width:0}
+.usp b{display:block;font-size:15px;line-height:1.3;color:var(--c)}
+.usp span{display:block;margin-top:3px;font-size:13px;line-height:1.45;color:#34433c}
+.usp .u1{--c:#800020;--bg:#f9e6eb}
+.usp .u2{--c:#7a4a2a;--bg:#f7ebdd}
+.usp .u3{--c:#1c6f86;--bg:#e0f0f5}
+.usp .u4{--c:#96701a;--bg:#f6ecd0}
+
+/* detail */
+.back{display:inline-block;margin:16px 0 12px;color:var(--forest-2);font-weight:700;text-decoration:none;font-size:14px}
+.detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start;padding-bottom:40px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.hero-art{border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+.d-title{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.15}
+.d-price{font-size:28px;font-weight:800;color:var(--sale);margin-top:6px}
+.d-price small{font-size:12px;color:var(--muted);font-weight:700;margin-left:6px}
+.panel h2{font-size:15px;font-weight:800;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kv div{background:var(--paper);border-radius:10px;padding:10px 12px}
+.kv span{display:block;font-size:11.5px;color:var(--muted)}
+.kv b{font-size:14.5px}
+ul.ticks{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px}
+ul.ticks li{padding-left:20px;position:relative;font-size:14px}
+ul.ticks li::before{content:"";position:absolute;left:2px;top:7px;width:9px;height:5px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}
+.dhero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.jump{display:block;text-align:center;background:var(--forest);color:#f1cf86;font-weight:800;font-size:14.5px;text-decoration:none;border-radius:var(--r);padding:13px 14px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start;margin-top:18px;scroll-margin-top:84px}
+.mapcol{position:sticky;top:84px;border-color:#c9b27a}
+.mapcol h2{font-size:16px}
+.selu{color:var(--sale)}
+.mapcol .mapscroll{max-height:calc(100vh - 290px)}
+.mapcol .mapin:not(.zoomed){max-width:calc((100vh - 292px) * .7778);margin:0 auto}
+.mapcol .note{display:none}
+.dinfo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:18px;padding-bottom:40px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.field input,.field select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%}
+.simgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.simgrid[data-m="bertahap"],.simgrid[data-m="easy"]{grid-template-columns:1fr}
+.simgrid[data-m="smart"]{grid-template-columns:1fr 1fr}
+.simgrid[hidden],.sublbl[hidden]{display:none}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 18px}
+@media (max-width:640px){.modes{grid-template-columns:repeat(2,1fr)}}
+.mode{border:1.5px solid #d8c79a;background:#fffdf6;border-radius:10px;padding:10px 4px;font-weight:800;font-size:13.5px;color:var(--ink);line-height:1.2}
+.mode[aria-checked="true"]{background:var(--forest);border-color:var(--forest);color:#f1cf86}
+.simpanel{padding:0;overflow:hidden;border-color:#c9b27a}
+.simpanel h2{margin:0;padding:14px 18px;background:linear-gradient(100deg,var(--sale),#a0263f 60%,var(--gold));color:#fff;font-size:16px;display:flex;align-items:center;gap:10px}
+.simpanel h2 svg{width:20px;height:20px}
+.simpanel .simgrid,.simpanel > .field,.simpanel > .note,.simpanel > .disc,.simpanel > .gifts,.simpanel > .sublbl,.simpanel > #cta{margin-left:18px;margin-right:18px}
+.simpanel > #cta{margin-bottom:18px}
+.sublbl{margin-top:16px;margin-bottom:8px;font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sale)}
+.result .tot{background:#f6efdc;font-weight:800;color:var(--ink)}
+
+.simpanel > .field{margin-top:16px}
+.simpanel .simgrid{margin-top:0}
+.simpanel > .note{margin-bottom:6px}
+.simpanel .field input,.simpanel .field select{border-color:#d8c79a;background:#fffdf6}
+.result{margin:14px 18px 0;border-radius:14px;overflow:hidden;border:1px solid #c9b27a;background:#fffdf6}
+.simhead{background:linear-gradient(135deg,#4a0013 0%,#800020 65%,#a0263f 100%);color:#fff;padding:16px 18px}
+.simlbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#cfe3d8;font-weight:700}
+.result .big{font-size:30px;font-weight:800;color:#f1cf86;line-height:1.15;margin-top:2px}
+.simsub{font-size:12.5px;color:#cfe3d8;margin-top:4px}
+.simest{display:inline-block;margin-top:8px;font-size:11.5px;font-weight:700;color:#800020;background:#f1cf86;border-radius:999px;padding:2px 10px}
+.disc{font-size:12px;line-height:1.5;color:#5a4514;background:#fbf3dc;border:1px solid #e6d3a0;border-radius:10px;padding:10px 12px;margin-top:12px;margin-bottom:6px}
+.simprice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px 0;font-size:13.5px}
+.simprice s{color:var(--muted)}
+.simprice b{font-size:18px;color:var(--sale)}
+.split{display:flex;height:12px;border-radius:999px;overflow:hidden;margin:12px 18px 0;background:#e6ded0}
+.split i{display:block;height:100%}
+.sdp{background:var(--gold)}.skpr{background:var(--forest-2)}
+.splitlbl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 18px 0;font-size:12px;color:var(--muted);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.result dl{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:0;margin:10px 0 0;font-size:13px}
+.result dt,.result dd{padding:7px 18px;margin:0;border-top:1px solid #efe7d6}
+.result dt{color:var(--muted)}
+.result dd{text-align:right;font-weight:700;padding-left:0}
+.result .hl{color:var(--sale)}
+.result .okc{color:var(--ok)}
+.tenlbl{padding:12px 18px 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-top:1px solid #efe7d6}
+.tenors{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 18px 16px}
+.tenors.t6{grid-template-columns:repeat(6,1fr)}.tenors.t4{grid-template-columns:repeat(4,1fr)}.tenors.t3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:560px){.tenors.t6{grid-template-columns:repeat(3,1fr)}}
+.ten{border:1.5px solid #d8c79a;background:#fff;border-radius:10px;padding:8px 4px;text-align:center;line-height:1.25}
+.ten b{display:block;font-size:13px}
+.ten span{font-size:12px;color:var(--muted)}
+.ten[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#2b2108}
+.ten[aria-pressed="true"] span{color:#2b2108;font-weight:700}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.gifts{display:grid;gap:8px}
+.gift{display:flex;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;text-align:left;width:100%}
+.gift .ico{flex:none;width:46px;height:46px;border-radius:10px;background:var(--gold-soft);display:grid;place-items:center;color:#6a5116}
+.gift .ico svg{width:28px;height:28px}
+.gift .gph{flex:none;width:96px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.gift .ico.big{width:96px;height:64px;background:var(--sale-soft);color:var(--sale)}
+.gift .ico.big svg{width:36px;height:36px}
+.gift b{display:block;font-size:14px}
+.gift span{font-size:12.5px;color:var(--muted)}
+.gift .plist{display:block}
+.gift .plist.ok{color:var(--ok);font-weight:700}
+.gift .plist.warn{color:var(--sale);font-weight:600}
+.gift .gvid{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:999px;background:#1a1a1a;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.gift .gvid svg{width:12px;height:12px}
+.gift .gvid:hover,.gift .gvid:focus-visible{background:var(--gold);outline:none}
+#vdlg{padding:0;background:transparent;overflow:visible;width:min(960px,calc(100% - 24px))}
+#vdlg video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#vdlg .vcap{color:#fff;font-size:13px;margin-top:8px;text-align:center}
+.gift .pick{margin-left:auto;flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
+.gift[aria-checked="true"]{border-color:var(--forest-2);background:#fdf1f3}
+.gift[aria-checked="true"] .pick{border-color:var(--forest-2);background:radial-gradient(var(--forest-2) 45%,#fff 50%)}
+.gift:disabled{opacity:.55;cursor:not-allowed;background:var(--paper)}
+.cta{width:100%;border:0;border-radius:12px;background:var(--sale);color:#fff;font-weight:800;font-size:16px;padding:14px;margin-top:14px}
+.cta:disabled{background:#a9b3ad;cursor:not-allowed}
+.cta.alt{background:var(--forest)}
+.cta .bell{width:20px;height:20px;vertical-align:-4px;margin-right:8px}
+.cta.gold{background:linear-gradient(180deg,#e0bd63,#c9a24b);color:#2b2108;box-shadow:0 3px 0 #a07f33}
+.statusline{font-size:13px;font-weight:700;margin-top:10px}
+.statusline.live{color:var(--sale)} .statusline.wait{color:var(--forest-2)} .statusline.end{color:var(--muted)}
+
+/* dialog */
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);color:var(--ink)}
+dialog::backdrop{background:rgba(12,24,19,.55)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:12px}
+.dlg h2{font-family:var(--display);font-weight:400;font-size:22px}
+.sum{background:var(--paper);border-radius:12px;padding:12px 14px;font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
+.sum dt{color:var(--muted)}.sum dd{margin:0;text-align:right;font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--sale);font-size:13px;font-weight:600;min-height:1em}
+.ghost{background:none;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:700;width:100%}
+.code{font-size:22px;font-weight:800;letter-spacing:.08em;color:var(--forest)}
+a.cta{display:block;text-align:center;text-decoration:none}
+.mapbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.mapscroll{overflow:auto;border-radius:12px;border:1px solid var(--line);background:#2c4033}
+.mapin{position:relative;container-type:inline-size}
+.mapin img{display:block;width:100%;height:auto}
+.mk{position:absolute;transform:translate(-50%,-50%);width:16px;width:max(15px,3.1cqw);aspect-ratio:1;border-radius:50%;padding:0;border:2px solid #fff;background:var(--m,var(--ok));box-shadow:0 1px 4px rgba(0,0,0,.55);display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;font-size:max(10px,2.2cqw);line-height:1}
+.mk.av:hover{filter:brightness(1.18)}
+.mk.dim{width:13px;width:max(12px,2.4cqw);opacity:.85}
+.mk.na{background:#4a4f4c;border-color:#c9cfcb;cursor:not-allowed;box-shadow:none}
+.mk.sel{background:#fff;color:var(--m);border:3px solid var(--m);z-index:2;width:22px;width:max(20px,4.4cqw);box-shadow:0 0 0 4px rgba(201,162,75,.6),0 2px 8px rgba(0,0,0,.6)}
+.legend span.lg-av::before{background:var(--ok);border-color:#fff;border-radius:50%;box-shadow:0 0 0 1px var(--ok)}
+.legend span.lg-t::before{border:0;content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.tile{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;color:#2a171b}
+.tile b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1}
+.tile i{font-style:normal;font-size:12.5px;font-weight:600}
+figure.hero{margin:0;border-radius:var(--r);overflow:hidden;position:relative;border:1px solid var(--line)}
+figure.hero img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+figure.hero.wide{margin-top:18px}
+figure.hero.wide img{aspect-ratio:16/6}
+figure.hero figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 16px 10px;color:#fff;font-size:13px;font-weight:600;background:linear-gradient(transparent,rgba(10,25,19,.8))}
+.promo{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
+.promo img{width:100%;height:auto;border-radius:10px;display:block}
+@media (max-width:640px){.promo{grid-template-columns:1fr}.promo img{max-width:300px;margin:0 auto}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
+.legend [class^="lg-"]::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1.5px solid var(--forest-2);background:#fff}
+.legend span.lg-sel::before{background:#fff;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 0 2px rgba(201,162,75,.5)}
+.legend span.lg-m::before{background:var(--c);border-color:#fff;border-radius:50%;box-shadow:0 0 0 1px var(--c)}
+.legend span.lg-na::before{background:#4a4f4c;border-color:#c9cfcb;border-radius:50%}
+.gate{max-width:480px;margin:22px auto 36px}
+.terms{font-size:12.5px;line-height:1.45;color:var(--muted);background:var(--paper);border-radius:10px;padding:10px 12px;margin:0}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:13.5px}
+.agree input{margin-top:3px;width:18px;height:18px;flex:none}
+.paybox{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:center}
+.qr{position:relative;width:170px;height:170px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.qr svg{width:100%;height:100%;opacity:.3;display:block}
+.qr span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:800;font-size:13px;line-height:1.35;color:var(--sale)}
+.st{font-size:12.5px;font-weight:700}
+.st-dibayar{color:#8a6a22}
+.st-menunggu{color:var(--sale)}.st-lunas{color:var(--ok)}.st-kedaluwarsa,.st-batal{color:var(--muted)}
+@media (max-width:420px){.paybox{grid-template-columns:1fr;justify-items:center}}
+#promo{padding:0;background:transparent;overflow:visible;width:fit-content;max-width:calc(100% - 24px);text-align:center}
+#promo img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 130px);margin:0 auto;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#promo .cta{width:auto;padding:12px 28px;margin-top:12px}
+.pclose{position:absolute;right:-10px;top:-14px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:var(--gold);color:#fff;display:grid;place-items:center;padding:0;box-shadow:0 3px 10px rgba(0,0,0,.45);z-index:1}
+.pclose svg{width:18px;height:18px;display:block}
+.pclose:hover{background:#b8913c}
+.cimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* foto produk bisa digeser (kartu & galeri detail) */
+.cslides{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.cslides::-webkit-scrollbar{display:none}
+.cslides img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;display:block;scroll-snap-align:start;scroll-snap-stop:always}
+.sarr{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.92);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;opacity:0;transition:opacity .15s}
+.sarr svg{width:16px;height:16px}
+.sarr.prev{left:8px}.sarr.next{right:8px}
+.pcard:hover .sarr,.galmain:hover .sarr,.sarr:focus-visible{opacity:1}
+@media (hover:none){.sarr{opacity:.9;width:30px;height:30px}}
+.art .sarr{top:42%}
+.cdots{position:absolute;left:50%;transform:translateX(-50%);top:14px;z-index:3;display:flex;gap:5px;pointer-events:none}
+.cdots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.cdots i.on{background:#fff;width:16px;border-radius:3px}
+.galmain .cdots{top:auto;bottom:40px}
+.galmain .cslides img{cursor:zoom-in}
+.zoombtn{position:absolute;top:10px;right:10px;z-index:3;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 12px;background:rgba(20,10,12,.62);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer}
+.zoombtn svg{width:14px;height:14px}
+/* tampilan foto diperbesar */
+.lbox{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#140a0c;color:#fff;overflow:hidden}
+.lbox::backdrop{background:rgba(0,0,0,.85)}
+.lb-wrap{position:absolute;left:0;right:0;top:56px;bottom:64px}
+.lbox .cslides img{object-fit:contain;background:transparent;cursor:default}
+.lbox .sarr{opacity:1;width:44px;height:44px;background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+.lbox .sarr:hover{background:rgba(255,255,255,.3)}
+.lbox .sarr.prev{left:14px}.lbox .sarr.next{right:14px}
+.lbox .sarr svg{width:20px;height:20px}
+.lbox .cdots{display:none}
+.lb-x{position:absolute;top:10px;right:12px;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
+.lb-x svg{width:20px;height:20px}
+.lb-cap{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;justify-content:center;gap:14px;padding:0 16px;font-size:14px;font-weight:600;text-align:center}
+.lb-no{color:#f1cf86;font-weight:800;flex:none}
+@media (max-width:640px){.lbox .sarr{width:38px;height:38px}.lbox .sarr.prev{left:6px}.lbox .sarr.next{right:6px}}
+.cname{position:absolute;left:0;right:0;bottom:30px;padding:26px 12px 8px;color:#fff;font-family:var(--display);font-size:22px;line-height:1.1;background:linear-gradient(transparent,rgba(10,25,19,.82))}
+.facs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.fac{margin:0;position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#22302a}
+.fac img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.fac figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 9px;color:#fff;font-size:13.5px;font-weight:700;background:linear-gradient(transparent,rgba(10,25,19,.85))}
+.gal{display:flex;flex-direction:column;gap:8px}
+.galmain{margin:0;position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#22302a}
+.galmain{aspect-ratio:16/9}
+.galmain .cslides{z-index:1}
+.galmain figcaption{z-index:2}
+.galmain figcaption{pointer-events:none;position:absolute;left:0;right:0;bottom:0;padding:24px 14px 10px;color:#fff;font-size:13px;font-weight:600;background:linear-gradient(transparent,rgba(10,25,19,.8))}
+.thumbs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.thumb{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:none;line-height:0}
+.thumb img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.thumb[aria-pressed="true"]{border-color:var(--gold)}
+.desc{margin:0 0 8px;font-size:14.5px;line-height:1.55}
+.planimg{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+ul.ticks.one{grid-template-columns:1fr}
+.slider{position:relative;margin-top:18px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#22302a}
+.track{display:flex;transition:transform .6s ease}
+.slide{margin:0;flex:0 0 100%;position:relative}
+.slide img{display:block;width:100%;height:auto;aspect-ratio:16/7;object-fit:cover}
+.slide figcaption{position:absolute;left:0;right:0;bottom:0;padding:30px 18px 34px;color:#fff;font-size:16px;font-weight:700;background:linear-gradient(transparent,rgba(10,25,19,.85))}
+.snav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:var(--forest);display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.snav svg{width:20px;height:20px}
+.snav.prev{left:12px}.snav.next{right:12px}
+.dots{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:7px}
+.dotb{width:9px;height:9px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.55)}
+.dotb[aria-pressed="true"]{background:var(--gold);width:22px;border-radius:999px}
+.subh{font-size:13.5px;font-weight:800;margin:10px 0 8px}
+@media (max-width:640px){.slide img{aspect-ratio:16/10}.snav{width:34px;height:34px}.slide figcaption{font-size:14px;padding-bottom:30px}}
+@media (prefers-reduced-motion:reduce){.track{transition:none}}
+.rewards{margin:26px 0 6px;border-radius:18px;padding:22px;background:linear-gradient(135deg,#fff5e1 0%,#fbecd0 100%);border:1px solid var(--cream-2);color:var(--ink);position:relative;overflow:hidden}
+.rw-head{display:flex;justify-content:space-between;gap:18px;align-items:center}
+.rw-eye{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#800020}
+.rewards h2{font-family:var(--display);font-weight:400;font-size:clamp(24px,3.6vw,32px);line-height:1.15;margin-top:4px;color:var(--ink)}
+.rw-head p{margin:8px 0 0;max-width:56ch;color:var(--muted);font-size:14.5px}
+.rw-flyer{flex:none;position:relative;width:92px;padding:0;border:2px solid var(--gold);border-radius:10px;overflow:hidden;background:none;line-height:0}
+.rw-flyer img{display:block;width:100%;height:auto}
+.rw-flyer span{position:absolute;left:0;right:0;bottom:0;background:rgba(128,0,32,.9);color:#fff5e1;font-size:11px;font-weight:800;line-height:1;padding:6px 2px;text-align:center}
+.rw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px;margin-top:18px}
+.rw-card{background:#fffdf6;color:var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(80,40,20,.12)}
+.rw-card header{background:var(--h);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.rw-card header b{font-family:var(--display);font-weight:400;font-size:20px;line-height:1.15;color:#fff}
+.rw-card header span{font-size:12.5px;font-weight:800;color:#f1cf86}
+.rw-card ol{list-style:none;margin:0;padding:6px 12px 4px;display:flex;flex-direction:column;flex:1}
+.rw-card li{display:grid;grid-template-columns:24px 26px minmax(0,1fr);gap:8px;align-items:center;padding:9px 0;border-bottom:1px dashed #e4d9bd;font-size:13.5px;line-height:1.3}
+.rw-card li:last-child{border-bottom:0}
+.rw-card .n{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#fff;font-weight:800;font-size:12.5px;display:grid;place-items:center}
+.rw-card .ic{color:var(--forest-2);display:grid;place-items:center}
+.rw-card .ic svg{width:24px;height:24px}
+.rw-card li.free .n{background:var(--ok)}
+.rw-card li.free .tx{color:#6a4c0e;font-weight:600}
+.rw-card li.disc{background:var(--sale-soft);margin:4px -12px 0;padding:9px 12px;border-bottom:0}
+.rw-card li.disc .n{background:var(--sale)}
+.rw-card li.disc .ic{color:var(--sale)}
+.rw-card li.disc .tx{color:var(--sale);font-weight:800}
+.rw-go{display:block;text-align:center;background:var(--forest);color:#f1cf86;font-weight:800;font-size:13.5px;text-decoration:none;padding:11px}
+.rw-note{margin:14px 0 0;font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){.rewards{padding:16px}.rw-flyer{width:70px}}
+.vsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.cta.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.vwait{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted)}
+.vwait i{width:14px;height:14px;border-radius:50%;border:2px solid #d8c79a;border-top-color:var(--sale);animation:vspin 1s linear infinite}
+@keyframes vspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vwait i{animation:none}}
+.vganti summary{cursor:pointer;font-size:13.5px;color:var(--muted);text-decoration:underline}
+.refbox{background:var(--gold-soft);border:1px solid #e6d3a0;border-radius:12px;padding:10px 14px;font-size:13px;color:#5a4514;display:flex;flex-direction:column;gap:1px}
+.refbox b{font-size:16px;color:var(--ink)}
+.qr.real{padding:6px;background:#fff}
+.qr.real img{display:block;width:100%;height:auto}
+.bank{border:1.5px solid #d8c79a;background:#fffdf6;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted)}
+.bank b{font-size:19px;color:var(--ink);letter-spacing:.02em}
+.order{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px}
+
+footer{background:var(--cream);color:var(--muted);margin-top:20px;font-size:13px;border-top:1px solid var(--cream-2)}
+footer .wrap{padding-top:22px;padding-bottom:26px;display:grid;gap:8px}
+footer a{color:#800020}
+footer strong{color:var(--ink)}
+
+@media (max-width:700px){.dhero,.pick{grid-template-columns:1fr}.mapcol{position:static}.mapcol .mapscroll{max-height:none}.mapcol .mapin:not(.zoomed){max-width:none}}
+@media (max-width:820px){
+  .dinfo{grid-template-columns:1fr}
+  .simgrid{grid-template-columns:1fr 1fr}
+  .brand strong{font-size:18px}
+  .orders-btn{padding:8px 10px}
+}
+@media (max-width:420px){.grid{grid-template-columns:1fr 1fr;gap:10px}.pbody{padding:10px}.price{font-size:15.5px}.row2{grid-template-columns:1fr}}
+@media (max-width:640px){header.top .wrap{flex-wrap:wrap;gap:9px 12px;justify-content:space-between}.search{order:3;flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* tombol tanya: selalu terlihat, tersambung ke WhatsApp pemilik lead */
+.chatfab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;
+  background:#1f8f4e;color:#fff;border:0;border-radius:999px;padding:12px 18px 12px 14px;font:800 14.5px/1 inherit;box-shadow:0 8px 24px rgba(42,23,27,.28);cursor:pointer}
+.chatfab svg{width:22px;height:22px;flex:none}
+.chatfab[hidden]{display:none}
+body::after{content:'';display:block;height:72px}
+.chatfab small{display:block;font-weight:600;font-size:11px;opacity:.9;margin-top:3px}
+.chatfab:focus-visible{outline:3px solid var(--sale);outline-offset:3px}
+@media (max-width:560px){.chatfab{padding:12px 14px}.chatfab small{display:none}}
+</style>
+</head>
+<body>
+
+<div class="preview" id="preview" hidden>
+  <div class="wrap"><span><b>Mode uji coba</b> · pendaftaran dan pengajuan di sini hanya untuk percobaan tim, tidak masuk ke data penjualan</span></div>
+</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#beranda" aria-label="Bio District oleh Cipta Harmoni Lestari, ke beranda"><img class="chl" src="/flashsale/assets/logo-chl.png" width="200" height="206" alt="Cipta Harmoni Lestari"><span class="sep" aria-hidden="true"></span><img src="/flashsale/assets/logo-bio-hitam.png" width="421" height="252" alt="BIO District"></a>
+    <div class="search"><input id="q" type="search" placeholder="Cari tipe rumah, mis. Tipe B atau corner" aria-label="Cari produk"></div>
+    <button type="button" class="orders-btn" id="ordersBtn">Pengajuan saya<b id="ordersN">0</b></button>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer>
+  <div class="wrap">
+    <span class="fbrand"><img src="/flashsale/assets/logo-chl.png" width="200" height="206" alt=""><strong>Bio District Serpong · PT Cipta Harmoni Lestari</strong></span>
+    <span>WhatsApp resmi: <a href="https://wa.me/6281385237865">+62 813-8523-7865</a> · Website: <a href="https://www.biodistrictofficial.com">www.biodistrictofficial.com</a> · Instagram: @biodistrictofficial</span>
+    <span>Simulasi di halaman ini adalah ilustrasi, bukan penawaran dari bank. Harga mengikuti price list resmi yang berlaku; harga, hadiah, dan ketersediaan mengikuti konfirmasi tim Bio District.</span>
+  </div>
+</footer>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<dialog id="lbox" class="lbox" aria-label="Foto produk diperbesar">
+  <button type="button" class="lb-x" data-lb-close aria-label="Tutup foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  <div class="lb-wrap" id="lbWrap"></div>
+  <div class="lb-cap"><span id="lbCap"></span><span class="lb-no num" id="lbNo"></span></div>
+</dialog>
+<dialog id="vdlg" aria-label="Video"><button type="button" class="pclose" data-vclose aria-label="Tutup video"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button><div id="vdlgBody"></div></dialog>
+<dialog id="promo" aria-label="Promo"></dialog>
+
+<script>
+/* =====================================================================
+   KONFIGURASI — semua angka promo diubah di sini
+   ===================================================================== */
+const CONFIG = {
+  preview: false,
+  start: '2026-12-11T00:00:00+07:00',             // flash sale 11-13 Desember 2026; jam buka/tutup masih asumsi
+  end:   '2026-12-13T23:59:59+07:00',
+  wa: '6281385237865',
+  bookingFee: 30000000,                           // = UTJ Instant Approval
+  payMinutes: 5,                                  // batas waktu bayar QRIS; lewat dari ini unit dibuka kembali
+  // Cash bertahap (27 Nov 2026). Bunga efektif (anuitas) per tahun, hanya untuk hitungan internal; konsumen hanya melihat cicilan.
+  // 12–36 bulan: bagi rata tanpa DP (12 bulan tanpa bunga, hanya paket non-diskon).
+  // 60 bulan–15 tahun (Bio Easy): DP 10% dicicil 3× di dalam tenor, sisanya dicicil rata + asuransi jiwa kredit.
+  tahap: {12:0, 24:10, 36:10, 60:10, 120:11, 180:12},
+  tahapDp: 10, tahapDpKali: 3, tahapDpMulai: 60, asuransi: 0.4,
+  // Program Instant Approval — Cicilan Flat Sampai Lunas (Price List 30 Nov 2026). Faktor harga dihitung balik dari price list
+  // (cocok persis untuk Tipe A/B/C & 8 unit hoek): total = UTJ + (harga − UTJ) × faktor, dibulatkan ke Rp100 rb.
+  utjIA: 30000000,
+  iaFaktor: {18: 1.0260132, 24: 1.0492445, 60: 1.2342173}, iaFlat: 1.2342156,
+  // Bio Smart: DP 10% dicicil 3×, cicilan tetap ke developer 12× (±1,29% harga per bulan), sisa dilunasi KPR bank
+  smartDp: 10, smartKali: 12, smartPersen: 1.2876, smartBunga: 10,   // bunga tersembunyi Bio Smart (% per tahun), ditambahkan ke sisa yang dilunasi KPR
+  // Hadiah barang (mobil, motor, AC) diserahkan setelah uang masuk mencapai persentase ini dari harga transaksi — semua cara bayar
+  hadiahPersen: 25,
+  // Paket 3: subsidi premi asuransi jiwa kredit maksimal per unit (Rp), per tipe — ditetapkan 28 Nov 2026.
+  // Premi rata-rata pasar ±2% plafon; selisih di atas batas ditanggung pembeli.
+  asuransiMaks: {'tipe-a': 30000000, 'tipe-b': 40000000, 'tipe-c': 50000000, 'corner-b': 60000000, 'corner-c': 60000000},
+  rate: 3.75,                                     // bunga ilustrasi price list (diperbarui dari CRM)
+  iaBulat: 100000,
+};
+const BIO_NOTE = 'Desain biophilic: cahaya alami, ruang hijau, dan ventilasi silang di dalam rumah.';
+const PROV_A = ['Pondasi bore pile beton, struktur beton bertulang','Lantai homogeneous tile','Saniter Dekson','Kunci pintu utama digital','Plafon gypsum, dinding plester dan cat','Atap metal berinsulasi dengan rangka baja ringan','Kusen aluminium dengan kaca','Carport 2 mobil berkanopi','Listrik 2.200 VA, air PDAM','One gate system, keamanan 24 jam, CCTV'];
+const PROV_BC = ['Pondasi bore pile beton, struktur beton bertulang','Lantai granit NIRO motif kayu','Saniter Kohler, Ateson, dan TOTO','Kusen dan pintu geser aluminium YKK','Pintu utama fiber cement berangka baja, pintu dalam engineered wood','Atap metal Bluescope berinsulasi dengan rangka baja ringan','Titik AC tertanam dan sambungan water heater','Listrik 4.400 VA, air PDAM','Carport 2 mobil dengan canopy','One gate system, keamanan 24 jam, CCTV'];
+const SMART = ['Google Nest','Pengendali remote IR lewat Wi-Fi','Pengendali tirai otomatis','CCTV luar ruangan','CCTV dalam ruangan','Pengendali sakelar pintar','Sistem air minum reverse osmosis'];
+const PRODUCTS = [
+  {id:'tipe-a', name:'Tipe A', sub:'Standar', lb:74, lt:60, fa:91, dim:'6 × 10 m', price:1399800000, list:1516022000, quota:3, hue:'#b98fb0',
+   floors:'2 lantai', status:'Serah terima 12 bulan', rooms:'3 kamar tidur, 2 kamar mandi, 1 dapur, carport 2 mobil + canopy', img:'fac-a', plan:'plan-a',
+   gal:[['fac-a','Fasad Tipe A'],['a-1','Ruang keluarga dan ruang makan'],['a-2','Kamar tidur utama'],['a-3','Dapur'],['plan-a','Denah lantai 1 dan lantai 2']],
+   desc:'Rumah dua lantai dengan tiga kamar tidur dan dua kamar mandi. Ruang keluarga menyatu dengan ruang makan dan dapur, carport muat dua mobil dengan kanopi, dan pintu utama memakai kunci digital.', prov:PROV_A},
+  {id:'tipe-b', smart:SMART, name:'Tipe B', sub:'Standar', lb:102, lt:72, fa:141, dim:'6 × 12 m', price:2097000000, list:2271000000, quota:3, hue:'#f4c79b',
+   floors:'3 lantai (dengan rooftop)', status:'Siap huni', rooms:'3 kamar tidur, 3 kamar mandi, 1 dapur, area utilitas, area servis, 1 inner court, carport 2 mobil + canopy', img:'fac-b', plan:'plan-b',
+   gal:[['fac-b','Fasad Tipe B dengan carport dua mobil'],['b-1','Ruang keluarga'],['b-2','Kamar tidur utama'],['b-3','Rooftop'],['plan-b','Denah lantai 1, lantai 2, dan rooftop']],
+   desc:'Rumah dua lantai dengan rooftop yang bisa dipakai, lengkap dengan bangku, kanopi, dan lampu. Ruang keluarga terhubung ke area luar lewat pintu geser kaca besar. Ada inner court, tangga baja melayang, plafon tiga meter, dan kamar utama dengan walk-in closet. Fasadnya dilengkapi lampu LED.', prov:PROV_BC.concat(['Kunci pintu utama digital Paloma dengan bel pintu digital'])},
+  {id:'tipe-c', smart:SMART, name:'Tipe C', sub:'Standar', lb:130, lt:84, fa:172, dim:'7 × 12 m', price:2595417445, list:2806527243, quota:5, hue:'#7fbdb2',
+   floors:'3 lantai (dengan rooftop)', status:'Siap huni', rooms:'5+1 kamar tidur, 3+1 kamar mandi, 1 dapur, area servis, area utilitas, 2 inner court, carport 2 mobil + canopy', img:'fac-c', plan:'plan-c',
+   gal:[['fac-c','Fasad Tipe C'],['c-1','Ruang keluarga yang terhubung ke area luar'],['c-2','Kamar tidur utama'],['c-3','Rooftop'],['plan-c','Denah lantai 1, lantai 2, dan rooftop']],
+   desc:'Tipe terbesar di Bio District: 5+1 kamar tidur dan 3+1 kamar mandi, dua inner court, dan rooftop dengan bangku, kanopi, dan lampu. Plafon tiga meter dengan konsep double decker di kamar anak, tangga melayang, dan pintu utama berkunci digital dengan pengenal wajah.', prov:PROV_BC.concat(['Kunci pintu utama digital Paloma dengan pengenal wajah'])},
+  {id:'corner-b', smart:SMART, qk:'corner', name:'Tipe B Corner', sub:'Kavling hoek', lb:109, lt:96, fa:146, dim:'Ukuran berbeda tiap unit', price:2870357023, list:3102099378, priceMax:true, quota:5, hue:'#e9b27f',
+   floors:'3 lantai (dengan rooftop)', status:'Siap huni', rooms:'3 kamar tidur, 3 kamar mandi, 1 dapur, area utilitas, area servis, 1 inner court, carport 2 mobil + canopy', img:'fac-bk', plan:'plan-bk',
+   gal:[['fac-bk','Fasad Tipe B dengan lampu LED'],['b-1','Ruang keluarga'],['b-2','Kamar tidur utama'],['b-3','Rooftop'],['plan-bk','Denah Tipe B corner: lantai 1, lantai 2, dan rooftop']],
+   desc:'Tipe B di kavling hoek, dengan bangunan dan tanah yang lebih luas daripada unit standar. Tiga kamar tidur, tiga kamar mandi, inner court, tangga baja melayang, plafon tiga meter, dan rooftop dengan bangku, kanopi, dan lampu. Luas tanah dan harga berbeda di tiap unit.', prov:PROV_BC.concat(['Kunci pintu utama digital Paloma dengan bel pintu digital'])},
+  {id:'corner-c', smart:SMART, qk:'corner', name:'Tipe C Corner', sub:'Kavling hoek', lb:140, lt:108, fa:185, dim:'Ukuran berbeda tiap unit', price:3280421823, list:3543756850, priceMax:true, quota:5, hue:'#62a79b',
+   floors:'3 lantai (dengan rooftop)', status:'Siap huni', rooms:'5+1 kamar tidur, 3+1 kamar mandi, 1 dapur, area servis, area utilitas, 2 inner court, carport 2 mobil + canopy', img:'fac-ck', plan:'plan-ck',
+   gal:[['fac-ck','Fasad Tipe C dengan lampu LED'],['c-1','Ruang keluarga yang terhubung ke area luar'],['c-2','Kamar tidur utama'],['c-3','Rooftop'],['plan-ck','Denah Tipe C corner: lantai 1, lantai 2, dan rooftop']],
+   desc:'Tipe C di kavling hoek, unit paling luas di Bio District. 5+1 kamar tidur, 3+1 kamar mandi, dua inner court, dan rooftop dengan bangku, kanopi, dan lampu. Pintu utama berkunci digital dengan pengenal wajah. Luas tanah dan harga berbeda di tiap unit.', prov:PROV_BC.concat(['Kunci pintu utama digital Paloma dengan pengenal wajah'])},
+];
+const TOURS = [['tour-1','Virtual tour Tipe A','1:08','Animasi ruang demi ruang Tipe A'],['tour-2','Tour show unit','1:25','Video asli show unit Bio District'],['tour-3','Tour show unit Tipe C','1:36','Video asli show unit Tipe C'],['bio-premiere','Bio Premier Corner','1:22','Pilihan hadiah unit corner']];
+const RW_GROUPS = [[['tipe-a'],'Tipe A','#800020'],[['tipe-b'],'Tipe B','#800020'],[['tipe-c'],'Tipe C','#800020'],[['corner-b','corner-c'],'Tipe B Corner & Tipe C Corner','#800020']];
+const qk = p => p.qk || p.id;   // Tipe B Corner dan Tipe C Corner berbagi satu kuota
+const FAC_PHOTOS = [['f-gate','Gerbang utama, one gate system'],['f-clubhouse','The Clubhouse'],['f-pool','Kolam renang Clubhouse'],['f-cowork','Co-Working Space'],['f-gym','Outdoor Gym'],['f-bbq','Riverside Jogging Track & BBQ Area'],['f-river','Sungai alami di tepi kawasan'],['f-landscape','Lanskap hijau di dalam kawasan'],['f-road','Jalan lingkungan yang lebar']];
+/* Paket hadiah per tipe. biaya:true = biaya transaksi (KPR, AJB, balik nama, notaris, BPHTB) ditanggung Bio District.
+   Paket lain menggantikan fasilitas bebas biaya itu, jadi biaya transaksi ditanggung pembeli. */
+const BEBAS = 'Bebas biaya KPR, AJB, balik nama, notaris, BPHTB';
+const jtASJ = n => 'Rp' + Math.round(n / 1e6) + ' juta';
+const ASJ = id => 'subsidi asuransi jiwa kredit ' + (CONFIG.asuransiMaks[id] ? 's.d. ' + jtASJ(CONFIG.asuransiMaks[id]) : 'terbatas');
+// Promo hadiah langsung (price list 1 Des 2026). Flash sale & paket diskon dipending.
+const PACKS = {
+  'tipe-a': [{id:'ac', name:'3 unit AC', item:'3 unit AC', ico:'ac'}],
+  'tipe-b': [{id:'vespa', name:'Vespa Officina 8', item:'Vespa Officina 8', ico:'scooter'}],
+  'tipe-c': [{id:'aira', name:'Wuling Aira ev', item:'Wuling Aira ev', ico:'car'}],
+  'corner-b': [{id:'byd', name:'BYD Atto 1', item:'BYD Atto 1', ico:'car'}, {id:'premiere', name:'Bio Premier Corner', item:'Bio Premier Corner', ico:'home'}],
+};
+PACKS['corner-c'] = PACKS['corner-b'];
+const HADIAH_SERAH = 'Hadiah diserahkan setelah akad kredit ditandatangani atau pembayaran mencapai 50% dari harga.';
+const hadiahTipe = p => PACKS[p.id].map(g => g.name).join(' atau ');
+const packOf = (p, id) => PACKS[p.id].find(x => x.id === id) || PACKS[p.id][0];
+const FACILITIES = ['The Clubhouse','Riverside BBQ Area','Riverside Jogging Track','Outdoor Gym','Children Playground','Natural Flowing River','Natural Curug','Main Gate, one gate system'];
+const BANKS = 'BCA, BNI, BJB, BSI, Danamon, Mandiri, Permata, UOB, BTN';
+
+/* ===================================================================== */
+const $ = (s, el=document) => el.querySelector(s);
+const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+const rpShort = n => n >= 1e9 ? 'Rp' + (n/1e9).toLocaleString('id-ID',{maximumFractionDigits:2}) + ' M'
+                               : 'Rp' + (n/1e6).toLocaleString('id-ID',{maximumFractionDigits:1}) + ' jt';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const loadedAt = Date.now();
+/* ---------- sambungan ke CRM ---------- */
+const API = '/api/flashsale';
+const srv = {ok:false, off:0, mulai:0, selesai:0, uji:false, qris:false, kontak:null};
+async function call(body){
+  let r;
+  try { r = await fetch(API, {method:'POST', cache:'no-store', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}); }
+  catch (e) { throw new Error('Tidak bisa terhubung. Periksa koneksi internet Anda lalu coba lagi.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok){ const er = new Error(d.error || 'Server sedang sibuk. Coba lagi sebentar.'); er.status = r.status; throw er; }
+  return d;
+}
+function orderFrom(x){   // bentuk pesanan dari server -> bentuk yang dipakai tampilan
+  const u = UNITS.find(v => v.id === x.unit), p = u && PRODUCTS.find(v => v.id === u.type), us = state.user || {};
+  return {code:x.kode, status:x.status, expires:x.expires - srv.off, product:p ? p.name : '', unit:x.unit, price:x.harga, gift:x.paketIsi, sim:x.simulasi, bayar:x.bayar,
+    alasan:x.alasan, nama:us.nama, wa:us.hp, dom:us.dom, email:us.email, kode:us.sales || ''};
+}
+function terapkanPL(pl){   // harga & skema dari price list aktif CRM
+  if (pl.ia && pl.ia.utj){ CONFIG.utjIA = CONFIG.bookingFee = pl.ia.utj; if (pl.ia.faktor) CONFIG.iaFaktor = pl.ia.faktor; if (pl.ia.flat) CONFIG.iaFlat = pl.ia.flat; if (pl.ia.bulat) CONFIG.iaBulat = pl.ia.bulat; }
+  if (pl.bunga) CONFIG.rate = pl.bunga;
+  PRODUCTS.filter(p => !p.priceMax).forEach(p => { const t = pl.tipe && pl.tipe[p.id.slice(-1).toUpperCase()]; if (t && t.standar){ p.price = t.standar; p.list = t.allin || t.standar; } });
+  UNITS.forEach(u => { const ir = pl.irreg && pl.irreg[u.id];
+    if (ir && ir.standar){ u.price = ir.standar; u.list = ir.allin || ir.standar; if (ir.lb) u.lb = ir.lb; if (ir.lt) u.lt = ir.lt; }
+    else if (!IRREG[u.id]){ const p = PRODUCTS.find(x => x.id === u.type); if (p && !p.priceMax){ u.price = p.price; u.list = p.list; } } });
+  Object.values(state.sel).forEach(x => { const u = UNITS.find(v => v.id === x.unit); if (u) x.price = u.price; });
+}
+let syncing = false;
+async function sync(){
+  if (syncing) return; syncing = true;
+  try {
+    const q = new URLSearchParams(); if (state.ref.ref) q.set('ref', state.ref.ref); if (state.ref.ag) q.set('ag', state.ref.ag); if (state.user && state.user.token) q.set('token', state.user.token);
+    const r = await fetch(API + '?' + q, {cache:'no-store'}); if (!r.ok) throw 0;
+    const hadVerif = !!state.verif;
+    const d = await r.json(), before = JSON.stringify([[...state.closed].sort(), state.claimed, state.orders.map(o => o.code + o.status), srv.ok, srv.uji, state.refInfo, state.verif && state.verif.kode]);
+    srv.ok = true; srv.off = d.now - Date.now(); srv.mulai = d.mulai; srv.selesai = d.selesai; srv.uji = !!d.uji;
+    state.closed = new Set(d.tutup || []); state.claimed = d.klaim || {}; state.refInfo = d.ref;
+    srv.kontak = d.kontak || null; segarkanChatFab();
+    if (d.pl) terapkanPL(d.pl);
+    PRODUCTS.forEach(p => { const k = d.kuota && d.kuota[qk(p)]; if (k != null) p.quota = k; });
+    PRODUCTS.filter(p => p.priceMax).forEach(p => { const us = UNITS.filter(u => u.type === p.id && unitOpen(u)).sort((x, y) => x.price - y.price); if (us[0]){ p.price = us[0].price; p.list = us[0].list; } });
+    if (d.ref && d.ref.ok === false && !state.user){ state.ref = {ref:'', a:'', k:'', ag:''}; store.set('bio_fs_ref', state.ref); }
+    if (state.user && d.tokenOk === false){ state.user = null; store.set('bio_fs_user', null); state.orders = []; }
+    else if (d.pesanan) state.orders = d.pesanan.map(orderFrom);
+    if (state.user && d.saya){ state.verif = d.saya.verif || null; if (d.saya.sales && d.saya.sales !== state.user.sales){ state.user.sales = d.saya.sales; store.set('bio_fs_user', state.user); } }
+    else if (!state.user) state.verif = null;
+    const after = JSON.stringify([[...state.closed].sort(), state.claimed, state.orders.map(o => o.code + o.status), srv.ok, srv.uji, state.refInfo, state.verif && state.verif.kode]);
+    if (hadVerif && !state.verif){ render(); window.scrollTo(0,0); }
+    else if (before !== after) softRender();
+  } catch (e) {} finally { syncing = false; }
+}
+const state = {
+  pv: 'before', filter: 'semua', q: '', slide: 0,
+  claimed: {},
+  orders: [],
+  user: store.get('bio_fs_user', null),
+  ref: store.get('bio_fs_ref', null) || {ref:'', a:'', k:'', ag:''},   // dari tautan: ?ref=<username sales>&ag=<kode agent> (link lama: &a=<nama agent>&k=<kantor>)
+  refInfo: null, closed: new Set(), buat: false, verif: null,
+  sel: {},   // per produk: {gift, dp, years, price}
+};
+
+/* ---------- unit & stok dari kode CRM (Master Stock + Price List 13 Mei 2026).
+   POS = titik unit pada siteplan resmi (piksel gambar asli 1590×1125), CROP = potongan yang ditampilkan.
+   TAKEN = unit terjual/reserved menurut data impor CRM s.d. September 2026 (Bio Ave 3 no.12 dibuka kembali).
+   Saat disambungkan, status dibaca langsung dari /api/stock sehingga selalu terbaru. ---------- */
+const POS = {"Bio Ave 1 no.02":[607,783],"Bio Ave 1 no.05":[633,813],"Bio Ave 1 no.03":[667,837],"Bio Ave 1 no.06":[693,870],"Bio Ave 1 no.07":[680,707],"Bio Ave 1 no.08":[717,737],"Bio Ave 2 no.02":[757,703],"Bio Ave 2 no.03":[726,678],"Bio Ave 2 no.05":[707,577],"Bio Ave 2 no.06":[748,582],"Bio Ave 2 no.07":[780,583],"Bio Ave 2 no.08":[810,585],"Bio Ave 2 no.09":[843,587],"Bio Ave 3 no.02":[860,527],"Bio Ave 3 no.03":[815,525],"Bio Ave 3 no.05":[783,523],"Bio Ave 3 no.06":[753,521],"Bio Ave 3 no.07":[722,519],"Bio Ave 3 no.08":[687,517],"Bio Ave 3 no.09":[545,403],"Bio Ave 3 no.10":[577,405],"Bio Ave 3 no.11":[608,407],"Bio Ave 3 no.12":[639,408],"Bio Ave 3 no.15":[672,415],"Bio Ave 3 no.16":[708,418],"Bio Ave 3 no.17":[745,422],"Bio Ave 3 no.18":[782,425],"Bio Ave 3 no.19":[818,428],"Bio Ave 3 no.20":[855,430],"Bio Ave 5 no.02":[853,367],"Bio Ave 5 no.03":[813,364],"Bio Ave 5 no.05":[778,361],"Bio Ave 5 no.06":[742,358],"Bio Ave 5 no.07":[707,355],"Bio Ave 5 no.08":[670,352],"Bio Ave 5 no.09":[633,349],"Bio Ave 5 no.10":[597,346],"Bio Ave 5 no.11":[558,343],"Bio Ave 5 no.12":[845,272],"Bio Ave 5 no.15":[882,270],"Bio Ave 5 no.16":[920,271],"Bio Ave 6 no.02":[927,190],"Bio Ave 6 no.03":[918,158],"Bio Ave 6 no.05":[913,127],"Bio Ave 6 no.06":[908,97],"Bio Ave 6 no.07":[903,63],"Bio Ave 7 no.02":[1097,120],"Bio Ave 7 no.03":[1097,157],"Bio Blv no.02":[800,797],"Bio Blv no.03":[837,773],"Bio Blv no.05":[870,757],"Bio Blv no.06":[907,740],"Bio Blv no.07":[940,670],"Bio Blv no.08":[940,633],"Bio Blv no.09":[970,567],"Bio Blv no.10":[965,529],"Bio Blv no.11":[963,498],"Bio Blv no.12":[960,465],"Bio Blv no.15":[957,437],"Bio Blv no.16":[957,407],"Bio Blv no.17":[957,363],"Bio Blv no.18":[992,70],"Bio Blv no.19":[1027,73]};
+const CROP = {x:480, y:20, w:700, h:900};
+const IRREG = {
+  'Bio Ave 1 no.06':{t:'C',lb:140,lt:108,dim:'9 × 12 m',std:3280421823,list:3543756850},
+  'Bio Ave 1 no.08':{t:'C',lb:140,lt:119,dim:'9,9 × 12 m (irregular)',std:3422708235,list:3695942183},
+  'Bio Ave 2 no.02':{t:'B',lb:109,lt:107,dim:'8,9 × 12 m (irregular)',std:2870357023,list:3102099378},
+  'Bio Ave 2 no.03':{t:'B',lb:109,lt:137,dim:'11,4 × 12 m (irregular)',std:3528323578,list:3810009189},
+  'Bio Blv no.02':{t:'C',lb:140,lt:107,dim:'8,9 × 12 m (irregular)',std:3314182780,list:3579334928},
+  'Bio Blv no.07':{t:'B',lb:109,lt:138,dim:'11,5 × 12 m (irregular)',std:3445808649,list:3720794422},
+  'Bio Blv no.08':{t:'B',lb:109,lt:143,dim:'8,4 × 17 m (irregular)',std:3573474308,list:3858972641},
+  'Bio Blv no.09':{t:'B',lb:109,lt:126,dim:'7,4 × 17 m (irregular)',std:3219159189,list:3477143546},
+  'Bio Blv no.17':{t:'B',lb:109,lt:138,dim:'8,6 × 16 m (irregular)',std:4363629575,list:4707732405},
+  'Bio Ave 3 no.02':{t:'B',lb:109,lt:142,dim:'12 × 12 m (irregular)',std:3515189279,list:3795887387},
+  'Bio Ave 3 no.08':{t:'B',lb:109,lt:105,dim:'8,7 × 12 m (irregular)',std:2946051829,list:3183172351},
+  'Bio Ave 5 no.11':{t:'C',lb:140,lt:105,dim:'8,7 × 12 m (irregular)',std:3126825431,list:3377726589},
+  'Bio Ave 5 no.16':{t:'C',lb:140,lt:107,dim:'8,9 × 12 m (irregular)',std:4096731600,list:4420737921},
+};
+const TAKEN = new Set(('Ave 1:02,03,05,07|Ave 2:02,05,06,07,08,09|Ave 3:03,05,06,07,09,10,11,15,20|Ave 5:02,03,08,09,10,11,12,15,16|Ave 6:02,07|Ave 7:02,03|Blv:03,05,06,10,12,15,16,17,18,19')
+  .split('|').flatMap(g => { const [st, ns] = g.split(':'); return ns.split(',').map(n => 'Bio ' + st + ' no.' + n); }));
+function tipeBio(unit){            // sama dengan lib/pricelist.js di CRM (warna siteplan)
+  const m = unit.match(/^Bio (Ave (\d)|Blv) no\.(\d+)/), ave = m[2] ? +m[2] : null, no = +m[3];
+  if (ave === 1) return 'C';
+  if (ave === 2 || ave === 7) return 'B';
+  if (ave === 6) return 'A';
+  if (ave === 3) return no <= 12 ? 'B' : 'C';
+  if (ave === 5) return no === 12 ? 'A' : no === 15 ? 'B' : 'C';
+  return no >= 18 ? 'A' : no >= 7 ? 'B' : 'C';
+}
+const UNITS = Object.keys(POS).sort().map(id => {
+  const ir = IRREG[id], t = ir ? ir.t : tipeBio(id), std = PRODUCTS.find(p => p.id === 'tipe-' + t.toLowerCase());
+  return {id, t, type: ir ? 'corner-' + t.toLowerCase() : std.id, price: ir ? ir.std : std.price, list: ir ? ir.list : std.list,
+    lb: ir ? ir.lb : std.lb, lt: ir ? ir.lt : std.lt, dim: ir ? ir.dim : std.dim, sold: TAKEN.has(id),
+    x: (POS[id][0] - CROP.x) / CROP.w * 100, y: (POS[id][1] - CROP.y) / CROP.h * 100};
+});
+// produk corner: harga 'mulai' mengikuti unit termurah yang masih tersedia
+PRODUCTS.filter(p => p.priceMax).forEach(p => { const us = UNITS.filter(u => u.type === p.id && !u.sold).sort((x, y) => x.price - y.price); if (us[0]){ p.price = us[0].price; p.list = us[0].list; } });
+const unitOpen = u => srv.ok ? !state.closed.has(u.id) : !u.sold;
+const openUnits = type => UNITS.filter(u => (!type || u.type === type) && unitOpen(u));
+
+const TYPE_COLOR = {'tipe-a':'#8e44ad','tipe-b':'#e8711a','tipe-c':'#0f9d8a','corner-b':'#2d6cdf','corner-c':'#d6336c'};
+function mapHTML(selId, focus){
+  return `<div class="mapbar"><span>Ketuk titik berwarna untuk memilih unit.</span><button type="button" class="chip" data-zoom>${state.zoom ? 'Perkecil peta' : 'Perbesar peta'}</button></div>
+    <div class="mapscroll"><div class="mapin${state.zoom ? ' zoomed' : ''}" style="width:${state.zoom ? 190 : 100}%">
+      <img src="/flashsale/assets/siteplan-bio.jpg" width="700" height="900" alt="Siteplan Bio District">
+      ${UNITS.map(u => {
+        const open = unitOpen(u), pn = PRODUCTS.find(x => x.id === u.type).name;
+        const cls = u.id === selId ? 'sel' : open ? (focus && u.type !== focus ? 'av dim' : 'av') : 'na';
+        const info = `${u.id}, ${pn}, ${open ? rp(u.price) : 'tidak tersedia'}`;
+        return `<button type="button" class="mk ${cls}" style="left:${u.x.toFixed(2)}%;top:${u.y.toFixed(2)}%;--m:${TYPE_COLOR[u.type]}" data-unit="${u.id}" ${open ? '' : 'disabled'} title="${info}" aria-label="${info}"${u.id === selId ? ' aria-pressed="true"' : ''}>${u.id === selId ? '✓' : open ? '' : '×'}</button>`;
+      }).join('')}
+    </div></div>
+    <div class="legend">${PRODUCTS.map(p => `<span class="lg-m" style="--c:${TYPE_COLOR[p.id]}">${p.name}</span>`).join('')}<span class="lg-sel">Pilihan Anda (bertanda ✓)</span><span class="lg-na">Tidak tersedia</span></div>
+    `;
+}
+
+function schedule(){   // jadwal dari server, digeser ke jam perangkat ini
+  if (srv.ok) return {start: srv.mulai - srv.off, end: srv.selesai - srv.off};
+  return {start: Date.parse(CONFIG.start), end: Date.parse(CONFIG.end)};
+}
+function phase(){
+  const s = schedule(), now = Date.now();
+  return now < s.start ? 'before' : now < s.end ? 'live' : 'ended';
+}
+const left = p => Math.max(0, Math.min(p.quota - (state.claimed[qk(p)] || 0), UNITS.filter(u => unitOpen(u) && qk(PRODUCTS.find(x => x.id === u.type)) === qk(p)).length));   // kuota tidak boleh melebihi unit yang masih tersedia
+
+function annuity(plafon, ratePct, years){
+  const r = ratePct/1200, n = years*12;
+  return r ? plafon * r / (1 - Math.pow(1+r, -n)) : plafon / n;
+}
+function selOf(p){
+  let s = state.sel[p.id];
+  if (!s) s = state.sel[p.id] = {gift: (PACKS[p.id].find(g => g.diskon) || PACKS[p.id][0]).id, dp: 0, years: 25, unit: null, price: p.price};
+  const cur = UNITS.find(u => u.id === s.unit);
+  if (!cur || !unitOpen(cur)){ const f = openUnits(p.id)[0]; s.unit = f ? f.id : null; s.price = f ? f.price : p.price; }
+  return s;
+}
+
+const ICON = {
+  home:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><path d="M13 27v-8h6v8"/><path d="M22 8V5h3v5.5"/></svg>`,
+  ac:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="26" height="11" rx="3"/><path d="M8 14h16M10 23v3M16 22v5M22 23v3"/></svg>`,
+  scooter:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="23" r="4"/><circle cx="25" cy="23" r="4"/><path d="M11 23h10l2-13h-4M8 15h7l2 8M5 15h4"/></svg>`,
+  cash:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="26" height="16" rx="3"/><circle cx="16" cy="16" r="4"/><path d="M7 12v8M25 12v8"/></svg>`,
+  car:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21v-5l4-7h14l6 7h2v5h-3M11 21h10M7 16h18"/><circle cx="8" cy="22" r="3"/><circle cx="24" cy="22" r="3"/></svg>`,
+};
+
+// harga flash sale = harga jual price list dikurangi diskon harga tipe itu (Paket 4)
+const diskonOf = type => (PACKS[type].find(g => g.diskon) || {}).diskon || 0;
+const sale = x => x.price - diskonOf(x.type || x.id);
+const offPct = x => Math.round((1 - sale(x) / x.list) * 100);
+function fclockText(){
+  const ph = phase(), sc = schedule();
+  if (ph === 'ended') return 'Flash sale selesai';
+  const t = Math.max(0, Math.floor(((ph === 'before' ? sc.start : sc.end) - Date.now()) / 1000));
+  const p2 = n => String(n).padStart(2, '0');
+  const dd = Math.floor(t / 86400);
+  return (ph === 'before' ? 'Mulai dalam ' : 'Berakhir dalam ') + (dd ? dd + ' hari ' : '') + p2(Math.floor(t % 86400 / 3600)) + ':' + p2(Math.floor(t % 3600 / 60)) + ':' + p2(t % 60);
+}
+
+const ltRange = p => { const v = UNITS.filter(u => u.type === p.id).map(u => u.lt); return v.length ? Math.min(...v) + '–' + Math.max(...v) : p.lt; };
+
+/* ---------- beranda ---------- */
+function dateRange(){
+  const o = {timeZone:'Asia/Jakarta'}, a = new Date(CONFIG.start), b = new Date(CONFIG.end);
+  const d = x => x.toLocaleDateString('id-ID', {...o, day:'numeric'}), my = x => x.toLocaleDateString('id-ID', {...o, month:'long', year:'numeric'});
+  return my(a) === my(b) ? `${d(a)}–${d(b)} ${my(b)}` : `${d(a)} ${my(a)} – ${d(b)} ${my(b)}`;
+}
+function bigClockHTML(){
+  const ph = phase(), s = schedule();
+  if (ph === 'ended') return `<div class="fs-lbl">Flash sale periode ini sudah ditutup</div>`;
+  const ms = Math.max(0, (ph === 'before' ? s.start : s.end) - Date.now());
+  const d = Math.floor(ms/864e5), h = Math.floor(ms%864e5/36e5), m = Math.floor(ms%36e5/6e4), sec = Math.floor(ms%6e4/1e3);
+  const cell = (v,l) => `<span class="num"><b>${String(v).padStart(2,'0')}</b><small>${l}</small></span>`;
+  return `<div class="fs-lbl">${ph === 'before' ? 'Dimulai dalam' : 'Sedang berlangsung · berakhir dalam'}</div>
+    <div class="fs-digits" role="timer">${cell(d,'hari')}<i>:</i>${cell(h,'jam')}<i>:</i>${cell(m,'menit')}<i>:</i>${cell(sec,'detik')}</div>`;
+}
+function clockHTML(){
+  const ph = phase(), s = schedule();
+  if (ph === 'ended') return `<div class="clock"><div class="lbl">Flash sale periode ini sudah ditutup</div></div>`;
+  const ms = (ph === 'before' ? s.start : s.end) - Date.now();
+  const d = Math.floor(ms/864e5), h = Math.floor(ms%864e5/36e5), m = Math.floor(ms%36e5/6e4), sec = Math.floor(ms%6e4/1e3);
+  const cell = (v,l) => `<span class="num">${String(v).padStart(2,'0')}<small>${l}</small></span>`;
+  return `<div class="clock"><div class="lbl">${ph==='before'?'Dimulai dalam':'Berakhir dalam'}</div>
+    <div class="digits">${d?cell(d,'hari'):''}${cell(h,'jam')}${cell(m,'menit')}${cell(sec,'detik')}</div></div>`;
+}
+function quotaHTML(p){
+  const taken = state.claimed[qk(p)] || 0, cap = taken + left(p), pct = Math.max(8, taken/Math.max(1, cap)*100);   // cap = kuota efektif (dibatasi unit yang tersedia)
+  const label = left(p) === 0 ? 'Kuota penuh' : left(p) === 1 ? 'Slot terakhir' : taken ? `${taken} dari ${cap} slot diambil` : `Kuota promo ${cap} slot`;
+  return `<div class="quota"><div class="bar"><i style="width:${taken?pct:0}%"></i><em style="${taken?'':'color:var(--sale);text-shadow:none'}">${label}</em></div></div>`;
+}
+// Foto yang bisa digeser: kartu produk memakai fasad + interior (tanpa denah)
+const fotoKartu = p => p.gal.filter(([g]) => !/^plan/.test(g));
+const panah = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d < 0 ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function stripHTML(foto, judul, id){
+  return `<span class="cslides"${id ? ` id="${id}"` : ''} data-n="${foto.length}">${foto.map(([g, c], i) => `<img src="/flashsale/assets/${g}.jpg" width="1280" height="712" alt="${c}" ${i ? 'loading="lazy"' : ''} draggable="false">`).join('')}</span>`
+    + (foto.length > 1 ? `<span class="sarr prev" role="button" tabindex="0" data-sarr="-1" aria-label="Foto sebelumnya ${judul}">${panah(-1)}</span><span class="sarr next" role="button" tabindex="0" data-sarr="1" aria-label="Foto berikutnya ${judul}">${panah(1)}</span>`
+    + `<span class="cdots" aria-hidden="true">${foto.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>` : '');
+}
+function geserStrip(strip, ke){
+  const n = +strip.dataset.n || strip.children.length, w = strip.clientWidth || 1;
+  const i = ((ke % n) + n) % n;
+  strip.scrollTo({ left: i * w, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function sinkronStrip(strip){
+  const i = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
+  const box = strip.parentElement;
+  box.querySelectorAll('.cdots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  if (strip.id === 'lbStrip'){
+    const pp = current(); if (!pp || !pp.gal[i]) return;
+    lbIdx = i; $('#lbCap').textContent = pp.gal[i][1]; $('#lbNo').textContent = (i + 1) + ' / ' + pp.gal.length;
+    return;
+  }
+  if (strip.id === 'galStrip'){
+    const pp = current(); if (!pp || !pp.gal[i]) return;
+    const cap = $('#galCap'); if (cap) cap.textContent = pp.gal[i][1];
+    document.querySelectorAll('.thumb').forEach(t => t.setAttribute('aria-pressed', String(+t.dataset.gal === i)));
+  }
+}
+document.addEventListener('scroll', e => { const t = e.target; if (t && t.classList && t.classList.contains('cslides')){ cancelAnimationFrame(t._raf); t._raf = requestAnimationFrame(() => sinkronStrip(t)); } }, true);
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-sarr]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const strip = a.parentElement.querySelector('.cslides');
+  geserStrip(strip, Math.round(strip.scrollLeft / (strip.clientWidth || 1)) + (+a.dataset.sarr));
+}, true);
+// Perbesar foto galeri lalu geser di layar penuh
+let lbIdx = 0;
+function bukaLbox(i){
+  lbIdx = i;
+  const pp = current(), dl = $('#lbox'); if (!pp || !dl) return;
+  $('#lbWrap').innerHTML = stripHTML(pp.gal, pp.name, 'lbStrip').replace(/ loading="lazy"/g, '');
+  try { dl.showModal(); } catch (x) { return; }
+  const st = $('#lbStrip'); st.style.scrollBehavior = 'auto';
+  requestAnimationFrame(() => { st.scrollLeft = i * st.clientWidth; st.style.scrollBehavior = ''; sinkronStrip(st); });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-lb-open]') || e.target.closest('#galStrip img')){
+    const g = $('#galStrip'); bukaLbox(g ? Math.round(g.scrollLeft / (g.clientWidth || 1)) : 0); return;
+  }
+  if (e.target.closest('[data-lb-close]')) { $('#lbox').close(); return; }
+  if (e.target.id === 'lbox' || e.target.classList.contains('lb-wrap')) $('#lbox').close();
+});
+document.addEventListener('keydown', e => {
+  const dl = $('#lbox'); if (!dl || !dl.open) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ const st = $('#lbStrip'); geserStrip(st, Math.round(st.scrollLeft / (st.clientWidth || 1)) + (e.key === 'ArrowRight' ? 1 : -1)); e.preventDefault(); }
+});
+document.addEventListener('close', e => { if (e.target.id !== 'lbox') return;
+  const g = $('#galStrip'); if (g) geserStrip(g, lbIdx); $('#lbWrap').innerHTML = ''; }, true);
+document.addEventListener('keydown', e => { const a = e.target.closest && e.target.closest('[data-sarr]'); if (a && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); a.click(); } });
+function cardHTML(p){
+  const kpr = annuity(p.price - CONFIG.utjIA, CONFIG.rate, 25), t60 = hitungCara('t60', p.price, {}).per;
+  return `<a class="pcard" href="#${p.id}">
+    <span class="art">${stripHTML(fotoKartu(p), 'Bio District ' + p.name)}<span class="cname">${p.name}</span><span class="tag">Hadiah langsung</span></span>
+    <span class="pbody">
+      <h3>${p.name} <span class="spec">· ${p.sub}</span></h3>
+      <span class="spec">${p.priceMax ? `LB ${p.lb} m² · LT ${ltRange(p)} m²` : `LB ${p.lb} m² · LT ${p.lt} m² · ${p.dim}`}</span>
+      <span class="spec">${p.floors} · ${p.status}</span>
+      <span class="spec"><b style="color:var(--ok)">${openUnits(p.id).length} unit tersedia</b> · hadiah ${esc(hadiahTipe(p))}</span>
+      <span class="prow"><span class="price num">${p.priceMax ? 'Mulai ' : ''}${rpShort(p.price)}</span></span>
+      <span class="wasnote">Harga jual · all in ${rpShort(p.list)}</span>
+      <span class="inst num">KPR tanpa DP mulai ${rpShort(kpr)}/bln</span>
+      <span class="giftline">Atau cicil ke developer 60× tanpa DP ${rpShort(t60)}/bln</span>
+    </span></a>`;
+}
+function homeHTML(){
+  const q = state.q.trim().toLowerCase();
+  const list = PRODUCTS.filter(p => (state.filter === 'semua' || p.id === state.filter) &&
+    (!q || (p.name + ' ' + p.sub + ' rumah bio district').toLowerCase().includes(q)));
+  const chips = [['semua','Semua'], ...PRODUCTS.map(p => [p.id, p.name])]
+    .map(([id,l]) => `<button type="button" class="chip" data-filter="${id}" aria-pressed="${state.filter===id}">${l}</button>`).join('');
+  const RW = [['tipe-a','Tipe A'],['tipe-b','Tipe B'],['tipe-c','Tipe C'],['corner-b','Unit Corner B & C']];
+  return `<section class="flash hero"><div class="wrap">
+      <div class="ttl"><div class="eyebrow">Bio District Serpong · Private Resort Living</div>
+        <h1>Rumah Resort di Serpong, <em>Cara Bayarnya Fleksibel</em></h1>
+        <p class="hsub">Pilih unitnya di siteplan, simulasikan cara bayarnya, dapatkan hadiah langsung</p>
+        <p><span class="camp">Resort Living, Grand Rewards</span> · KPR tanpa DP, atau cicil langsung ke developer sampai 60 bulan tanpa DP (Instant Approval).</p></div>
+      <div class="boom"><span><img class="bp" src="/flashsale/assets/g-aira.jpg" width="300" height="200" alt="Wuling Aira ev, hadiah langsung Tipe C"><span><b>Hadiah langsung</b>tanpa diundi</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="24" height="20" rx="3"/><path d="M4 13h24M10 4v6M22 4v6"/></svg></i><span><b>s.d. 60× tanpa DP</b>cicil langsung ke developer</span></span><span><i class="bi"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><span><b>UTJ ${rpShort(CONFIG.utjIA)}</b>untuk semua cara bayar</span></span></div>
+    </div></section>
+    <div class="wrap">
+      <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Foto fasilitas Bio District">
+        <div class="track" id="track" style="transform:translateX(-${state.slide * 100}%)">${FAC_PHOTOS.map(([f, c], i) => `<figure class="slide" aria-label="${i + 1} dari ${FAC_PHOTOS.length}"><img src="/flashsale/assets/${f}.jpg" width="1280" height="712" alt="${c}" ${i ? 'loading="lazy"' : ''}><figcaption>${c}</figcaption></figure>`).join('')}</div>
+        <button type="button" class="snav prev" data-slide="-1" aria-label="Foto sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="snav next" data-slide="1" aria-label="Foto berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div class="dots">${FAC_PHOTOS.map((x, i) => `<button type="button" class="dotb" data-dot="${i}" aria-label="Foto ${i + 1}: ${x[1]}" aria-pressed="${i === state.slide}"></button>`).join('')}</div>
+      </div>
+      <div class="chips" role="group" aria-label="Filter tipe">${chips}</div>
+      <div class="sec-h"><h2>Produk Bio District</h2><span>${list.length} produk · private resort living di Serpong</span></div>
+      ${list.length ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : `<div class="empty">Tidak ada produk yang cocok dengan pencarian. Coba kata lain, mis. "Tipe C".</div>`}
+      <section class="tours" aria-label="Video virtual tour">
+        <div class="sec-h"><h2>Virtual tour</h2><span>Lihat rumahnya dari dekat sebelum datang ke lokasi</span></div>
+        <div class="tour-grid">${TOURS.map((t, i) => `<figure class="tour"><div class="tour-box" id="tour-${i}"><button type="button" class="tour-play" data-tour="${i}" aria-label="Putar video ${t[1]}"><img src="/flashsale/assets/${t[0]}.jpg" width="848" height="478" alt="" loading="lazy"><span class="pbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="dur num">${t[2]}</span></button></div><figcaption><b>${t[1]}</b><span>${t[3]}</span></figcaption></figure>`).join('')}</div>
+      </section>
+      <section class="rewards">
+        <div class="rw-head">
+          <div><div class="rw-eye">Resort Living, Grand Rewards</div><h2>Hadiah langsung, tanpa diundi</h2>
+            <p>Setiap pembelian mendapat hadiah langsung sesuai tipe rumah. ${HADIAH_SERAH}</p></div>
+        </div>
+        <div class="rw-grid">${RW.map(([id, label]) => { const p = PRODUCTS.find(x => x.id === id); return `<article class="rw-card" style="--h:#800020">
+            <header><b>${label}</b><span class="num">mulai ${rpShort(p.price)}</span></header>
+            <ol>${PACKS[id].map((g, k) => `<li class="free"><i class="n">${PACKS[id].length > 1 ? k + 1 : '✓'}</i><span class="ic">${ICON[g.ico]}</span><span class="tx">${g.name}${PACKS[id].length > 1 && k === 0 ? ' <small>atau</small>' : ''}</span></li>`).join('')}</ol>
+            <a class="rw-go" href="#${id}">Lihat ${id === 'corner-b' ? 'unit corner' : p.name}</a>
+          </article>`; }).join('')}</div>
+        <p class="rw-note">Unit corner Tipe B dan Tipe C memilih salah satu: BYD Atto 1 atau Bio Premier Corner. S&amp;K berlaku.</p>
+      </section>
+      <div class="usp">
+        <div class="u1"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><p><b>KPR tanpa DP</b><span>Subsidi DP 10% dari developer. UTJ ${rpShort(CONFIG.utjIA)} mengurangi plafon KPR.</span></p></div>
+        <div class="u2"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 5l12 10"/><path d="M7 13v13h18V13"/><path d="M13 26v-7h6v7"/></svg></i><p><b>Tipe B dan C siap huni</b><span>Tipe A serah terima 12 bulan. Datang dan lihat rumahnya langsung.</span></p></div>
+        <div class="u3"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="19" rx="4"/><path d="M8 15h16M12 19h.01M20 19h.01M11 28l2-5M21 28l-2-5"/></svg></i><p><b>3 menit ke Stasiun Rawa Buntu</b><span>Lingkungan tematik resort Bali di Serpong.</span></p></div>
+        <div class="u4"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 16 5l12 7H4zM7 12v11M13 12v11M19 12v11M25 12v11M4 27h24"/></svg></i><p><b>9 bank partner KPR</b><span>${BANKS}.</span></p></div>
+      </div>
+    </div>`;
+}
+
+/* ---------- daftar / masuk ---------- */
+function gateHTML(){
+  return `<section class="flash"><div class="wrap">
+      <div class="ttl"><div class="eyebrow">Bio District Serpong</div>
+        <h1>Resort Living, Grand Rewards</h1>
+        <p>Daftar dulu untuk melihat produk, harga, siteplan, simulasi cara bayar, dan promo hadiah langsung.</p></div>
+    </div></section>
+    <div class="wrap"><form class="panel gate stack" id="gateForm" novalidate>
+      <h2 style="font-size:18px;margin:0">Daftar untuk masuk</h2>
+      <div class="field"><label for="gNama">Nama lengkap</label><input id="gNama" autocomplete="name" required></div>
+      <div class="field"><label for="gHp">Nomor HP / WhatsApp</label><input id="gHp" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required></div>
+      <div class="field"><label for="gEmail">Email</label><input id="gEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
+      <div class="field"><label for="gDom">Alamat domisili</label><input id="gDom" autocomplete="street-address" placeholder="Alamat, kecamatan, kota" required></div>
+      ${state.refInfo && state.refInfo.ok ? `<div class="refbox"><span>Anda didampingi</span><b>${esc((state.refInfo.agent && state.refInfo.agent.nama) || state.ref.a || state.refInfo.nama)}</b>${state.refInfo.agent || state.ref.a ? `<span>${esc([(state.refInfo.agent && state.refInfo.agent.kantor) || state.ref.k, state.refInfo.nama].filter(Boolean).join(' · '))}</span>` : ''}</div>`
+        : `<div class="field"><label for="gKode">Kode sales (opsional)</label><input id="gKode" placeholder="Isi bila Anda mendapat kode dari sales" autocapitalize="none" autocomplete="off"></div>`}
+      <input id="gWeb" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+      <div class="err" id="gErr" role="alert"></div>
+      <button type="submit" class="cta" style="margin-top:0">Masuk</button>
+      <p class="note" style="margin:0">Sudah pernah daftar? Isi nomor HP yang sama, data Anda akan dikenali. Data dipakai tim Bio District untuk menghubungi Anda soal pembelian rumah.</p>
+    </form></div>`;
+}
+
+/* ---------- halaman produk ---------- */
+const rateOf = s => (typeof s.rate === 'number' ? s.rate : CONFIG.rate);
+const rateStr = r => String(r).replace('.', ',');
+/* Cara bayar = skema price list Instant Approval di CRM (1 Des 2026). UTJ untuk semua cara bayar:
+   KPR tanpa DP → mengurangi plafon; cara bayar ber-DP → mengurangi DP pertama; tanpa DP → harga = UTJ + (harga − UTJ) × faktor, dibulatkan Rp100 rb. */
+const MODES = [['kpr','KPR'],['keras','Tunai keras'],['dp','Bertahap + DP'],['tanpa','Bertahap tanpa DP']];
+const SKEMA = {
+  kpr:    {tab:'kpr',   no:'2a', lbl:'KPR tanpa DP', pendek:'Tanpa DP'},
+  kpr5:   {tab:'kpr',   no:'2b', lbl:'KPR DP 5% (dicicil 3×)', pendek:'DP 5%'},
+  keras:  {tab:'keras', no:'1',  lbl:'Tunai keras', pendek:'Tunai'},
+  dp20:   {tab:'dp',    no:'3',  lbl:'DP 20% + bertahap 18 bulan', pendek:'DP20% + 18x'},
+  dp30:   {tab:'dp',    no:'4',  lbl:'DP 30% + bertahap 24 bulan', pendek:'DP30% + 24x'},
+  flat60: {tab:'dp',    no:'7',  lbl:'DP 20% (3×) + flat 60 bulan', pendek:'DP20% + 60x'},
+  t18:    {tab:'tanpa', no:'5a', n:18, lbl:'Bertahap 18 bulan tanpa DP', pendek:'18x'},
+  t24:    {tab:'tanpa', no:'5b', n:24, lbl:'Bertahap 24 bulan tanpa DP', pendek:'24x'},
+  t36:    {tab:'tanpa', no:'5c', n:36, lbl:'Bertahap 36 bulan tanpa DP', pendek:'36x'},
+  t48:    {tab:'tanpa', no:'5d', n:48, lbl:'Bertahap 48 bulan tanpa DP', pendek:'48x'},
+  t60:    {tab:'tanpa', no:'6',  n:60, lbl:'Bertahap 60 bulan tanpa DP', pendek:'60x'},
+};
+const SKEMA_URUT = ['kpr','kpr5','keras','dp20','dp30','flat60','t18','t24','t36','t48','t60'];
+const modeOf = s => s.mode || 'kpr';
+const isTahap = m => m === 'dp' || m === 'tanpa';
+const tahapList = p => SKEMA_URUT.filter(k => SKEMA[k].tab === modeOf(selOf(p)));
+const monthsOf = (s, p) => { const l = tahapList(p); return l.includes(s.months) ? s.months : l[0]; };
+const modeName = s => MODES.find(m => m[0] === modeOf(s))[1];
+const bulatIA = x => { const b = CONFIG.iaBulat || 1e5; return Math.round(x / b) * b; };
+const fakAn = (r, n) => n * r / (1 - Math.pow(1 + r, -n));
+function bungaSetara(f, n){ let lo = 1e-9, hi = .05; for (let k = 0; k < 200; k++){ const m = (lo + hi) / 2; if (fakAn(m, n) < f) lo = m; else hi = m; } return (lo + hi) / 2; }
+function faktorIA(n){   // 36x & 48x: bunga per bulan diinterpolasi lurus antara 24x dan 60x (sama dengan CRM)
+  const F = CONFIG.iaFaktor; if (F[n]) return F[n];
+  const r24 = bungaSetara(F[24], 24), r60 = bungaSetara(F[60], 60);
+  return fakAn(r24 + (r60 - r24) * (n - 24) / 36, n);
+}
+// H = harga dasar (harga jual / all in). Hasil: harga (harga dengan cara bayar ini), utj, per (angsuran/cicilan utama), plafon (KPR), rows [[label, nominal atau teks]]
+function hitungCara(k, H, s){
+  const U = CONFIG.utjIA, S = SKEMA[k], r = rateOf(s), y = s.years || 25, kl = `Angsuran KPR ${y} tahun · bunga ${rateStr(r)}%*`;
+  if (k === 'kpr'){ const pl = H - U, a = annuity(pl, r, y); return {harga:H, utj:U, plafon:pl, per:a, rows:[['DP', '0% (subsidi DP 10%), hari ke-14'], ['Plafon KPR (harga − UTJ)', pl], [kl, a]]}; }
+  if (k === 'kpr5'){ const pl = 0.95 * H, d = (0.05 * H - U) / 3, a = annuity(pl, r, y); return {harga:H, utj:U, plafon:pl, per:a, rows:[['DP 5% − UTJ (bulan 1–3)', '3 × ' + rp(d)], ['Plafon KPR', pl], [kl, a]]}; }
+  if (k === 'keras') return {harga:H, utj:U, per:H - U, rows:[['DP 1 · 30% − UTJ (hari ke-14)', 0.3 * H - U], ['DP 2 · 30% (1 bulan setelah DP 1)', 0.3 * H], ['Pelunasan 40% (1 bulan setelah DP 2)', 0.4 * H]]};
+  if (k === 'dp20') return {harga:H, utj:U, per:0.8 * H / 18, rows:[['DP 20% − UTJ (hari ke-14)', 0.2 * H - U], ['Cicilan bulan 1–18', '18 × ' + rp(0.8 * H / 18)]]};
+  if (k === 'dp30') return {harga:H, utj:U, per:0.7 * H / 24, rows:[['DP 30% − UTJ (hari ke-14)', 0.3 * H - U], ['Cicilan bulan 1–24', '24 × ' + rp(0.7 * H / 24)]]};
+  if (k === 'flat60'){ const F = bulatIA(0.8 * H * CONFIG.iaFlat), d = 0.2 * H / 3; return {harga:0.2 * H + F, utj:U, per:F / 60, rows:[['DP 1 − UTJ (bulan 1)', d - U], ['DP 2–3 (bulan 2–3)', '2 × ' + rp(d)], ['Cicilan flat bulan 4–63', '60 × ' + rp(F / 60)]]}; }
+  const T = bulatIA(U + (H - U) * faktorIA(S.n)), c = (T - U) / S.n;
+  return {harga:T, utj:U, per:c, rows:[['DP', 'Tanpa DP'], [`Cicilan bulan 1–${S.n}`, S.n + ' × ' + rp(c)]]};
+}
+function simCalc(p){
+  const s = selOf(p), u = UNITS.find(x => x.id === s.unit) || p, allin = s.basis === 'allin', H = allin ? u.list : u.price, k = monthsOf(s, p), c = hitungCara(k, H, s), g = packOf(p, s.gift);
+  const text = `${SKEMA[k].lbl} · harga ${allin ? 'jual all in' : 'jual'} ${rp(H)}${c.harga !== H ? ' · harga cara bayar ' + rp(c.harga) : ''} · UTJ ${rp(c.utj)} · `
+    + c.rows.map(([a, b]) => a.replace(/\*$/, '') + ' ' + (typeof b === 'number' ? rp(b) : b)).join(' · ');
+  return {s, k, H, allin, c, g, u, text, pay: c.per, net: c.harga};
+}
+function simCtlHTML(p){
+  const s = selOf(p), opt = (arr, cur, suf) => arr.map(v => `<option value="${v}" ${v===cur?'selected':''}>${v}${suf}</option>`).join('');
+  if (modeOf(s) !== 'kpr') return '';
+  return `<div class="field"><label for="simYears">Tenor KPR</label><select id="simYears">${opt([5,10,15,20,25], s.years, ' tahun')}</select></div>
+    <div class="field"><label for="simRate">Bunga % per tahun*</label><input id="simRate" inputmode="decimal" autocomplete="off" value="${rateStr(rateOf(s))}" aria-describedby="simDisc"></div>`;
+}
+const SIMLBL = {kpr:'Atur tenor dan bunga KPR', keras:'', dp:'', tanpa:''};
+const HADIAH_TX = () => HADIAH_SERAH;
+const UTJ_TX = () => `Uang tanda jadi (UTJ) ${rp(CONFIG.utjIA)} untuk semua cara bayar: pada KPR tanpa DP mengurangi plafon KPR, pada cara bayar dengan DP mengurangi DP pertama, dan pada bertahap tanpa DP dikurangkan dari harga lalu sisanya dibagi rata.`;
+function simDiscHTML(p){
+  const m = modeOf(selOf(p));
+  if (m === 'kpr') return `<b>*Disclaimer:</b> angsuran dan suku bunga di atas hanya estimasi dan tidak mengikat. Persetujuan, plafon, bunga, dan angsuran yang berlaku mengikuti ketentuan bank pemberi KPR. Bunga awal ${rateStr(CONFIG.rate)}% mengikuti ilustrasi price list dan bisa Anda ubah. ${UTJ_TX()} ${HADIAH_TX()}`;
+  if (m === 'keras') return `<b>*Disclaimer:</b> jadwal di atas mengikuti ketentuan price list dan tertuang dalam surat pesanan. ${UTJ_TX()} ${HADIAH_TX()}`;
+  return `<b>*Disclaimer:</b> cicilan dibayar langsung ke Bio District tanpa proses KPR bank (Instant Approval), dengan harga dan cicilan sesuai price list yang berlaku. Nilai, jadwal, dan ketentuan yang mengikat tertuang dalam surat pesanan. ${UTJ_TX()} ${HADIAH_TX()}`;
+}
+function modesHTML(p){
+  const m = modeOf(selOf(p));
+  return MODES.map(([id, nm]) => `<button type="button" class="mode" role="radio" aria-checked="${m === id}" data-mode="${id}">${nm}</button>`).join('');
+}
+function refreshSim(p){
+  const m = modeOf(selOf(p));
+  $('#modes').innerHTML = modesHTML(p);
+  $('#gifts').innerHTML = giftsHTML(p);
+  $('#simLbl').textContent = SIMLBL[m]; $('#simLbl').hidden = m !== 'kpr';
+  $('#simCtl').innerHTML = simCtlHTML(p); $('#simCtl').hidden = m !== 'kpr';
+  $('#simCtl').dataset.m = m;
+  $('#simOut').innerHTML = simHTML(p);
+  $('#simDisc').innerHTML = simDiscHTML(p);
+  const dp = $('#dPrice'); if (dp) dp.innerHTML = hargaPaketHTML(p);
+}
+function simHTML(p){
+  const {s, k, H, allin, c, g} = simCalc(p), S = SKEMA[k], list = tahapList(p);
+  const head = k === 'keras' ? `<div class="simlbl">Total dibayar setelah UTJ*</div>
+      <div class="big num">${rp(H - c.utj)}</div>
+      <div class="simsub num">DP 30% + 30%, pelunasan 40% · lunas ± 2,5 bulan setelah UTJ</div>`
+    : `<div class="simlbl">${c.plafon ? 'Estimasi angsuran KPR per bulan*' : 'Cicilan per bulan ke Bio District*'}</div>
+      <div class="big num">${rp(c.per)}</div>
+      <div class="simsub num">${S.lbl}${c.plafon ? ` · bunga ${rateStr(rateOf(s))}%* · tenor ${s.years || 25} tahun` : ''}${c.harga !== H ? ' · harga ' + rp(c.harga) : ''}</div>`;
+  const opsi = list.length > 1 ? `<div class="tenlbl">Pilihan ${modeName(s).toLowerCase()} (per bulan)</div>
+    <div class="tenors${list.length === 2 ? ' t3' : list.length === 3 ? ' t3' : ''}">${list.map(m => { const x = hitungCara(m, H, s); return `<button type="button" class="ten" data-months="${m}" aria-pressed="${m === k}"><b>${SKEMA[m].pendek}</b><span class="num">${rpShort(x.per)}</span></button>`; }).join('')}</div>` : '';
+  const tenor = c.plafon ? `<div class="tenlbl">Bandingkan tenor KPR (estimasi per bulan)</div>
+    <div class="tenors">${[5,10,15,20,25].map(y => `<button type="button" class="ten" data-years="${y}" aria-pressed="${y === (s.years || 25)}"><b>${y} th</b><span class="num">${rpShort(annuity(c.plafon, rateOf(s), y))}</span></button>`).join('')}</div>` : '';
+  return `<div class="simhead">${head}
+      <div class="simest">*Estimasi, tidak mengikat</div>
+    </div>
+    <dl class="num"><dt>Unit</dt><dd>${s.unit || '-'}</dd>
+    <dt>Cara bayar</dt><dd>${S.no} · ${S.lbl}</dd>
+    <dt>Harga ${allin ? 'jual all in' : 'jual'}</dt><dd>${rp(H)}</dd>
+    ${c.harga !== H ? `<dt class="tot">Harga dengan cara bayar ini</dt><dd class="tot">${rp(c.harga)}</dd>` : `<dt class="tot">Harga transaksi</dt><dd class="tot">${rp(H)}</dd>`}
+    <dt>Uang tanda jadi (UTJ)</dt><dd>${rp(c.utj)}</dd>
+    ${c.rows.map(([a, b]) => `<dt>${a}</dt><dd>${typeof b === 'number' ? rp(b) : esc(b)}</dd>`).join('')}
+    <dt class="hl">Hadiah ${esc(g.name)}</dt><dd class="hl">diserahkan setelah akad / pembayaran 50%</dd></dl>
+    ${opsi}${tenor}${opsi || tenor ? '' : '<div style="height:10px"></div>'}`;
+}
+const GIFT_IMG = {ac:'ac', vespa:'vespa', aira:'aira', byd:'byd', premiere:'premiere'};
+// Video pada kartu hadiah (dibuka di popup tanpa memilih hadiah)
+const GIFT_VID = {premiere:['bio-premiere','Bio Premier Corner']};
+// Cash keras & cash bertahap tidak memakai kredit → biaya KPR dan asuransi jiwa kredit tidak ditampilkan
+const tanpaKredit = s => ['keras', 'bertahap'].includes(modeOf(s));
+const biayaTx = (t, s) => { if (!['kpr', 'smart'].includes(modeOf(s))) t = t.replace(/([Bb])iaya KPR, /g, '$1iaya ');
+  return tanpaKredit(s) ? t.replace(/ \+ subsidi asuransi jiwa kredit[^+]*$/, '') : t; };
+const namaTx = (t, s) => tanpaKredit(s) ? t.replace(/ \+ Asuransi Jiwa$/, '') : t;
+function giftsHTML(p){
+  const s = selOf(p), L = PACKS[p.id];
+  return L.map(g => `<button type="button" class="gift" role="radio" aria-checked="${s.gift===g.id}" data-gift="${g.id}">
+      <img class="gph" src="/flashsale/assets/g-${GIFT_IMG[g.id]}.jpg" width="300" height="200" alt="" loading="lazy">
+      <span><b>${g.name}</b><span class="plist">${L.length > 1 ? 'Pilih salah satu hadiah untuk unit corner' : 'Hadiah langsung tanpa diundi'}</span><span class="plist ok">${HADIAH_SERAH}</span>${GIFT_VID[g.id] ? `<span class="gvid" role="link" tabindex="0" data-gvid="${g.id}" aria-label="Tonton video ${GIFT_VID[g.id][1]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Tonton video</span>` : ''}</span>
+      <span class="pick" aria-hidden="true"></span></button>`).join('');
+}
+function ctaHTML(p){
+  if (!selOf(p).unit) return `<div class="statusline end">Belum ada unit tersedia untuk tipe ini.</div>
+    <button type="button" class="cta alt" data-act="ask">Tanya unit berikutnya</button>`;
+  const k = kontakChat();
+  return `<button type="button" class="cta wa" data-act="buy">Ajukan booking via WhatsApp</button>
+    <p class="terms" style="margin-top:10px">Pengajuan dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)}, lengkap dengan unit, cara bayar, dan simulasinya. Unit belum terkunci sampai UTJ ${rp(CONFIG.utjIA)} diterima tim Bio District.</p>`;
+}
+// Harga di halaman tipe: harga jual unit pilihan + harga jual all in
+function hargaPaketHTML(p){
+  const s = selOf(p), su = UNITS.find(x => x.id === s.unit) || p;
+  return `<div class="prow big"><span class="d-price num">${rp(su.price)}</span></div>
+    <div class="wasnote">Harga jual${s.unit ? ' ' + s.unit : ''}${p.id === 'tipe-a' ? ' (PPN DTP)' : ''}. Harga jual all in <b>${rp(su.list)}</b>, sudah termasuk biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB.</div>`;
+}
+function detailHTML(p){
+  const s = selOf(p);
+  const units = openUnits(p.id), su = UNITS.find(x => x.id === s.unit) || p;
+  const priceCtl = `<div class="field" style="margin-bottom:10px"><label for="simUnit">Pilih unit (${units.length} unit tersedia)</label>
+      <select id="simUnit">${units.map(u => `<option value="${u.id}" ${u.id === s.unit ? 'selected' : ''}>${u.id}</option>`).join('') || '<option value="">Belum ada unit tersedia</option>'}</select></div>
+    <div class="field" style="margin-bottom:10px"><label for="simBasis">Dasar harga</label>
+      <select id="simBasis"><option value="jual">Harga jual · ${rp(su.price)}</option><option value="allin" ${s.basis === 'allin' ? 'selected' : ''}>Harga jual all in · ${rp(su.list)}</option></select></div>`;
+  const opt = (arr, cur, suf) => arr.map(v => `<option value="${v}" ${v===cur?'selected':''}>${v}${suf}</option>`).join('');
+  return `<div class="wrap">
+    <a class="back" href="#beranda">← Semua produk</a>
+    <div class="dhero">
+        <div class="gal">
+          <figure class="galmain">${stripHTML(p.gal, p.name, 'galStrip')}<button type="button" class="zoombtn" data-lb-open aria-label="Perbesar foto"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Perbesar</button><figcaption id="galCap">${p.gal[0][1]}</figcaption></figure>
+          <div class="thumbs">${p.gal.map(([g, c], i) => `<button type="button" class="thumb" data-gal="${i}" aria-pressed="${i === 0}" aria-label="${c}"><img src="/flashsale/assets/${g}.jpg" width="1280" height="712" alt="" loading="lazy"></button>`).join('')}</div>
+        </div>
+      <div class="stack">
+        <div class="panel">
+          <h1 class="d-title">Bio District ${p.name}</h1>
+          <div class="spec">${p.sub} · Serpong, Tangerang Selatan</div>
+          <div class="flashline"><span class="tag st">Hadiah langsung</span><span>${esc(hadiahTipe(p))}</span></div>
+          <div id="dPrice">${hargaPaketHTML(p)}</div>
+        </div>
+        <a class="jump" href="#" data-jump="pick">Pilih unit di siteplan dan simulasikan cara bayar ↓</a>
+      </div>
+    </div>
+    <div class="pick" id="pick">
+      <div class="panel mapcol"><h2>Siteplan · unit pilihan Anda: <span class="selu">${s.unit || 'belum ada'}</span></h2>
+        ${mapHTML(s.unit, p.id)}
+      </div>
+      <div class="stack">
+        <div class="panel simpanel"><h2><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h4M8 16h2M12 16h4"/></svg>Simulasi cara bayar</h2>
+          ${priceCtl}
+          <div class="sublbl">Pilih cara bayar</div>
+          <div class="modes" role="radiogroup" aria-label="Cara bayar" id="modes">${modesHTML(p)}</div>
+          <div class="sublbl" id="simLbl" ${modeOf(s) !== 'kpr' ? 'hidden' : ''}>${SIMLBL[modeOf(s)]}</div>
+          <div class="simgrid" id="simCtl" data-m="${modeOf(s)}" ${modeOf(s) !== 'kpr' ? 'hidden' : ''}>${simCtlHTML(p)}</div>
+          <div class="sublbl">${PACKS[p.id].length > 1 ? 'Pilih hadiah' : 'Hadiah langsung'}</div>
+          <div class="gifts" role="radiogroup" aria-label="Hadiah" id="gifts">${giftsHTML(p)}</div>
+          <div class="result" id="simOut">${simHTML(p)}</div>
+          <p class="disc" id="simDisc">${simDiscHTML(p)}</p>
+          <div id="cta">${ctaHTML(p)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="dinfo">
+      <div class="stack">
+        <div class="panel"><h2>Deskripsi ${p.name}</h2>
+          <p class="desc">${p.desc}</p>
+          <p class="desc">${p.rooms.charAt(0).toUpperCase() + p.rooms.slice(1)}.</p>
+          ${p.smart ? `<h3 class="subh">Fitur smart home</h3><ul class="ticks">${p.smart.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+          <p class="note">${BIO_NOTE} Luas lantai ${p.fa} m², luas bangunan ${p.lb} m². Denah ada di galeri foto di atas.</p>
+        </div>
+        <div class="panel"><h2>Spesifikasi bangunan</h2>
+          <ul class="ticks one">${p.prov.map(x => `<li>${x}</li>`).join('')}</ul>
+          <p class="note">Sesuai standar di brosur Bio District. Spesifikasi dapat disesuaikan pengembang dengan material setara.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="panel"><h2>Spesifikasi</h2>
+          <div class="kv">
+            <div><span>Unit</span><b>${s.unit || '-'}</b></div>
+            <div><span>Luas bangunan</span><b>${su.lb ? su.lb + ' m²' : 'Sesuai unit'}</b></div>
+            <div><span>Luas tanah</span><b>${su.lt ? su.lt + ' m²' : 'Sesuai unit'}</b></div>
+            <div><span>Ukuran kavling</span><b>${su.dim}</b></div>
+            <div><span>Luas lantai</span><b>${p.fa} m²</b></div>
+            <div><span>Bangunan</span><b>${p.floors}</b></div>
+            <div><span>Status</span><b>${p.status}</b></div>
+            <div><span>Kamar tidur / mandi</span><b>${(su.t || p.id.slice(-1).toUpperCase()) === 'C' ? '5+1 / 3+1' : (su.t || p.id.slice(-1).toUpperCase()) === 'B' ? '3 / 3' : '3 / 2'}</b></div>
+            <div><span>Uang tanda jadi</span><b class="num">${rp(CONFIG.utjIA)}</b></div>
+          </div>
+          <p class="note">Harga jual sudah termasuk IMB serta instalasi listrik dan air bersih. Harga jual all in sudah termasuk juga biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB. Belum termasuk PPN, peningkatan sertifikat, asuransi jiwa, PBB, iuran pengelolaan lingkungan, serta aktivasi listrik dan air.</p>
+        </div>
+        <div class="panel"><h2>Fasilitas kawasan</h2>
+          <ul class="ticks">${FACILITIES.map(f => `<li>${f}</li>`).join('')}</ul>
+          <p class="note">Huruf A sampai H pada siteplan menunjukkan lokasi fasilitas. 3 menit dari Stasiun Rawa Buntu. Bank partner KPR: ${BANKS}.</p>
+        </div>
+      </div>
+    </div>
+    </div></div>`;
+}
+
+/* ---------- pesanan ---------- */
+const dlg = $('#dlg'), dlgBody = $('#dlgBody');
+function waLink(text){ return 'https://wa.me/' + CONFIG.wa + '?text=' + encodeURIComponent(text); }
+/* ---------- chat: tersambung ke WhatsApp pemilik lead (sales / agent); tanpa kode = WhatsApp resmi ---------- */
+function kontakChat(){ return srv.kontak && srv.kontak.wa ? srv.kontak : {wa: CONFIG.wa, nama: 'Bio District'}; }   // dari server: WA pemilik lead (sales / agent), tanpa kode = WA resmi
+function onChat(){ if (state.user && state.user.token) call({aksi:'tanya', token: state.user.token}).catch(() => {}); }   // dicatat ke lead & pemilik lead diberi tahu
+function chatKonteks(){
+  const k = kontakChat(), u = state.user, p = current();
+  let msg = `Halo ${k.nama === 'Bio District' ? 'Bio District' : k.nama}, saya${u && u.nama ? ' ' + u.nama : ''} ingin bertanya tentang rumah di Bio District.`;
+  if (p){ const c = simCalc(p);
+    msg += `\n\nYang sedang saya lihat:\n${p.name}${c.s.unit ? ', unit ' + c.s.unit : ''}\nCara bayar: ${SKEMA[c.k].lbl}\nHadiah: ${c.g.name}`; }
+  return msg;
+}
+function chatLink(msg){ return 'https://wa.me/' + kontakChat().wa + '?text=' + encodeURIComponent(msg); }
+function bukaChat(msg){ onChat(); window.open(chatLink(msg || chatKonteks()), '_blank', 'noopener'); }
+function segarkanChatFab(){ const k = kontakChat(), el = document.getElementById('chatFabNama'); if (el) el.textContent = k.nama === 'Bio District' ? 'via WhatsApp' : k.nama; }
+function teksAjukan(p, c){
+  const u = state.user || {};
+  return `Halo ${kontakChat().nama}, saya ingin mengajukan booking Bio District.\n\nNama: ${u.nama || '-'}\nWhatsApp: ${u.hp || '-'}\nDomisili: ${u.dom || '-'}\n\nProduk: Bio District ${p.name}\nUnit: ${c.s.unit}\nHarga ${c.allin ? 'jual all in' : 'jual'}: ${rp(c.H)}\nCara bayar: ${SKEMA[c.k].no} · ${SKEMA[c.k].lbl}${c.c.harga !== c.H ? '\nHarga dengan cara bayar ini: ' + rp(c.c.harga) : ''}\nUTJ: ${rp(c.c.utj)}\n${c.c.rows.map(([a, b]) => '• ' + a.replace(/\*$/, '') + ': ' + (typeof b === 'number' ? rp(b) : b)).join('\n')}\nHadiah: ${c.g.name}\n\nMohon info langkah berikutnya untuk pembayaran UTJ.`;
+}
+function openOrder(p){
+  const c = simCalc(p), k = kontakChat(), teks = teksAjukan(p, c);
+  dlgBody.innerHTML = `<h2>Ajukan booking ${p.name}</h2>
+    <dl class="sum num"><dt>Unit</dt><dd>${esc(c.s.unit)}</dd>
+      <dt>Harga ${c.allin ? 'jual all in' : 'jual'}</dt><dd>${rp(c.H)}</dd>
+      <dt>Cara bayar</dt><dd>${SKEMA[c.k].no} · ${SKEMA[c.k].lbl}</dd>
+      ${c.c.harga !== c.H ? `<dt>Harga dengan cara bayar ini</dt><dd>${rp(c.c.harga)}</dd>` : ''}
+      <dt>Uang tanda jadi</dt><dd>${rp(c.c.utj)}</dd>
+      ${c.c.rows.map(([a, b]) => `<dt>${a.replace(/\*$/, '')}</dt><dd>${typeof b === 'number' ? rp(b) : esc(b)}</dd>`).join('')}
+      <dt>Hadiah</dt><dd>${esc(c.g.name)}</dd>
+      <dt>Atas nama</dt><dd>${esc(state.user.nama)} · ${esc(state.user.hp)}</dd></dl>
+    <p style="margin:0;font-size:14px">Pengajuan ini dikirim lewat WhatsApp ke ${k.nama === 'Bio District' ? 'nomor resmi Bio District' : '<b>' + esc(k.nama) + '</b>'} (+${esc(k.wa)}) dan tercatat di tim kami. Unit belum terkunci sampai UTJ diterima. ${HADIAH_SERAH}</p>
+    <div class="err" id="oErr" role="alert"></div>
+    <a class="cta wa" style="margin-top:0" href="${chatLink(teks)}" target="_blank" rel="noopener" id="oKirim">Kirim pengajuan ke WhatsApp</a>
+    <button type="button" class="ghost" data-close>Batal</button>`;
+  dlg.showModal();
+  $('#oKirim').addEventListener('click', () => {   // WhatsApp dibuka langsung; pencatatan ke CRM berjalan di belakang
+    call({aksi:'ajukan', token:state.user.token, unit:c.s.unit, kodeCara:c.k, cara:SKEMA[c.k].lbl, harga:Math.round(c.c.harga), hadiah:c.g.name, simulasi:c.text})
+      .then(d => { state.orders.unshift(orderFrom(d.pesanan)); render(); sync(); })
+      .catch(x => { const e = $('#oErr'); if (e) e.textContent = x.message; });
+    setTimeout(() => { if (dlg.open) dlgBody.innerHTML = `<h2>Pengajuan terkirim</h2><p style="margin:0">Lanjutkan percakapan dengan ${k.nama === 'Bio District' ? 'tim Bio District' : esc(k.nama)} di WhatsApp. Pengajuan Anda bisa dilihat lagi di menu <b>Pengajuan saya</b>.</p><button type="button" class="ghost" data-close>Tutup</button>`; }, 600);
+  });
+}
+function orderText(o){
+  return `Halo Bio District, saya ambil promo Flash Sale.\n\nKode: ${o.code}\nNama: ${o.nama}\nWhatsApp: ${o.wa}\nEmail: ${o.email||'-'}\nDomisili: ${o.dom}\nSales: ${o.kode || 'Tim Bio District'}\n\nProduk: Bio District ${o.product}\nUnit: ${o.unit||'-'}\nHarga: ${rp(o.price)}\nHadiah pilihan: ${o.gift}\n${o.hadiah ? 'Penyerahan hadiah: ' + o.hadiah + '\n' : ''}Cara bayar: ${o.bayar}\nSimulasi (estimasi): ${o.sim || `DP ${o.dp}%, tenor ${o.years} tahun, ${rp(o.pay)}/bulan`}\n\nBooking fee ${rp(CONFIG.bookingFee)} sudah saya bayar. Mohon dicek dan info langkah berikutnya.`;
+}
+const TERMS = 'Ketentuan booking fee: booking fee yang sudah diterima dapat dikembalikan bila pembeli ditolak KPR oleh minimal 2 bank dan tidak lolos BI checking. Ketentuan hadiah: hadiah barang (mobil, motor, AC) diserahkan setelah pembayaran mencapai ' + CONFIG.hadiahPersen + '% dari harga transaksi; bila pemesanan batal setelah hadiah diterima, nilai hadiah diperhitungkan dari dana yang dikembalikan. Asuransi jiwa kredit pada Paket 3: premi disubsidi maksimal ' + jtASJ(CONFIG.asuransiMaks['tipe-a']) + ' (Tipe A), ' + jtASJ(CONFIG.asuransiMaks['tipe-b']) + ' (Tipe B), ' + jtASJ(CONFIG.asuransiMaks['tipe-c']) + ' (Tipe C), dan ' + jtASJ(CONFIG.asuransiMaks['corner-b']) + ' (Corner) per unit, berlaku untuk KPR, Bio Smart, dan Bio Easy; selisih premi di atas batas ditanggung pembeli.';
+const mmss = ms => { const t = Math.max(0, Math.ceil(ms/1000)); return String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0'); };
+function qrSVG(){   // pola contoh, bukan QRIS yang bisa dibayar
+  let r = '', seed = 7;
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++){
+    seed = (seed * 73 + 41) % 997;
+    const finder = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+    const on = finder ? ((x % 14 === 0 || x % 14 === 6 || y % 14 === 0 || y % 14 === 6) || (x % 14 > 1 && x % 14 < 5 && y % 14 > 1 && y % 14 < 5)) : seed % 2;
+    if (on) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  return `<svg viewBox="-1 -1 23 23" aria-hidden="true" fill="#17231e">${r}</svg>`;
+}
+function payHTML(){
+  return srv.qris ? `<div class="qr real"><img src="/flashsale/assets/qris.png" alt="QRIS pembayaran booking fee Bio District"></div>`
+    : `<div class="bank"><span>Transfer ke rekening</span><b>BCA 205-005-3604</b><span>a.n. PT Serpong Bangun Lestari<br>KCK Menara BCA</span></div>`;
+}
+function showPay(o){
+  dlgBody.innerHTML = `<h2>Bayar booking fee</h2>
+    <div class="paybox">
+      ${payHTML()}
+      <div class="stack" style="gap:10px">
+        <div class="spec">Jumlah<div class="code num">${rp(CONFIG.bookingFee)}</div></div>
+        <div class="spec">Selesaikan dalam<div class="code num" id="payClock" data-code="${o.code}" style="color:var(--sale)">${mmss(o.expires - Date.now())}</div></div>
+      </div>
+    </div>
+    <dl class="sum"><dt>Kode pesanan</dt><dd>${o.code}</dd><dt>Unit</dt><dd>${esc(o.unit)} · Bio District ${esc(o.product)}</dd><dt>Berita transfer</dt><dd>${o.code}</dd></dl>
+    <p style="margin:0;font-size:14px">${srv.qris ? 'Scan QRIS dengan aplikasi bank atau e-wallet Anda' : 'Transfer sesuai jumlah di atas dan tulis kode pesanan di berita transfer'}, lalu tekan tombol di bawah. Bila ${CONFIG.payMinutes} menit habis sebelum Anda menekan tombol, unit yang Anda pesan dibuka kembali.</p>
+    <p class="terms">${TERMS}</p>
+    <div class="err" id="pErr" role="alert"></div>
+    <button type="button" class="cta" style="margin-top:0" data-paid="${o.code}">Saya sudah bayar</button>
+    <button type="button" class="ghost" data-cancel="${o.code}">Batalkan pesanan</button>
+    <button type="button" data-close style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">Tutup dulu, lanjutkan dari menu Pesanan &amp; Bayar selama waktu masih ada</button>`;
+  if (!dlg.open) dlg.showModal();
+}
+function showExpired(o){
+  dlgBody.innerHTML = `<h2>Waktu pembayaran habis</h2>
+    <p style="margin:0">Booking fee untuk pesanan <b>${o.code}</b> tidak diterima dalam ${CONFIG.payMinutes} menit, jadi ${esc(o.unit)} dibuka kembali. Anda bisa memesan lagi selama unit dan kuota promo masih ada.</p>
+    <button type="button" class="ghost" data-close>Tutup</button>`;
+  if (!dlg.open) dlg.showModal();
+}
+function showDone(o){
+  const lunas = o.status === 'lunas';
+  dlgBody.innerHTML = `<h2>${lunas ? 'Booking fee diterima' : 'Pembayaran sedang dicek'}</h2>
+    <div>Kode pesanan<div class="code">${o.code}</div></div>
+    <dl class="sum num"><dt>Produk</dt><dd>Bio District ${esc(o.product)}</dd>
+      <dt>Unit</dt><dd>${esc(o.unit||'-')}</dd>
+      <dt>Harga</dt><dd>${rp(o.price)}</dd><dt>Paket hadiah</dt><dd>${esc(o.gift)}</dd>
+      <dt>Booking fee</dt><dd>${rp(CONFIG.bookingFee)} · ${lunas ? 'lunas' : 'menunggu pengecekan'}</dd>
+      <dt>Atas nama</dt><dd>${esc(o.nama || '')}</dd></dl>
+    <p style="margin:0;font-size:14px">${lunas ? 'Unit Anda sudah terkunci atas nama Anda.' : 'Unit Anda kami tahan sambil tim mengecek pembayaran.'} Kirim bukti transfer ke WhatsApp resmi Bio District, <b>+62 813-8523-7865</b>, supaya prosesnya lebih cepat.</p>
+    <p class="terms">${TERMS}</p>
+    <a class="cta" style="margin-top:0" href="${waLink(orderText(o))}" target="_blank" rel="noopener">Kirim bukti ke WhatsApp</a>
+    <button type="button" class="ghost" data-close>Tutup</button>`;
+  if (!dlg.open) dlg.showModal();
+}
+const STATUS = {diajukan:'Diajukan ke sales via WhatsApp', menunggu:'Menunggu pembayaran', dibayar:'Pembayaran sedang dicek', lunas:'UTJ diterima', kedaluwarsa:'Waktu bayar habis', batal:'Dibatalkan'};
+function showOrders(){
+  const linkBtn = 'background:none;border:0;padding:0;color:var(--forest-2);font-weight:700;text-decoration:underline';
+  dlgBody.innerHTML = `<h2>Pengajuan booking saya</h2><div class="spec">Masuk sebagai <b>${esc(state.user.nama)}</b> · ${esc(state.user.hp)} · sales ${state.user.sales ? esc(state.user.sales) : 'Tim Bio District'} · <button type="button" data-logout style="${linkBtn}">Keluar</button></div>` + (state.orders.length ? state.orders.map(o => {
+      const st = o.status || 'diajukan';
+      return `<div class="order"><b>${esc(o.unit || '')}</b> · Bio District ${esc(o.product)}<br><span class="spec num">${rp(o.price)} · ${esc(o.bayar || '')}${o.gift ? ' · hadiah ' + esc(o.gift) : ''}</span><br><span class="st st-${st}">${STATUS[st] || st}</span> <span class="spec">${o.code}</span>${st === 'batal' && o.alasan ? `<br><span class="spec">${esc(o.alasan)}</span>` : ''}</div>`;
+    }).join('')
+    : `<p style="margin:0;color:var(--muted)">Belum ada pengajuan. Pilih tipe rumah, tentukan unit dan cara bayarnya, lalu tekan Ajukan booking via WhatsApp.</p>`) +
+    `<button type="button" class="ghost" data-close>Tutup</button>`;
+  if (!dlg.open) dlg.showModal();
+}
+dlg.addEventListener('click', e => {
+  if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
+  const ob = e.target.closest('[data-order]'); if (ob) showDone(state.orders[+ob.dataset.order]);
+  const pb = e.target.closest('[data-pay]'); if (pb) showPay(state.orders[+pb.dataset.pay]);
+  const paid = e.target.closest('[data-paid]'), cancel = e.target.closest('[data-cancel]');
+  if (paid || cancel){
+    const o = state.orders.find(x => x.code === (paid || cancel).dataset[paid ? 'paid' : 'cancel']);
+    if (!o || o.status !== 'menunggu') return;
+    const btn = paid || cancel; btn.disabled = true;
+    call({aksi: paid ? 'bayar' : 'batal', token: state.user.token, kode: o.code}).then(d => {
+      Object.assign(o, orderFrom(d.pesanan));
+      if (paid) showDone(o); else dlg.close();
+      sync(); render();
+    }).catch(x => { btn.disabled = false; const pe = $('#pErr'); if (pe) pe.textContent = x.message; if (x.status === 410){ o.status = 'kedaluwarsa'; showExpired(o); sync(); } });
+  }
+  if (e.target.closest('[data-logout]')){ state.user = null; state.verif = null; state.orders = []; store.set('bio_fs_user', null); dlg.close(); render(); }
+});
+
+/* ---------- render & event ---------- */
+const app = $('#app');
+function current(){ return PRODUCTS.find(p => '#' + p.id === location.hash); }
+function render(){
+  const p = current();
+  app.innerHTML = state.buat ? agentHTML() : !state.user ? gateHTML() : state.verif ? verifHTML() : p ? detailHTML(p) : homeHTML();
+  $('#ordersN').textContent = state.orders.filter(o => ['diajukan','menunggu','dibayar','lunas'].includes(o.status)).length;
+  $('#preview').hidden = !srv.uji;
+  const fab = $('#chatFab'); if (fab) fab.hidden = !!state.buat;   // halaman pembuat link agent tanpa tombol Tanya
+}
+function softRender(){   // data server berubah: jangan mengganggu orang yang sedang mengetik atau menonton video
+  const a = document.activeElement, sibuk = a && app.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName);
+  const nonton = [...document.querySelectorAll('.tour-box video')].some(v => !v.paused);
+  if (dlg.open || sibuk || nonton || (!state.user && !state.buat && $('#gateForm') && [...$('#gateForm').querySelectorAll('input')].some(i => i.value))) { $('#preview').hidden = !srv.uji; return; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+/* ---------- verifikasi nomor WhatsApp: pendaftar mengirim kode ke nomor resmi ---------- */
+const hpTampil = n => '+' + String(n).replace(/^(\d{2})(\d{3})(\d{4})(\d+)$/, '$1 $2-$3-$4');
+function verifHTML(){
+  const v = state.verif, link = 'https://wa.me/' + v.nomor + '?text=' + encodeURIComponent(v.teks);
+  return `<section class="flash"><div class="wrap"><div class="ttl"><div class="eyebrow">Satu langkah lagi</div>
+      <h1>Verifikasi nomor WhatsApp Anda</h1><p>Supaya tim kami bisa menghubungi Anda di nomor yang benar.</p></div></div></section>
+    <div class="wrap"><div class="panel gate stack">
+      <ol class="vsteps"><li>Tekan tombol di bawah. WhatsApp terbuka dengan pesan yang sudah terisi.</li>
+        <li>Kirim pesan itu <b>tanpa diubah</b>, dari nomor <b>${esc(v.hp || state.user.hp)}</b>.</li>
+        <li>Kembali ke halaman ini. Halaman terbuka sendiri dalam beberapa detik.</li></ol>
+      <a class="cta wa" style="margin-top:0" href="${link}" target="_blank" rel="noopener">Verifikasi lewat WhatsApp</a>
+      <div class="refbox"><span>Atau kirim sendiri ke ${hpTampil(v.nomor)}</span><b>${esc(v.kode)}</b></div>
+      <div class="vwait" id="vWait"><i></i>Menunggu pesan Anda…</div>
+      <details class="vganti"><summary>Nomor di atas salah? Ganti nomor</summary>
+        <form id="verifGanti" class="stack" style="gap:8px;margin-top:10px" novalidate>
+          <div class="field"><label for="vHp">Nomor WhatsApp yang benar</label><input id="vHp" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
+          <div class="err" id="vErr" role="alert"></div>
+          <button type="submit" class="ghost">Simpan nomor baru</button>
+        </form></details>
+      <p class="note" style="margin:0">Pesan harus dikirim dari nomor yang Anda daftarkan. Sudah kirim tetapi halaman belum terbuka setelah 1 menit? Hubungi sales Anda atau WhatsApp resmi Bio District.</p>
+      <button type="button" data-logout style="background:none;border:0;padding:4px;color:var(--muted);font-size:13px;text-decoration:underline">Daftar ulang dengan data lain</button>
+    </div></div>`;
+}
+/* ---------- agent di bawah lead agent: buat link sendiri ---------- */
+function agentHTML(){
+  const ri = state.refInfo, ok = ri && ri.ok && ri.leadAgent;
+  return `<section class="flash"><div class="wrap"><div class="ttl"><div class="eyebrow">Aplikasi Bio District · untuk agent</div>
+      <h1>Buat link Anda sendiri</h1><p>Isi nama, kantor, dan nomor WhatsApp Anda, lalu bagikan link yang muncul ke konsumen. Konsumen yang mendaftar lewat link itu tercatat atas nama Anda${ok ? ' di bawah ' + esc(ri.nama) : ''}, dan tombol Tanya di aplikasi langsung tersambung ke WhatsApp Anda.</p></div></div></section>
+    <div class="wrap">${ok ? `<form class="panel gate stack" id="agentForm" novalidate>
+      <div class="field"><label for="aNama">Nama agent</label><input id="aNama" autocomplete="name" required></div>
+      <div class="field"><label for="aKantor">Kantor / agency</label><input id="aKantor" autocomplete="organization" required></div>
+      <div class="field"><label for="aWa">Nomor WhatsApp Anda</label><input id="aWa" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required></div>
+      <div class="err" id="aErr" role="alert"></div>
+      <button type="submit" class="cta" style="margin-top:0">Buat link saya</button>
+      <div id="aOut"></div>
+    </form>` : `<div class="panel gate"><p style="margin:0">${srv.ok ? 'Link ini tidak berlaku. Minta link terbaru ke koordinator agent Anda.' : 'Memuat…'}</p></div>`}</div>`;
+}
+async function makeAgentLink(){
+  const nama = $('#aNama').value.trim().replace(/\s+/g, ' '), kantor = $('#aKantor').value.trim().replace(/\s+/g, ' '), wa = $('#aWa').value.replace(/[^\d+]/g, '');
+  if (nama.length < 3 || kantor.length < 2){ $('#aErr').textContent = 'Isi nama dan kantor Anda.'; return; }
+  if (!/^(\+?62|0)8\d{7,12}$/.test(wa)){ $('#aErr').textContent = 'Nomor WhatsApp belum benar. Contoh: 081234567890.'; return; }
+  $('#aErr').textContent = '';
+  const btn = $('#agentForm button[type=submit]'); btn.disabled = true; btn.textContent = 'Membuat link…';
+  let kode;
+  try { kode = (await call({aksi:'agent-daftar', ref: state.ref.ref, nama, kantor, wa})).kode; }
+  catch (e) { $('#aErr').textContent = e.message; btn.disabled = false; btn.textContent = 'Buat link saya'; return; }
+  btn.disabled = false; btn.textContent = 'Perbarui link saya';
+  const url = location.origin + '/bio?' + new URLSearchParams({ref: state.ref.ref, ag: kode});
+  const teks = `Bio District Serpong: KPR tanpa DP atau cicil langsung ke developer s.d. 60x tanpa DP, plus hadiah langsung tanpa diundi. Lihat unit & simulasinya di sini: ${url}`;
+  $('#aOut').innerHTML = `<div class="refbox" style="margin-top:6px"><span>Link Anda</span><b style="font-size:13.5px;word-break:break-all;font-weight:700">${esc(url)}</b></div>
+    <button type="button" class="cta alt" style="margin-top:10px" id="aCopy">Salin link</button>
+    <a class="cta" style="margin-top:10px" href="https://wa.me/?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Bagikan lewat WhatsApp</a>`;
+  $('#aCopy').addEventListener('click', ev => { const b = ev.currentTarget; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { b.textContent = 'Link tersalin'; }, () => { b.textContent = 'Salin manual dari kotak di atas'; }); });
+}
+function sweep(){   // waktu bayar habis: tampilkan, lalu samakan dengan server
+  let changed = false;
+  state.orders.forEach(o => {
+    if (o.status === 'menunggu' && Date.now() >= o.expires){
+      o.status = 'kedaluwarsa'; changed = true;
+      const pc = $('#payClock'); if (dlg.open && pc && pc.dataset.code === o.code) showExpired(o);
+    }
+  });
+  if (changed) sync();
+  return changed;
+}
+app.addEventListener('click', e => {
+  const f = e.target.closest('[data-filter]');
+  if (f){ state.filter = f.dataset.filter; render(); return; }
+  if (e.target.closest('[data-zoom]')){ state.zoom = !state.zoom; render(); return; }
+  const sb = e.target.closest('[data-slide],[data-dot]');
+  if (sb){ goSlide(sb.dataset.dot != null ? +sb.dataset.dot : state.slide + (+sb.dataset.slide)); slidePause = Date.now() + 9000; return; }
+  const gb = e.target.closest('[data-gal]');
+  if (gb){ const st = $('#galStrip'); if (st) geserStrip(st, +gb.dataset.gal); return; }
+  const tb = e.target.closest('[data-years]');
+  if (tb){ const pp = current(); if (!pp) return; selOf(pp).years = +tb.dataset.years; const sy = $('#simYears'); if (sy) sy.value = tb.dataset.years; $('#simOut').innerHTML = simHTML(pp); return; }
+  const jb = e.target.closest('[data-jump]');
+  if (jb){ e.preventDefault(); const t = document.getElementById(jb.dataset.jump); if (t) t.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+  const gv = e.target.closest('[data-gvid]');
+  if (gv){ e.preventDefault(); bukaVideo(...GIFT_VID[gv.dataset.gvid]); return; }   // jangan ikut memilih paket
+  const tp = e.target.closest('[data-tour]');
+  if (tp){   // video baru dimuat setelah diklik, supaya beranda tetap ringan
+    const i = +tp.dataset.tour, t = TOURS[i];
+    document.querySelectorAll('.tour-box video').forEach(v => v.pause());
+    $('#tour-' + i).innerHTML = `<video controls autoplay playsinline preload="metadata" poster="/flashsale/assets/${t[0]}.jpg" src="/flashsale/assets/${t[0]}.mp4" aria-label="${t[1]}"></video>`;
+    return;
+  }
+  const mb = e.target.closest('[data-mode]');
+  if (mb){ const pp = current(); if (!pp) return; selOf(pp).mode = mb.dataset.mode; refreshSim(pp); return; }
+  const mo = e.target.closest('[data-months]');
+  if (mo){ const pp = current(); if (!pp) return; selOf(pp).months = mo.dataset.months; const sm = $('#simMonths'); if (sm) sm.value = mo.dataset.months; $('#simOut').innerHTML = simHTML(pp); return; }
+  const ub = e.target.closest('[data-unit]');
+  if (ub && !ub.disabled){
+    const u = UNITS.find(x => x.id === ub.dataset.unit), pp = PRODUCTS.find(x => x.id === u.type), su = selOf(pp);
+    su.unit = u.id; su.price = u.price;
+    if (current() === pp) render(); else location.hash = '#' + pp.id;
+    return;
+  }
+  const p = current(); if (!p) return;
+  const g = e.target.closest('[data-gift]');
+  if (g && !g.disabled){ selOf(p).gift = g.dataset.gift; $('#gifts').innerHTML = giftsHTML(p); $('#simOut').innerHTML = simHTML(p); return; }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'buy') return openOrder(p);
+  const s = selOf(p), gift = packOf(p, s.gift);
+  if (a.dataset.act === 'ask') return bukaChat();
+  const k = kontakChat();
+  const msg = `Halo ${k.nama}, saya berminat Bio District ${p.name}. Mohon info unit yang tersedia.`;
+  dlgBody.innerHTML = `<h2>Lanjut lewat WhatsApp</h2><p style="margin:0">Pesan Anda sudah kami siapkan untuk ${k.nama === 'Bio District' ? 'nomor resmi Bio District' : esc(k.nama)}, <b>+${k.wa}</b>.</p>
+    <a class="cta" style="margin-top:0" href="${chatLink(msg)}" target="_blank" rel="noopener" data-chatlog>Buka WhatsApp</a><button type="button" class="ghost" data-close>Tutup</button>`;
+  dlg.showModal();
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#chatFab')) return bukaChat();
+  if (e.target.closest('[data-chatlog]')) onChat();
+});
+app.addEventListener('submit', async e => {
+  if (e.target.id === 'agentForm'){ e.preventDefault(); return makeAgentLink(); }
+  if (e.target.id === 'verifGanti'){
+    e.preventDefault();
+    const hp = $('#vHp').value.replace(/[^\d+]/g,''), er = $('#vErr');
+    if (!/^(\+?62|0)8\d{7,12}$/.test(hp)){ er.textContent = 'Nomor HP belum benar. Contoh: 081234567890.'; return; }
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; er.textContent = '';
+    try { const d = await call({aksi:'ganti-nomor', token:state.user.token, hp}); state.user.hp = hp; store.set('bio_fs_user', state.user); state.verif = d.verif || null; render(); }
+    catch (x) { er.textContent = x.message; btn.disabled = false; }
+    return;
+  }
+  if (e.target.id !== 'gateForm') return;
+  e.preventDefault();
+  const nama = $('#gNama').value.trim(), hp = $('#gHp').value.replace(/[^\d+]/g,''), email = $('#gEmail').value.trim(), dom = $('#gDom').value.trim();
+  const kodeEl = $('#gKode'), kode = kodeEl ? kodeEl.value.trim().toLowerCase() : state.ref.ref;
+  const err = t => { $('#gErr').textContent = t; };
+  if (nama.length < 3) return err('Isi nama lengkap Anda.');
+  if (!/^(\+?62|0)8\d{7,12}$/.test(hp)) return err('Nomor HP belum benar. Contoh: 081234567890.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('Email belum benar. Contoh: nama@email.com.');
+  if (dom.length < 5) return err('Isi alamat domisili Anda.');
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Mendaftarkan…'; err('');
+  try {
+    const d = await call({aksi:'daftar', nama, hp, email, domisili:dom, ref:kode, ag:state.ref.ag || '', agent_nama:state.ref.a, agent_kantor:state.ref.k, website:$('#gWeb').value});
+    if (!d.token) throw new Error('Pendaftaran belum berhasil. Coba lagi.');
+    state.user = {nama, hp, email, dom, token:d.token, sales:d.sales || '', at: Date.now()};
+    store.set('bio_fs_user', state.user); state.verif = d.verif || null;
+    await sync(); render(); window.scrollTo(0,0);
+  } catch (x) { err(x.message); btn.disabled = false; btn.textContent = 'Masuk'; }
+});
+app.addEventListener('input', e => {
+  const p = current(); if (!p) return;
+  const s = selOf(p);
+  if (e.target.id === 'simDp') s.dp = +e.target.value;
+  else if (e.target.id === 'simYears') s.years = +e.target.value;
+  else if (e.target.id === 'simMonths') s.months = e.target.value;
+  else if (e.target.id === 'simRate'){ const r = parseFloat(e.target.value.replace(',', '.')); if (!(r >= 0 && r <= 25)) return; s.rate = r; }
+  else if (e.target.id === 'simBasis'){ s.basis = e.target.value; refreshSim(p); return; }
+  else if (e.target.id === 'simUnit'){ const u = UNITS.find(x => x.id === e.target.value); if (!u) return; s.unit = u.id; s.price = u.price; render(); return; }
+  else return;
+  $('#simOut').innerHTML = simHTML(p);
+});
+$('#q').addEventListener('input', e => {
+  state.q = e.target.value;
+  if (current()) location.hash = '#beranda'; else if (state.user) render();
+});
+$('#ordersBtn').addEventListener('click', () => { if (state.user) showOrders(); });
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0,0); });
+(() => {   // tautan berkode: ?ref=<username>&a=<nama agent>&k=<kantor> · ?buat=1 = halaman pembuat link agent
+  const q = new URLSearchParams(location.search), ref = (q.get('ref') || '').trim().toLowerCase();
+  if (/^[a-z0-9._-]{2,40}$/.test(ref)){ const ag = (q.get('ag') || '').trim().toUpperCase(); state.ref = {ref, a: (q.get('a') || '').trim().slice(0, 80), k: (q.get('k') || '').trim().slice(0, 100), ag: /^[A-Z0-9]{4,8}$/.test(ag) ? ag : ''}; if (!q.get('buat')) store.set('bio_fs_ref', state.ref); }
+  state.buat = q.get('buat') === '1' && !!ref;
+})();
+let slidePause = 0;
+function goSlide(i){
+  const n = FAC_PHOTOS.length; state.slide = (i % n + n) % n;
+  const t = $('#track'); if (!t) return;
+  t.style.transform = 'translateX(-' + state.slide * 100 + '%)';
+  document.querySelectorAll('.dotb').forEach((d, k) => d.setAttribute('aria-pressed', k === state.slide));
+}
+const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+setInterval(() => {   // geser otomatis; berhenti sejenak setelah diklik atau saat kursor di atas foto
+  const sl = $('#slider'); if (!sl || calm || Date.now() < slidePause || sl.matches(':hover') || sl.contains(document.activeElement) || $('#promo').open || dlg.open) return;
+  goSlide(state.slide + 1);
+}, 4500);
+render();
+sync().then(() => { render(); });
+setInterval(sync, 20000);
+setInterval(() => { if (state.verif && !document.hidden) sync(); }, 4000);
+app.addEventListener('click', e => { if (e.target.closest('[data-logout]')){ state.user = null; state.verif = null; state.orders = []; store.set('bio_fs_user', null); render(); window.scrollTo(0,0); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+// banner flyer: tampil setiap kali platform dibuka
+const promo = $('#promo');
+document.addEventListener('click', e => { if (e.target.closest('[data-open-promo]')) { try { promo.showModal(); } catch (x) {} } });
+function bukaVideo(file, judul){
+  document.querySelectorAll('video').forEach(v => v.pause());
+  $('#vdlgBody').innerHTML = `<video controls autoplay playsinline preload="metadata" poster="/flashsale/assets/${file}.jpg" src="/flashsale/assets/${file}.mp4" aria-label="${judul}"></video><div class="vcap">${judul}</div>`;
+  try { vdlg.showModal(); } catch (x) {}
+}
+vdlg.addEventListener('click', e => { if (e.target === vdlg || e.target.closest('[data-vclose]')) vdlg.close(); });
+vdlg.addEventListener('close', () => { $('#vdlgBody').innerHTML = ''; });
+document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('[data-gvid]'); if (g && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); e.stopPropagation(); g.click(); } }, true);
+promo.addEventListener('click', e => { if (e.target === promo || e.target.closest('.pclose,[data-promo-close]')) promo.close(); });
+
+</script>
+<button type="button" class="chatfab" id="chatFab" aria-label="Tanya lewat WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z"/></svg><span>Tanya<small id="chatFabNama">via WhatsApp</small></span></button>
+</body>
+</html>

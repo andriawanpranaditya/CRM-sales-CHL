@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
-import { PL_BAWAAN } from '@/lib/pricelist';
+import { PL_BAWAAN, BIO_PL_SKEMA } from '@/lib/pricelist';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -22,15 +22,17 @@ async function aktif(sql) {
   const r = await sql`SELECT id, data, catatan, oleh, created_at FROM price_list_versi ORDER BY id DESC LIMIT 1`;
   return r[0] || null;
 }
+// Versi tersimpan sebelum price list Instant Approval: bagian Bio diganti price list bawaan terbaru (Permai tetap dari versi tersimpan)
+const selaras = d => !d ? PL_BAWAAN : d.bio && d.bio.pl && d.bio.pl.skema === BIO_PL_SKEMA ? d : { ...d, bio: JSON.parse(JSON.stringify(PL_BAWAAN.bio)) };
 
 // ---------- Template Excel ----------
 const K_TIPE = [['tipe', 'Tipe'], ['ket', 'Keterangan PPN'], ['sub', 'Sub'], ['lb', 'LB (m²)'], ['lt', 'LT (m²)'], ['dim', 'Dimensi'], ['view', 'Hadap'],
-  ['inclPpn', 'Harga All In Incl PPN (sebelum diskon)'], ['standar', 'Harga Jual (setelah diskon)'], ['allin', 'Harga All In (setelah diskon)'],
-  ['cicil.0', 'Cicilan Harga Jual tenor 1'], ['cicil.1', 'Cicilan Harga Jual tenor 2'], ['cicil.2', 'Cicilan Harga Jual tenor 3'],
-  ['cicilAllin.0', 'Cicilan All In tenor 1'], ['cicilAllin.1', 'Cicilan All In tenor 2'], ['cicilAllin.2', 'Cicilan All In tenor 3']];
+  ['standar', 'Harga Jual (setelah diskon)'], ['allin', 'Harga Jual All In']];
+// Cicilan KPR & semua cara bayar Instant Approval dihitung otomatis dari harga, UTJ, faktor, bunga & tenor di sheet Bio - Umum
 const K_IRREG = [['unit', 'Unit (mis. Bio Ave 1 no.06)'], ['blok', 'Blok'], ['kav', 'Kavling'], ...K_TIPE.filter(([k]) => k !== 'ket')];
-const ANGKA = new Set(['lb', 'lt', 'kav', 'inclPpn', 'standar', 'allin', 'cicil.0', 'cicil.1', 'cicil.2', 'cicilAllin.0', 'cicilAllin.1', 'cicilAllin.2']);
-const BIO_UMUM = [['pl.tanggal', 'Tanggal price list (irreguler)'], ['pl.tanggalStandar', 'Tanggal price list unit standar'], ['pl.developer', 'Developer'], ['pl.bunga', 'Bunga KPR (mis. 2,75%)'], ['pl.tenor', 'Tenor tahun (mis. 25,20,15)'],
+const ANGKA = new Set(['lb', 'lt', 'kav', 'standar', 'allin']);
+const BIO_UMUM = [['pl.tanggal', 'Tanggal price list (irreguler)'], ['pl.tanggalStandar', 'Tanggal price list unit standar'], ['pl.developer', 'Developer'], ['pl.bunga', 'Bunga KPR ilustrasi (mis. 3,75%)'], ['pl.tenor', 'Tenor KPR tahun (mis. 25,20,15)'],
+  ['pl.ia.utj', 'UTJ / uang tanda jadi (Rp)'], ['pl.ia.faktor.18', 'Faktor harga 18x tanpa DP'], ['pl.ia.faktor.24', 'Faktor harga 24x tanpa DP'], ['pl.ia.faktor.60', 'Faktor harga 60x tanpa DP (36x & 48x diinterpolasi)'], ['pl.ia.flat', 'Faktor sisa flat 60x (atas 80% harga)'], ['pl.ia.bulat', 'Pembulatan harga cicilan (Rp)'],
   ['promo.judul', 'Judul promo'], ['promo.periode', 'Periode & ketentuan promo'], ['promo.hadiah.A', 'Hadiah Tipe A'], ['promo.hadiah.B', 'Hadiah Tipe B'],
   ['promo.hadiah.C', 'Hadiah Tipe C'], ['promo.hadiah.corner', 'Hadiah unit corner'], ['pl.rekening.judul', 'Keterangan rekening'], ['pl.rekening.bank', 'Bank rekening'],
   ['pl.rekening.no', 'No. rekening'], ['pl.rekening.cabang', 'Cabang'], ['pl.bankRekanan', 'Bank rekanan KPR (pisahkan koma)']];
@@ -38,7 +40,7 @@ const PERMAI_UMUM = [['pl.tanggal', 'Tanggal price list'], ['pl.developer', 'Dev
   ['dasar.plafon', 'Plafon KPR'], ['dasar.bunga', 'Bunga KPR (%)'], ['dasar.lb', 'Luas bangunan'], ['dasar.lt', 'Luas tanah'], ['dasar.tenor', 'Tenor tahun (mis. 20,15,10)'],
   ['pl.cicil.10', 'Cicilan tenor 10 th'], ['pl.cicil.15', 'Cicilan tenor 15 th'], ['pl.cicil.20', 'Cicilan tenor 20 th'],
   ['pl.rekening.bank', 'Bank rekening'], ['pl.rekening.no', 'No. rekening'], ['pl.rekening.an', 'Atas nama']];
-const ANGKA_UMUM = new Set(['dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
+const ANGKA_UMUM = new Set(['pl.ia.utj', 'pl.ia.faktor.18', 'pl.ia.faktor.24', 'pl.ia.faktor.60', 'pl.ia.flat', 'pl.ia.bulat', 'dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
 const LIST_UMUM = new Set(['pl.tenor', 'pl.bankRekanan', 'dasar.tenor']);
 
 const ambil = (o, path) => path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
@@ -219,7 +221,7 @@ export async function GET(req) {
   await siapkan(sql);
   const q = new URL(req.url).searchParams;
   const a = await aktif(sql);
-  const data = a ? a.data : PL_BAWAAN;
+  const data = selaras(a && a.data);
   if (q.get('template')) {
     if (!PENGELOLA.includes(user.role)) return Response.json({ error: 'Hanya manager / admin' }, { status: 403 });
     const buf = await buatTemplate(data);
@@ -239,7 +241,7 @@ export async function POST(req) {
   await siapkan(sql);
   const b = await req.json().catch(() => ({}));
   const a = await aktif(sql);
-  const sekarang = a ? a.data : PL_BAWAAN;
+  const sekarang = selaras(a && a.data);
 
   if (b.aksi === 'pratinjau') {
     if (!b.file) return Response.json({ error: 'Pilih file Excel (.xlsx)' }, { status: 400 });
@@ -252,6 +254,7 @@ export async function POST(req) {
   if (b.aksi === 'simpan') {
     const d = b.data;
     if (!d || !d.bio || !d.permai || !Array.isArray(d.bio.standar) || !d.bio.standar.length) return Response.json({ error: 'Data price list tidak lengkap' }, { status: 400 });
+    d.bio.pl = { ...(d.bio.pl || {}), skema: BIO_PL_SKEMA };
     const catatan = String(b.catatan || '').trim().slice(0, 300) || `Price list Bio ${d.bio.pl.tanggal || ''} · Permai ${d.permai.pl.tanggal || ''}`;
     const r = await sql`INSERT INTO price_list_versi (data, catatan, oleh) VALUES (${JSON.stringify(d)}::jsonb, ${catatan}, ${user.name}) RETURNING id`;
     await catat(sql, { user, aksi: 'Ubah', modul: 'Price List', detail: 'price list baru diterapkan · ' + catatan, req });

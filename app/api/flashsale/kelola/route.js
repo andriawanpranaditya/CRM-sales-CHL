@@ -15,7 +15,7 @@ export async function GET(req) {
   // Selama program belum dibuka ke tim, menu & datanya hanya untuk Head of Sales & Marketing
   const pemilik = bolehDigital(user), tampil = pemilik || setting.menu;
   if (new URL(req.url).searchParams.get('cek')) return Response.json({ tampil });
-  if (!tampil) return Response.json({ error: 'Menu Flash Sale belum dibuka' }, { status: 403 });
+  if (!tampil) return Response.json({ error: 'Menu Aplikasi Bio belum dibuka' }, { status: 403 });
   await sapuKedaluwarsa(sql);
   const kelola = PENGELOLA.includes(user.role), semua = kelola || user.role === 'markom';
   let akun;
@@ -49,7 +49,7 @@ async function _POST(req) {
   const { user, err } = await requireUser(PENGELOLA); if (err) return err;
   const sql = db(); await siapkanFlash(sql);
   const b = await req.json().catch(() => ({}));
-  if (!bolehDigital(user) && !(await bacaSetting(sql)).menu) return Response.json({ error: 'Menu Flash Sale belum dibuka' }, { status: 403 });
+  if (!bolehDigital(user) && !(await bacaSetting(sql)).menu) return Response.json({ error: 'Menu Aplikasi Bio belum dibuka' }, { status: 403 });
 
   if (b.aksi === 'setting') {
     if (user.role !== 'manager') return Response.json({ error: 'Hanya manager yang bisa mengubah pengaturan' }, { status: 403 });
@@ -104,4 +104,4 @@ async function _POST(req) {
   }
   return Response.json({ error: 'Aksi tidak dikenal' }, { status: 400 });
 }
-export const POST = denganLog('Flash Sale', _POST, ({ body }) => ({ aksi: 'Update', detail: [body.aksi, body.id ? 'pesanan #' + body.id : '', body.alasan].filter(Boolean).join(' · ') }));
+export const POST = denganLog('Aplikasi Bio', _POST, ({ body }) => ({ aksi: 'Update', detail: [body.aksi, body.id ? 'pesanan #' + body.id : '', body.alasan].filter(Boolean).join(' · ') }));

@@ -19,7 +19,7 @@ const MENUS = [
   { href: '/leads', ico: '☰', label: 'Database Lead', roles: ['manager', 'ceo', 'markom', 'sales'] },
 
   { href: '/booking', ico: '✓', label: 'Booking', roles: ['manager', 'ceo', 'admin', 'markom'] },
-  { href: '/flashsale-kelola', ico: '⚡', label: 'Flash Sale', roles: ['manager', 'ceo', 'sales', 'markom'], khusus: 'flashsale' }, // link per akun, pendaftar & pesanan halaman publik /flashsale
+  { href: '/flashsale-kelola', ico: '🏡', label: 'Aplikasi Bio', roles: ['manager', 'ceo', 'sales', 'markom'], khusus: 'flashsale' }, // link per akun, pendaftar & pengajuan booking Aplikasi Bio District (/bio)
   { href: '/distribusi', ico: '⚡', label: 'Distribusi Lead', roles: ['manager', 'ceo', 'sales'] },
   { href: '/janjian', ico: '📅', label: 'Janjian & Visitor', roles: ['manager', 'ceo', 'sales', 'markom'] },
   { href: '/kepatuhan-fu', ico: '⏱', label: 'Kepatuhan FU', roles: ['manager', 'ceo'] },

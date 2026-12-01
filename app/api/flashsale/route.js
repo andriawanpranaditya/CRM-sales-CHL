@@ -1,11 +1,12 @@
 import { db } from '@/lib/db';
 import { normWA } from '@/lib/kontak';
+import { BIO_TIPE, BIO_IRREG, BIO_PL, BIO_PROMO, bungaBio } from '@/lib/pricelist';
 import { agentDariKode, kodeAgent, kontakChat, waAkun, siapkanFlash, bacaSetting, jadwal, posisi, pemilikLink, pemilikBawaan, infoUnit, daftarUnit, tokenBaru, kodePesan, hariIni, bersih, buatLeadFlash, sahkanDaftar, kodeVerif, teksVerif, perluVerif, WA_RESMI,
   PROJECT, BOOKING_FEE, MENIT_BAYAR, PAKET, CARA_BAYAR, NAMA_GRUP } from '@/lib/flashsale';
 
 export const dynamic = 'force-dynamic';
 
-// PUBLIK (tanpa login) — dipakai halaman /flashsale
+// PUBLIK (tanpa login) — dipakai Aplikasi Bio District (/bio; link lama /flashsale diarahkan ke /bio)
 const tolak = (error, status = 400) => Response.json({ error }, { status });
 const bentukPesan = p => ({ kode: p.kode, status: p.status, unit: p.unit, tipe: p.tipe, paket: p.paket, paketIsi: p.paket_isi, bayar: p.cara_bayar, simulasi: p.simulasi,
   harga: Number(p.harga) || 0, expires: p.expires_at ? new Date(p.expires_at).getTime() : 0, dibuat: new Date(p.created_at).getTime(), alasan: p.alasan || '' });
@@ -13,6 +14,13 @@ const bentukPesan = p => ({ kode: p.kode, status: p.status, unit: p.unit, tipe: 
 // Yang perlu diketahui halaman publik untuk layar verifikasi (null = tidak perlu verifikasi)
 const verifInfo = (setting, d) => perluVerif(setting, d) ? { kode: d.verif_kode, nomor: WA_RESMI, teks: teksVerif(d.verif_kode), hp: d.wa } : null;
 const hpSah = waN => waN && /^628\d{7,12}$/.test(waN);
+
+// Price list aktif CRM (sudah diterapkan oleh bacaSetting) untuk simulasi di aplikasi: harga jual & all in, skema Instant Approval, promo hadiah
+function plPublik() {
+  const tipe = {}; Object.entries(BIO_TIPE).forEach(([t, x]) => { tipe[t] = { standar: Number(x.standar) || 0, allin: Number(x.allin) || 0 }; });
+  const irreg = {}; Object.entries(BIO_IRREG).forEach(([u, x]) => { irreg[u] = { tipe: x.tipe, standar: Number(x.standar) || 0, allin: Number(x.allin) || 0, lb: x.lb, lt: x.lt }; });
+  return { tipe, irreg, ia: BIO_PL.ia || null, bunga: bungaBio(), tenor: BIO_PL.tenor, tanggal: BIO_PL.tanggal, promo: BIO_PROMO.hadiah, periode: BIO_PROMO.periode };
+}
 
 async function ambilDaftar(sql, token) {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(token || ''))) return null;
@@ -38,7 +46,7 @@ export async function GET(req) {
   return Response.json({ ok: true, now: Date.now(), mulai: j.mulai, selesai: j.selesai, uji: setting.uji, kuota: setting.kuota, klaim,
     tutup: [...tutup], ref: q.get('ref') ? (ref ? { ok: true, nama: ref.nama, leadAgent: ref.leadAgent, agent: agent ? { nama: agent.nama, kantor: agent.kantor } : null } : { ok: false }) : null,
     kontak: await kontakChat(sql, { ref, agent, daftar: d }).then(k => ({ wa: k.wa, nama: k.nama })).catch(() => null),
-    tokenOk: q.get('token') ? !!d : null, saya, pesanan, bookingFee: BOOKING_FEE, menitBayar: MENIT_BAYAR });
+    tokenOk: q.get('token') ? !!d : null, saya, pesanan, bookingFee: BOOKING_FEE, menitBayar: MENIT_BAYAR, pl: plPublik() });
 }
 
 export async function POST(req) {
@@ -137,6 +145,30 @@ export async function POST(req) {
     return Response.json({ ok: true });
   }
   if (perluVerif(setting, d)) return tolak('Verifikasi nomor WhatsApp Anda dulu untuk melanjutkan.', 403);
+
+  // ---- Ajukan booking via WhatsApp sales: dicatat (tidak mengunci unit), pemilik lead diberi tahu ----
+  if (b.aksi === 'ajukan') {
+    const unit = bersih(b.unit, 40), info = infoUnit(unit);
+    if (!info || !(await daftarUnit(sql)).includes(unit)) return tolak('Unit tidak dikenal.');
+    const { tutup } = await posisi(sql, setting.uji);
+    if (tutup.has(unit)) return tolak('Maaf, unit ini sudah tidak tersedia. Pilih unit lain.', 409);
+    const hariIniN = (await sql`SELECT count(*)::int AS n FROM flash_pesan WHERE daftar_id = ${d.id} AND created_at > now() - interval '1 day'`)[0]?.n || 0;
+    if (hariIniN >= 10) return tolak('Pengajuan Anda hari ini sudah banyak. Lanjutkan percakapan dengan sales Anda di WhatsApp.', 429);
+    const cara = bersih(b.cara, 80) || 'KPR', hadiah = bersih(b.hadiah, 120), sim = bersih(b.simulasi, 300), harga = Math.max(0, Math.round(Number(b.harga) || 0));
+    const kode = 'BIO-' + kodePesan().slice(-5);
+    const ins = await sql`INSERT INTO flash_pesan (kode, daftar_id, lead_code, unit, grup, tipe, paket, paket_isi, cara_bayar, simulasi, harga, status, uji)
+      VALUES (${kode}, ${d.id}, ${d.lead_code}, ${unit}, ${info.grup}, ${info.tipe}, ${bersih(b.kodeCara, 20)}, ${hadiah}, ${cara}, ${sim}, ${harga}, 'diajukan', ${setting.uji}) RETURNING *`;
+    if (!d.uji) {
+      try {
+        const k = await kontakChat(sql, { daftar: d }), { kirimPush } = await import('@/lib/push');
+        const hari = hariIni().split('-').reverse().join('/');
+        if (d.lead_code) await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${` · Ajukan booking via Aplikasi Bio ${hari}: ${unit}, ${cara}, Rp${harga.toLocaleString('id-ID')}${hadiah ? ', hadiah ' + hadiah : ''} (${kode})`}), updated_at = now() WHERE lead_code = ${d.lead_code}`.catch(() => {});
+        const tujuan = k.jenis === 'resmi' || !d.pemilik ? { role: 'manager' } : { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${d.pemilik})`).map(x => x.username) };
+        await kirimPush(sql, tujuan, { judul: '🏡 Pengajuan booking Bio District', isi: `${d.nama} · ${d.wa} · ${unit} · ${cara}`, url: '/flashsale-kelola', tag: 'bio-' + kode });
+      } catch (e) { console.error('ajukan', e); }
+    }
+    return Response.json({ ok: true, pesanan: bentukPesan(ins[0]) });
+  }
 
   // ---- Pesan: kunci unit selama batas waktu bayar ----
   if (b.aksi === 'pesan') {

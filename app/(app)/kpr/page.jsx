@@ -3,17 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp } from '@/components/util';
 import InputRupiah from '@/components/InputRupiah';
-import { BIO_TIPE, BIO_IRREG, tipeBio, hargaUnit, PERMAI, bungaBio } from '@/lib/pricelist';
+import { BIO_TIPE, BIO_IRREG, BIO_PL, tipeBio, hargaUnit, PERMAI, bungaBio, caraBayarIA } from '@/lib/pricelist';
 import { usePriceList } from '@/components/usePriceList';
 
 // Data price list & harga per unit: lib/pricelist.js (dipakai juga oleh menu Price List)
 
-const CARA = [
-  ['kpr', 'KPR'],
-  ['keras', 'Cash Keras'],
-  ['bertahap', 'Cash Bertahap'],
-];
-const BF_DEFAULT = 5000000;
+// Cara bayar Bio District = skema Instant Approval (price list 1 Des 2026) — urutan & nama dari caraBayarIA()
+const CARA = caraBayarIA(1e9).map(x => [x.kode, `${x.no} · ${x.nama}`]);
+const BF_DEFAULT = 30000000; // UTJ Instant Approval
 const TENOR_KPR = [25, 20, 15, 10];
 // Price list Permai Indah — KPR BTN Subsidi (SBUM Rp4 jt dari pemerintah tidak disimulasikan)
 
@@ -41,64 +38,26 @@ const plusBulan = (s, n) => {
 const tglID = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 function anuitas(p, b, n) { if (!p || !n) return 0; const i = b / 100 / 12; return i === 0 ? p / n : (p * i) / (1 - Math.pow(1 + i, -n)); }
 
-// Bunga cash bertahap (khusus manager & CEO): dikenakan pada SISA setelah DP, dibagi ke cicilan ke-2 s.d. terakhir.
-// Flat: total bunga = sisa × bunga%/th × (jumlah bulan cicilan ÷ 12). Efektif: angsuran anuitas atas sisa.
-function hitungBungaCash(sisa, nBulan, persen, metode) {
-  const p = Number(persen) || 0;
-  if (!sisa || !nBulan || p <= 0) return { total: 0, angsuran: sisa && nBulan ? sisa / nBulan : 0 };
-  if (metode === 'efektif') { const a = anuitas(sisa, p, nBulan); return { total: a * nBulan - sisa, angsuran: a }; }
-  const total = sisa * (p / 100) * (nBulan / 12);
-  return { total, angsuran: (sisa + total) / nBulan };
-}
-
-// ===== Penyusun jadwal pembayaran =====
-function susunJadwal(cara, harga, tglBF, bf, nCicil, bungaCash, dpManual) {
-  // dpManual: DP / uang muka yang diisi manual (termasuk BF). null = ikut aturan price list
-  const dpIsi = dpManual != null && dpManual !== '' && !isNaN(Number(dpManual)) ? Math.max(0, Number(dpManual)) : null;
+// ===== Penyusun jadwal pembayaran Bio (skema Instant Approval) =====
+// bulan 0 = UTJ · x.5 = hari ke-14 setelah UTJ + (x − 0,5) bulan · bulan bulat = sekian bulan setelah UTJ
+const tglJadwal = (tglBF, bln) => bln === 0 ? tglBF : bln % 1 ? plusBulan(plusHari(tglBF, 14), bln - 0.5) : plusBulan(tglBF, bln);
+function susunJadwal(cara, harga, tglBF, utj, dpManual) {
   if (!harga || !tglBF) return [];
-  if (cara === 'kpr') {
-    // Ketentuan price list: subsidi DP 10% → DP 0% hari ke-14, akad 100% − BF sebulan setelah DP
-    const tDP = plusHari(tglBF, 14);
-    if (dpIsi != null && dpIsi > 0) {
-      const dpK = Math.max(dpIsi, bf);
-      return [
-        { ket: 'Booking Fee', tgl: tglBF, nominal: bf },
-        { ket: `Sisa DP (DP ${pctDp(dpK, harga)} = ${fmtRp(dpK)}, termasuk BF)`, tgl: tDP, nominal: dpK - bf },
-        { ket: 'Akad / pelunasan via KPR (harga − DP)', tgl: plusBulan(tDP, 1), nominal: harga - dpK },
-      ];
-    }
+  const U = Math.max(0, Number(utj) || 0);
+  const dpIsi = dpManual != null && dpManual !== '' && !isNaN(Number(dpManual)) ? Math.max(0, Number(dpManual)) : null;
+  if (cara === 'kpr' && dpIsi != null && dpIsi > 0) { // KPR dengan DP manual: plafon = harga − DP
+    const dpK = Math.max(dpIsi, U), tDP = plusHari(tglBF, 14);
     return [
-      { ket: 'Booking Fee', tgl: tglBF, nominal: bf },
-      { ket: 'DP 0% (subsidi DP 10%)', tgl: tDP, nominal: 0 },
-      { ket: 'Akad / pelunasan via KPR (100% − BF)', tgl: plusBulan(tDP, 1), nominal: harga - bf },
+      { ket: 'Uang Tanda Jadi (UTJ)', tgl: tglBF, nominal: U },
+      { ket: `Sisa DP (DP ${pctDp(dpK, harga)} = ${fmtRp(dpK)}, termasuk UTJ)`, tgl: tDP, nominal: dpK - U },
+      { ket: 'Akad / pelunasan via KPR (harga − DP)', tgl: plusBulan(tDP, 1), nominal: harga - dpK },
     ];
   }
-  const dp = dpIsi != null ? Math.max(dpIsi, bf) : Math.round(harga * 0.10); // DP (default 10%) sudah termasuk Booking Fee
-  const lblDp = `DP ${pctDp(dp, harga)}`;
-  const tDP = plusHari(tglBF, 14);
-  if (cara === 'keras') {
-    return [
-      { ket: 'Booking Fee', tgl: tglBF, nominal: bf },
-      { ket: `Sisa DP (${lblDp} = ${fmtRp(dp)}, termasuk BF)`, tgl: tDP, nominal: dp - bf },
-      { ket: 'Pelunasan', tgl: plusHari(tglBF, 30), nominal: harga - dp },
-    ];
-  }
-  // Cash bertahap: DP 10% = cicilan ke-1 (hari ke-14 dari BF);
-  // cicilan ke-2 jatuh 30 hari setelah cicilan ke-1, lalu tiap bulan sampai lunas
-  const n = Math.max(2, nCicil);                 // jumlah cicilan TERMASUK DP
-  const pokok = harga - dp;
-  const bg = hitungBungaCash(pokok, n - 1, bungaCash?.persen, bungaCash?.metode);
-  const sisa = Math.round(pokok + bg.total);     // sisa yang dicicil = pokok + bunga
-  const cic = Math.round(sisa / (n - 1) / 1000) * 1000;
-  const t2 = plusHari(tDP, 30);
-  const ber = bg.total > 0 ? ' (pokok + bunga)' : '';
-  const rows = [
-    { ket: `Booking Fee (bagian dari Cicilan 1)`, tgl: tglBF, nominal: bf },
-    { ket: `Cicilan 1 dari ${n} — ${lblDp} (${fmtRp(dp)}, termasuk BF)`, tgl: tDP, nominal: dp - bf },
-  ];
-  for (let k = 2; k <= n; k++) {
-    rows.push({ ket: `Cicilan ${k} dari ${n}${ber}${k === n ? ' (terakhir)' : ''}`, tgl: plusBulan(t2, k - 2), nominal: k === n ? sisa - cic * (n - 2) : cic });
-  }
+  const sk = caraBayarIA(harga, U).find(x => x.kode === cara);
+  if (!sk) return [];
+  const rows = sk.jadwal.map(j => ({ ket: j.ket === 'UTJ' ? 'Uang Tanda Jadi (UTJ)' : j.ket, tgl: tglJadwal(tglBF, j.bulan), nominal: Math.round(j.nominal) }));
+  const sel = Math.round(sk.harga) - rows.reduce((a, x) => a + x.nominal, 0); // pembulatan → termin terakhir
+  rows[rows.length - 1].nominal += sel;
   return rows;
 }
 
@@ -118,18 +77,11 @@ function SimulasiIsi() {
   const [hargaManual, setHargaManual] = useState('');
   const [tglBF, setTglBF] = useState(iso(new Date()));
   const [bf, setBf] = useState(BF_DEFAULT);
-  const [nCicil, setNCicil] = useState(12);
-  // Bunga cash bertahap & cicilan 24–60× — khusus manager & CEO Project
-  const [me, setMe] = useState(null);
-  useEffect(() => { api('/api/auth/me').then(setMe).catch(() => {}); }, []);
-  const bolehBunga = !!me && ['manager', 'ceo'].includes(me.role);
-  const [bungaCash, setBungaCash] = useState('');
   // DP / uang muka: default ikut aturan & price list, boleh diisi manual (semua peran)
   const [dpManual, setDpManual] = useState('');
   const [dpMode, setDpMode] = useState('rp'); // 'rp' = nominal rupiah, 'persen' = persentase dari harga
   const [dpPersen, setDpPersen] = useState('');
   useEffect(() => { setDpManual(''); setDpPersen(''); }, [cara, proj]); // ganti cara bayar / project → kembali ke DP default
-  const [metodeBunga, setMetodeBunga] = useState('flat');
   const [rows, setRows] = useState([]);
   // KPR
   const [tenor, setTenor] = useState(25);
@@ -154,37 +106,30 @@ function SimulasiIsi() {
   const unit = blok ? `${blok} (Tipe ${U.tipe}${U.irreg ? ' · Irreguler' : ''})` : (isBio ? `BIO District Tipe ${U.tipe}` : proj);
   const stMap = {}; stok.forEach(x => { stMap[x.project + '|' + x.unit] = x; });
   const daftarUnit = (set.units && set.units[proj]) || [];
-  // Harga default mengikuti cara bayar: Cash Keras = Standar, Cash Bertahap = All In
-  useEffect(() => {
-    if (cara === 'keras') setHargaMode('standar');
-    if (cara === 'bertahap') setHargaMode('allin');
-  }, [cara]);
   useEffect(() => { setBunga(U.bunga); setTenor(U.tenor); }, [proj]); // eslint-disable-line
 
   const isPermai = /permai/i.test(proj);
   const harga = isPermai ? PERMAI.harga : (hargaMode === 'manual' ? (Number(hargaManual) || 0) : (hargaMode === 'allin' ? U.allin : U.standar));
   // Total yang dijadwalkan: Permai = BF + uang muka + plafon (SBUM tidak disimulasikan)
-  const maxCicil = bolehBunga ? 60 : 12;
-  const nEff = Math.min(maxCicil, Math.max(1, Number(nCicil) || 12));
-  const bungaAktif = bolehBunga && cara === 'bertahap' ? { persen: Number(bungaCash) || 0, metode: metodeBunga } : null;
-  const dpDefault = isPermai ? PERMAI.um : cara === 'kpr' ? 0 : Math.round(harga * 0.10);
+  const isKpr = isPermai || cara === 'kpr' || cara === 'kpr5';
+  const dpBoleh = isPermai || cara === 'kpr'; // DP manual hanya untuk KPR tanpa DP (Bio) & Permai
+  const skema = !isPermai && harga ? caraBayarIA(harga, Number(bf) || 0).find(x => x.kode === cara) : null;
+  const dpDefault = isPermai ? PERMAI.um : 0;
   const persenAngka = String(dpPersen).replace(',', '.');
   const dpIsi = dpMode === 'persen'
     ? (persenAngka !== '' && !isNaN(Number(persenAngka)) ? Math.round(harga * Math.max(0, Number(persenAngka)) / 100) : null)
     : (dpManual !== '' && !isNaN(Number(dpManual)) ? Math.max(0, Number(dpManual)) : null);
-  const dpEff = isPermai ? (dpIsi ?? PERMAI.um) : cara === 'kpr' ? (dpIsi ?? 0) : Math.max(dpIsi ?? Math.round(harga * 0.10), Number(bf) || 0);
+  const dpEff = isPermai ? (dpIsi ?? PERMAI.um) : (dpBoleh && dpIsi != null ? Math.max(dpIsi, Number(bf) || 0) : 0);
   const plafonPermai = Math.max(0, PERMAI.plafon - (dpEff - PERMAI.um)); // uang muka lebih besar → plafon KPR lebih kecil
-  const pokokCicil = harga - dpEff; // sisa setelah DP (sama dengan susunJadwal)
-  const infoBunga = bungaAktif ? hitungBungaCash(pokokCicil, Math.max(1, nEff - 1), bungaAktif.persen, bungaAktif.metode) : { total: 0, angsuran: 0 };
-  const totalBunga = Math.round(infoBunga.total);
-  const targetTotal = isPermai ? (Number(bf) || 0) + dpEff + plafonPermai : harga + (cara === 'bertahap' ? totalBunga : 0);
+  const hargaCara = skema && !(cara === 'kpr' && dpIsi) ? Math.round(skema.harga) : harga; // harga sesuai cara bayar (bertahap tanpa DP & flat lebih tinggi)
+  const targetTotal = isPermai ? (Number(bf) || 0) + dpEff + plafonPermai : hargaCara;
   useEffect(() => { if (isPermai) { setCara('kpr'); setBf(PERMAI.bf); setTenor(20); setBunga(PERMAI.bunga); setDbr(30); } else { setBf(BF_DEFAULT); } }, [isPermai]); // eslint-disable-line
 
   // Susun ulang jadwal setiap kali dasar perhitungan berubah
   useEffect(() => {
     setRows(isPermai ? susunPermai(tglBF, Number(bf) || 0, dpEff, plafonPermai)
-      : susunJadwal(cara, harga, tglBF, Number(bf) || 0, nEff, bungaAktif, dpIsi));
-  }, [cara, harga, tglBF, bf, nCicil, isPermai, bungaCash, metodeBunga, bolehBunga, dpManual, dpPersen, dpMode]); // eslint-disable-line
+      : susunJadwal(cara, harga, tglBF, Number(bf) || 0, dpBoleh ? dpIsi : null));
+  }, [cara, harga, tglBF, bf, isPermai, dpManual, dpPersen, dpMode]); // eslint-disable-line
 
   // Edit manual: termin terakhir menyeimbangkan otomatis
   const ubahBaris = (i, k, v) => {
@@ -199,8 +144,8 @@ function SimulasiIsi() {
   const cocok = Math.round(total) === Math.round(targetTotal);
 
   // ===== KPR =====
-  // Plafon KPR: Permai mengikuti uang muka; Bio = harga, atau harga − DP bila DP diisi manual
-  const plafon = isPermai ? plafonPermai : (cara === 'kpr' && dpIsi ? harga - Math.max(dpIsi, Number(bf) || 0) : harga);
+  // Plafon KPR: Permai mengikuti uang muka; Bio KPR tanpa DP = harga − UTJ (atau harga − DP bila DP diisi manual); KPR DP 5% = harga − DP 5%
+  const plafon = isPermai ? plafonPermai : cara === 'kpr5' ? Math.round(harga * 0.95) : (dpIsi ? harga - Math.max(dpIsi, Number(bf) || 0) : harga - (Number(bf) || 0));
   const TENOR = isPermai ? PERMAI.tenor : TENOR_KPR;
   const angs = useMemo(() => anuitas(plafon, Number(bunga) || 0, (Number(tenor) || 0) * 12), [plafon, bunga, tenor]);
   // Proyeksi setelah masa fix + rincian anuitas (pokok & bunga per bulan)
@@ -250,15 +195,16 @@ function SimulasiIsi() {
     : { w: 'var(--red)', t: `Perlu penyesuaian — DBR ${Math.round(dbrAkt)}%`, s: 'Perpanjang tenor, tambah uang muka, atau ajukan dengan penghasilan gabungan.' };
 
   const labelHarga = isPermai ? 'Harga' : hargaMode === 'manual' ? 'Harga manual' : hargaMode === 'allin' ? 'Harga All In' : 'Harga Standar';
-  const namaCara = CARA.find(c => c[0] === cara)[1] + (cara === 'bertahap' ? ` ${nEff} bulan` + (totalBunga > 0 ? ` (bunga ${bungaCash}%/th ${metodeBunga === 'efektif' ? 'efektif' : 'flat'})` : '') : '');
+  const namaCara = isPermai ? 'KPR BTN Subsidi' : (skema ? skema.nama : (CARA.find(c => c[0] === cara) || ['', ''])[1]);
+  const lblBF = isPermai ? 'Booking Fee' : 'Uang Tanda Jadi (UTJ)';
 
   function teksWA() {
     let t = `*SIMULASI CARA BAYAR*\n*${namaProyek}* — ${unit}\n${namaCara} · ${labelHarga}: *${fmtRp(harga)}*\n`;
-    if (cara === 'bertahap' && totalBunga > 0) t += `Bunga ${bungaCash}%/th (${metodeBunga === 'efektif' ? 'efektif' : 'flat'}) atas sisa setelah DP: ${fmtRp(totalBunga)} · Total bayar: *${fmtRp(harga + totalBunga)}*\n`;
+    if (hargaCara !== harga) t += `Harga dengan cara bayar ini: *${fmtRp(hargaCara)}*\n`;
     t += '\n';
     rows.forEach(r => { t += `${tglID(r.tgl)} — ${r.ket}: ${fmtRp(r.nominal) === '—' ? 'Rp0' : fmtRp(r.nominal)}\n`; });
-    if (cara === 'kpr') {
-      t += `\n*Angsuran KPR* (bunga ${bunga}%):\n` + TENOR.map(n => `${n} th: ${fmtRp(Math.round(anuitas(plafon, Number(bunga), n * 12)))}/bln`).join('\n');
+    if (isKpr) {
+      t += `\n*Angsuran KPR* — plafon ${fmtRp(plafon)} (bunga ${bunga}%):\n` + TENOR.map(n => `${n} th: ${fmtRp(Math.round(anuitas(plafon, Number(bunga), n * 12)))}/bln`).join('\n');
       if (amort && !isPermai && amort.tahap.length > 1) t += `\n\n*Skema bunga berjenjang (tenor ${tenor} th)*:\n` + amort.tahap.map(x => `${x.floating ? 'Floating' : x.nama} (th ${Math.ceil(x.dari / 12)}–${Math.ceil(x.sampai / 12)}, ${x.bunga}%${x.floating ? '*' : ''}): ${fmtRp(Math.round(x.a))}/bln`).join('\n') + `\n_*floating = perkiraan, mengikuti bunga bank saat itu_`;
       t += `\nPenghasilan minimal ± ${fmtRp(Math.round(butuh))}/bln (DBR ${dbr}%).`;
     }
@@ -288,7 +234,7 @@ function SimulasiIsi() {
       doc.text(aman(unit + ' — ' + namaCara), M, y); y += 6;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
       doc.text(aman(labelHarga + ': ' + fmtRp(harga)), M, y); y += 6;
-      if (cara === 'bertahap' && totalBunga > 0) { doc.text(aman(`Bunga ${bungaCash}%/th (${metodeBunga === 'efektif' ? 'efektif' : 'flat'}) atas sisa setelah DP: ${fmtRp(totalBunga)}  ·  Total bayar: ${fmtRp(harga + totalBunga)}`), M, y); y += 6; }
+      if (hargaCara !== harga) { doc.setFont('helvetica', 'bold'); doc.text(aman('Harga dengan cara bayar ini: ' + fmtRp(hargaCara)), M, y); doc.setFont('helvetica', 'normal'); y += 6; }
       y += 2;
       // tabel jadwal
       doc.setFillColor(35, 105, 74); doc.rect(M, y, PW - M * 2, 8, 'F');
@@ -304,8 +250,8 @@ function SimulasiIsi() {
         y += 7;
       });
       if (!isPermai) { doc.setFont('helvetica', 'bold'); doc.text('Total', M + 38, y + 5); doc.text(fmtRp(total), PW - M - 3, y + 5, { align: 'right' }); y += 12; } else { y += 6; }
-      if (cara === 'kpr') {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text('Ilustrasi Angsuran KPR — bunga ' + bunga + '%', M, y); y += 6;
+      if (isKpr) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(aman('Ilustrasi Angsuran KPR — plafon ' + fmtRp(plafon) + ' · bunga ' + bunga + '%'), M, y); y += 6;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
         TENOR_KPR.forEach(n => {
           const a = anuitas(plafon, Number(bunga), n * 12);
@@ -338,7 +284,7 @@ function SimulasiIsi() {
   return (
     <>
       <div className="page-head"><div><h1>Simulasi Cara Bayar</h1>
-        <div className="sub">KPR mengikuti ketentuan price list · Cash Keras (harga standar) &amp; Cash Bertahap (harga all in) mengikuti ketentuan perusahaan</div></div></div>
+        <div className="sub">Bio District: skema Instant Approval sesuai price list {BIO_PL.tanggal} (UTJ, KPR, DP + bertahap, bertahap tanpa DP 18–60x, flat 60x) · Permai Indah: KPR BTN Subsidi</div></div></div>
 
       <div className="card">
         <div className="form-grid">
@@ -379,13 +325,13 @@ function SimulasiIsi() {
             </select>
             {hargaMode === 'manual' && <InputRupiah style={{ marginTop: 6 }} value={hargaManual}
               onChange={e => setHargaManual(e.target.value)} placeholder="ketik harga" />}
-            <span className="hint">{cara === 'kpr' ? 'Untuk KPR, harga ini adalah plafon (sesuai price list).' : cara === 'keras' ? 'Default Cash Keras: Harga Standar.' : 'Default Cash Bertahap: Harga All In.'}</span></div>}
-          <div className="field"><label>Tanggal Booking Fee</label>
+            <span className="hint">{hargaCara !== harga ? <>Harga dengan cara bayar ini: <b>{fmtRp(hargaCara)}</b> (bertahap tanpa DP / flat).</> : cara === 'kpr' ? 'Plafon KPR = harga − UTJ.' : cara === 'kpr5' ? 'Plafon KPR = harga − DP 5%.' : 'Harga sesuai price list.'}</span></div>}
+          <div className="field"><label>Tanggal {lblBF}</label>
             <input type="date" value={tglBF} onChange={e => setTglBF(e.target.value)} /></div>
-          <div className="field"><label>Booking Fee (Rp)</label>
+          <div className="field"><label>{lblBF} (Rp)</label>
             <InputRupiah value={bf} onChange={e => setBf(e.target.value)} />
-            <span className="hint">{cara === 'kpr' ? 'Pelunasan via KPR = 100% − BF.' : 'Sudah termasuk dalam DP.'}</span></div>
-          <div className="field"><label>{isPermai ? 'Uang Muka (Rp)' : 'DP / Uang Muka (Rp)'}</label>
+            <span className="hint">{isPermai ? 'Sudah termasuk dalam uang muka.' : cara === 'kpr' ? 'KPR tanpa DP: UTJ mengurangi plafon KPR.' : cara === 'kpr5' || cara === 'flat60' || /^dp|keras/.test(cara) ? 'UTJ mengurangi DP pertama.' : 'Cicilan = (harga cara bayar − UTJ) ÷ tenor.'}</span></div>
+          {dpBoleh && <div className="field"><label>{isPermai ? 'Uang Muka (Rp)' : 'DP / Uang Muka (Rp)'}</label>
             <div className="dp-mode" role="group" aria-label="Isi DP dalam">
               <button type="button" aria-pressed={dpMode === 'rp'} onClick={() => { if (dpMode !== 'rp') { if (dpIsi != null) setDpManual(String(dpIsi)); setDpMode('rp'); } }}>Rp</button>
               <button type="button" aria-pressed={dpMode === 'persen'} onClick={() => { if (dpMode !== 'persen') { if (dpIsi != null && harga) setDpPersen(String(Math.round(dpIsi / harga * 10000) / 100).replace('.', ',')); setDpMode('persen'); } }}>%</button>
@@ -398,23 +344,7 @@ function SimulasiIsi() {
             <span className="hint">{dpIsi != null
               ? <>Manual: {fmtRp(dpEff) === '—' ? 'Rp 0' : fmtRp(dpEff)}{harga && !isPermai ? ` (${pctDp(dpEff, harga)} dari harga)` : ''}{isPermai ? ` · plafon KPR jadi ${fmtRp(plafonPermai)}` : cara === 'kpr' ? ` · plafon KPR jadi ${fmtRp(plafon)}` : ''} · <a href="#" onClick={e => { e.preventDefault(); setDpManual(''); setDpPersen(''); }}>kembali ke default</a></>
               : isPermai ? 'Default uang muka sesuai price list Permai; boleh diisi manual.'
-              : cara === 'kpr' ? 'Default DP 0% (subsidi DP 10%) sesuai price list; boleh diisi manual (termasuk BF).'
-              : 'Default DP 10% (termasuk BF) sesuai price list; boleh diisi manual.'}</span></div>
-          {cara === 'bertahap' && <div className="field"><label>Jumlah Cicilan (bulan)</label>
-            <select value={nEff} onChange={e => setNCicil(Number(e.target.value))}>
-              {(bolehBunga ? [60, 48, 36, 24, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2] : [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]).map(n => <option key={n} value={n}>{n}× cicilan{n === 12 ? ' (standar)' : n > 12 ? ' (khusus manager/CEO)' : ''}</option>)}
-            </select>
-            <span className="hint">Termasuk DP sebagai cicilan ke-1. Cicilan ke-2 jatuh 30 hari setelah DP, lalu tiap bulan sampai lunas.</span></div>}
-          {cara === 'bertahap' && bolehBunga && <div className="field"><label>Bunga cash bertahap (% per tahun)</label>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input type="number" min="0" step="0.01" value={bungaCash} onChange={e => setBungaCash(e.target.value)} placeholder="0 = tanpa bunga" />
-              <select value={metodeBunga} onChange={e => setMetodeBunga(e.target.value)} style={{ maxWidth: 140 }}>
-                <option value="flat">Flat</option><option value="efektif">Efektif (anuitas)</option>
-              </select>
-            </div>
-            <span className="hint">{totalBunga > 0
-              ? `Sisa setelah DP ${fmtRp(pokokCicil)} + bunga ${fmtRp(totalBunga)} → ± ${fmtRp(Math.round(infoBunga.angsuran))}/bln × ${nEff - 1} cicilan.`
-              : 'Dikenakan pada sisa setelah DP, dibagi ke cicilan ke-2 s.d. terakhir. Khusus manager & CEO.'}</span></div>}
+              : 'Default DP 0% (subsidi DP 10%) sesuai price list; boleh diisi manual (termasuk UTJ).'}</span></div>}
         </div>
       </div>
 
@@ -429,7 +359,7 @@ function SimulasiIsi() {
       {harga > 0 && (<>
         <div className="card" style={{ marginTop: 14 }}>
           <h2>Jadwal Pembayaran — {namaCara}</h2>
-          <div className="hint" style={{ marginBottom: 8 }}>{unit} · {labelHarga}: <b>{fmtRp(harga)}</b>{cara === 'bertahap' && totalBunga > 0 ? <> · bunga {bungaCash}%/th {metodeBunga === 'efektif' ? 'efektif' : 'flat'}: <b>{fmtRp(totalBunga)}</b> · total bayar <b>{fmtRp(harga + totalBunga)}</b></> : null} · tanggal &amp; nominal bisa diubah langsung; termin terakhir menyesuaikan otomatis.</div>
+          <div className="hint" style={{ marginBottom: 8 }}>{unit} · {labelHarga}: <b>{fmtRp(harga)}</b>{hargaCara !== harga ? <> · harga dengan cara bayar ini <b>{fmtRp(hargaCara)}</b></> : null} · tanggal &amp; nominal bisa diubah langsung; termin terakhir menyesuaikan otomatis.</div>
           <div className="tbl-wrap"><table className="tbl-compact">
             <thead><tr><th style={{ width: 40 }}>#</th><th>Tanggal</th><th>Termin</th><th className="num">Nominal</th>{!isPermai && <th className="num">Kumulatif</th>}</tr></thead>
             <tbody>
@@ -452,14 +382,14 @@ function SimulasiIsi() {
             </tbody>
           </table></div>
           <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="sort-btn" onClick={() => setRows(isPermai ? susunPermai(tglBF, Number(bf) || 0, dpEff, plafonPermai) : susunJadwal(cara, harga, tglBF, Number(bf) || 0, nEff, bungaAktif, dpIsi))}>↺ Kembalikan jadwal standar</button>
+            <button className="sort-btn" onClick={() => setRows(isPermai ? susunPermai(tglBF, Number(bf) || 0, dpEff, plafonPermai) : susunJadwal(cara, harga, tglBF, Number(bf) || 0, dpBoleh ? dpIsi : null))}>↺ Kembalikan jadwal standar</button>
             <button className="sort-btn" onClick={() => navigator.clipboard.writeText(teksWA()).then(() => toast('Disalin — tinggal tempel di WhatsApp 📋')).catch(() => toast('Gagal menyalin'))}>📋 Salin untuk WhatsApp</button>
             <button className="sort-btn" style={{ borderColor: 'var(--green)', color: 'var(--green)', fontWeight: 700 }} onClick={downloadPDF} disabled={pdfBusy}>{pdfBusy ? '⏳ Menyiapkan…' : '📄 Download PDF'}</button>
           </div>
           <p className="hint" style={{ marginTop: 8 }}>Pembayaran ke {REK.pt} · BCA {REK.no} ({REK.cab}).</p>
         </div>
 
-        {cara === 'kpr' && (
+        {isKpr && (
           <div className="card" style={{ marginTop: 14 }}>
             <h2>Simulasi Angsuran KPR — plafon {fmtRp(plafon)}</h2>
             <div className="form-grid">
