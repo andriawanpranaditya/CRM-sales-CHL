@@ -498,8 +498,17 @@ function TabRiwayat({ me, fSales }) {
 }
 
 // ===== Tab Per sales: janji temu & visitor tiap sales dalam satu bulan, lengkap dengan keterangannya =====
+// Detail laporan kunjungan agent, satu baris per keterangan
+function KetAgent({ list }) {
+  if (!list || !list.length) return null;
+  return list.map((a, i) => (<div key={i} style={{ marginBottom: i < list.length - 1 ? 6 : 0 }}>
+    {[['Agent', a.agent], ['HP agent', a.hp], ['Minat tipe', a.tipe], ['Cara bayar', a.bayar], ['Domisili', a.domisili], ['Budget', a.budget], ['Catatan', a.catatan]]
+      .filter(([, v]) => v).map(([l, v]) => <div key={l}><span className="hint">{l}:</span> {v}</div>)}
+  </div>));
+}
 function ketJanji(r) {
-  if (r.status === 'Datang') return [r.jam_datang ? 'datang ' + jamTitik(r.jam_datang) : '', r.unit_dilihat ? 'lihat ' + r.unit_dilihat : '', r.hasil, r.hasil_catatan].filter(Boolean).join(' · ');
+  if (r.status === 'Datang') return [r.jam_datang ? 'datang ' + jamTitik(r.jam_datang) : '', r.unit_dilihat ? 'lihat ' + r.unit_dilihat : '', r.hasil, r.hasil_catatan,
+    (r.agentDetail || []).length ? '' : r.catatan].filter(Boolean).join(' · ');
   if (r.status === 'Batal') return 'Alasan batal: ' + (r.batal_alasan || '-') + (r.lanjut === 'drop' ? ' · lead Drop' : ' · tetap follow up');
   const rs = (r.log || []).find(x => x.aksi === 'Reschedule');
   return [rs ? rs.isi : '', r.peserta ? 'Peserta: ' + r.peserta : '', r.catatan ? 'Catatan: ' + r.catatan : ''].filter(Boolean).join(' · ');
@@ -551,7 +560,7 @@ function TabPerSales({ fSales }) {
               <td data-label="Lead"><Link href={'/leads?lead=' + encodeURIComponent(r.lead_code)} className="jj-nama">{r.nama || r.lead_code}</Link><span className="sub2">{r.lead_code} · {r.project}{r.lead_status ? ' · ' + r.lead_status : ''}</span></td>
               <td data-label="Jenis">{r.jenis}<span className="sub2">{r.lokasi}</span></td>
               <td data-label="Status"><span className={'kp-pill sm ' + (WARNA_JJ[stOf(r)] || 'kp-wait')} style={{ whiteSpace: 'nowrap' }}>{stOf(r)}</span></td>
-              <td data-label="Keterangan">{ketJanji(r) || '—'}</td></tr>))}</tbody></table></div>
+              <td data-label="Keterangan"><KetAgent list={r.agentDetail} />{ketJanji(r) ? <div className={(r.agentDetail || []).length ? 'hint' : undefined} style={(r.agentDetail || []).length ? { marginTop: 4 } : undefined}>{ketJanji(r)}</div> : (r.agentDetail || []).length ? null : '—'}</td></tr>))}</tbody></table></div>
             : <p className="hint">Belum ada janji temu.</p>}
           <h4 style={{ margin: '14px 0 6px' }}>Visitor</h4>
           {x.visitor.length ? <div className="tbl-wrap tbl-compact jj-vtbl"><table>
@@ -560,7 +569,7 @@ function TabPerSales({ fSales }) {
               <td data-label="Tanggal"><b>{tglPendek(v.tgl)}</b><span className="sub2">{jamTitik(v.jam) || '—'}</span></td>
               <td data-label="Visitor"><Link href={'/leads?lead=' + encodeURIComponent(v.lead_code)} className="jj-nama">{v.nama || v.lead_code}</Link><span className="sub2">{v.lead_code} · {v.project}</span></td>
               <td data-label="Asal">{v.asal || '—'}{v.agent ? <span className="sub2">kunjungan agent</span> : null}</td>
-              <td data-label="Keterangan">{v.catatan || '—'}</td></tr>))}</tbody></table></div>
+              <td data-label="Keterangan"><KetAgent list={v.agentDetail} />{v.catatan ? <div style={(v.agentDetail || []).length ? { marginTop: 4 } : undefined}>{v.catatan}</div> : (v.agentDetail || []).length ? null : '—'}</td></tr>))}</tbody></table></div>
             : <p className="hint">Belum ada visitor.</p>}
         </>}
       </div>);

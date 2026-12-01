@@ -106,22 +106,41 @@ export async function GET(req) {
   // Untuk Manager, CEO, dan Marcom (data semua sales sesuai akses project); Sales hanya melihat miliknya sendiri
   if (q.get('persales')) {
     const dari = tglOk(q.get('dari')) ? q.get('dari') : now.tgl.slice(0, 8) + '01', sampai = tglOk(q.get('sampai')) ? q.get('sampai') : now.tgl;
-    const [jj, vis] = await Promise.all([
+    const [jj, vis, lapAgent] = await Promise.all([
       sql`SELECT j.*, j.tgl::text AS tgl, l.nama, l.status AS lead_status, l.created_by AS lead_by, l.sumber AS lead_sumber, l.walkin_info AS lead_walkin
         FROM janjian j LEFT JOIN leads l ON l.lead_code = j.lead_code
         WHERE j.tgl >= ${dari}::date AND j.tgl <= ${sampai}::date AND j.jenis <> ${JENIS_TANPA_JANJI}
           AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[])) AND (${salesSaya}::text IS NULL OR j.sales = ${salesSaya})
         ORDER BY j.tgl, j.jam`,
       hitungVisitor(sql, { dari, sampai, pp, sales: salesSaya, now }),
+      // Laporan kunjungan agent yang sudah disetujui: minat tipe, cara bayar, domisili, budget, catatan
+      sql`SELECT a.lead_code, a.tgl::text AS tgl, a.jam, a.agent_nama, a.agent_kantor, a.agent_hp, a.konsumen, a.tipe, a.bayar, a.domisili, a.budget, a.catatan
+        FROM agent_laporan a WHERE a.status = 'Disetujui' AND a.lead_code IS NOT NULL AND a.tgl >= ${dari}::date AND a.tgl <= ${sampai}::date`.catch(() => []),
     ]);
     const ok = x => lihatBaris(user, { project: x.project, sales: x.sales, created_by: x.lead_by });
-    const J = jj.filter(ok), V = vis.filter(ok).filter(v => v.hitung);
+    // Keterangan kunjungan agent per tanggal + lead, berlabel supaya mudah dibaca
+    const petaAgent = new Map(), ringkasLama = new Map();
+    lapAgent.forEach(a => {
+      const k = a.tgl + '|' + a.lead_code;
+      const det = { agent: (a.agent_nama || '-') + (a.agent_kantor ? ' (' + a.agent_kantor + ')' : ''), hp: a.agent_hp || '', tipe: a.tipe || '', bayar: a.bayar || '',
+        domisili: a.domisili || '', budget: a.budget || '', catatan: a.catatan || '' };
+      petaAgent.set(k, [...(petaAgent.get(k) || []), det]);
+      // teks ringkas yang dibuat lib/janjian di catatan visitor — dibuang supaya tidak tampil dobel dengan versi berlabel
+      const lama = ['Agent: ' + (a.agent_nama || '-') + (a.agent_kantor ? ' (' + a.agent_kantor + ')' : ''), a.agent_hp ? 'HP ' + a.agent_hp : '', a.tipe, a.bayar, a.domisili, a.budget ? 'Budget ' + a.budget : '', a.catatan].filter(Boolean).join(' · ');
+      ringkasLama.set(k, [...(ringkasLama.get(k) || []), lama]);
+    });
+    const buangRingkas = (teks, k) => { let t = String(teks || ''); (ringkasLama.get(k) || []).forEach(x => { t = t.split(x).join(''); }); return t.replace(/^[\s·/]+|[\s·/]+$/g, '').replace(/( · ){2,}/g, ' · '); };
+    const J = jj.filter(ok).map(r => ({ ...r, agentDetail: /kunjungan agent/i.test(r.jenis || '') ? (petaAgent.get(r.tgl + '|' + r.lead_code) || []) : [] }));
+    const V = vis.filter(ok).filter(v => v.hitung).map(v => {
+      const k = v.tgl + '|' + v.lead_code, det = v.agent ? (petaAgent.get(k) || []) : [];
+      return { ...v, agentDetail: det, catatanTeks: det.length ? buangRingkas(v.catatanTeks, k) : v.catatanTeks };
+    });
     const ids = J.map(r => r.id);
     const log = ids.length ? await sql`SELECT janjian_id, waktu, oleh, aksi, isi FROM janjian_log WHERE janjian_id = ANY(${ids}::int[]) ORDER BY waktu DESC` : [];
     const per = {};
     const P = n => per[n || '-'] || (per[n || '-'] = { sales: n || '-', janji: [], visitor: [] });
     J.forEach(r => P(r.sales).janji.push({ ...r, hari: namaHari(r.tgl), perlu_update: perluUpdate(r, now), log: log.filter(x => x.janjian_id === r.id) }));
-    V.forEach(v => P(v.sales).visitor.push({ tgl: v.tgl, jam: v.jam, lead_code: v.lead_code, nama: v.nama, project: v.project, asal: v.asalTeks, kategori: v.kategori, catatan: v.catatanTeks, agent: !!v.agent }));
+    V.forEach(v => P(v.sales).visitor.push({ tgl: v.tgl, jam: v.jam, lead_code: v.lead_code, nama: v.nama, project: v.project, asal: v.asalTeks, kategori: v.kategori, catatan: v.catatanTeks, agent: !!v.agent, agentDetail: v.agentDetail }));
     const daftar = Object.values(per).map(x => ({ ...x,
       janji: x.janji.sort((a, b) => (b.tgl + b.jam).localeCompare(a.tgl + a.jam)),
       visitor: x.visitor.sort((a, b) => b.tgl.localeCompare(a.tgl) || String(b.jam || '').localeCompare(String(a.jam || ''))) }))
