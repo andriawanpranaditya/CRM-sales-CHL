@@ -102,6 +102,33 @@ export async function GET(req) {
     return Response.json({ dari, sampai, now, perSales: Object.values(per).sort((a, b) => b.visitor - a.visitor || b.dibuat - a.dibuat), total, rincian });
   }
 
+  // ===== Per sales: semua janji temu + visitor dalam satu periode, dikelompokkan per sales, lengkap dengan keterangannya =====
+  // Untuk Manager, CEO, dan Marcom (data semua sales sesuai akses project); Sales hanya melihat miliknya sendiri
+  if (q.get('persales')) {
+    const dari = tglOk(q.get('dari')) ? q.get('dari') : now.tgl.slice(0, 8) + '01', sampai = tglOk(q.get('sampai')) ? q.get('sampai') : now.tgl;
+    const [jj, vis] = await Promise.all([
+      sql`SELECT j.*, j.tgl::text AS tgl, l.nama, l.status AS lead_status, l.created_by AS lead_by, l.sumber AS lead_sumber, l.walkin_info AS lead_walkin
+        FROM janjian j LEFT JOIN leads l ON l.lead_code = j.lead_code
+        WHERE j.tgl >= ${dari}::date AND j.tgl <= ${sampai}::date AND j.jenis <> ${JENIS_TANPA_JANJI}
+          AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[])) AND (${salesSaya}::text IS NULL OR j.sales = ${salesSaya})
+        ORDER BY j.tgl, j.jam`,
+      hitungVisitor(sql, { dari, sampai, pp, sales: salesSaya, now }),
+    ]);
+    const ok = x => lihatBaris(user, { project: x.project, sales: x.sales, created_by: x.lead_by });
+    const J = jj.filter(ok), V = vis.filter(ok).filter(v => v.hitung);
+    const ids = J.map(r => r.id);
+    const log = ids.length ? await sql`SELECT janjian_id, waktu, oleh, aksi, isi FROM janjian_log WHERE janjian_id = ANY(${ids}::int[]) ORDER BY waktu DESC` : [];
+    const per = {};
+    const P = n => per[n || '-'] || (per[n || '-'] = { sales: n || '-', janji: [], visitor: [] });
+    J.forEach(r => P(r.sales).janji.push({ ...r, hari: namaHari(r.tgl), perlu_update: perluUpdate(r, now), log: log.filter(x => x.janjian_id === r.id) }));
+    V.forEach(v => P(v.sales).visitor.push({ tgl: v.tgl, jam: v.jam, lead_code: v.lead_code, nama: v.nama, project: v.project, asal: v.asalTeks, kategori: v.kategori, catatan: v.catatanTeks, agent: !!v.agent }));
+    const daftar = Object.values(per).map(x => ({ ...x,
+      janji: x.janji.sort((a, b) => (b.tgl + b.jam).localeCompare(a.tgl + a.jam)),
+      visitor: x.visitor.sort((a, b) => b.tgl.localeCompare(a.tgl) || String(b.jam || '').localeCompare(String(a.jam || ''))) }))
+      .sort((a, b) => b.visitor.length - a.visitor.length || b.janji.length - a.janji.length || a.sales.localeCompare(b.sales));
+    return Response.json({ dari, sampai, now, perSales: daftar });
+  }
+
   // ===== Rekap bulan ini + update janji temu terbaru =====
   if (q.get('rekap')) {
     const awal = now.tgl.slice(0, 8) + '01';

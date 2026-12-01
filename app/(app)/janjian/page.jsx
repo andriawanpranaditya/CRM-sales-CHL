@@ -53,7 +53,7 @@ export default function JanjianPage() {
   const [me, setMe] = useState(null);
   const [d, setD] = useState(null);
   const [filter, setFilter] = useState('visitor');
-  useEffect(() => { const t = new URLSearchParams(window.location.search).get('tab'); if (['visitor', 'janji', 'update', 'rekap', 'riwayat'].includes(t)) setFilter(t === 'terbaru' ? 'riwayat' : t); }, []);
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get('tab'); if (['visitor', 'janji', 'update', 'rekap', 'riwayat', 'persales'].includes(t)) setFilter(t === 'terbaru' ? 'riwayat' : t); }, []);
   const [fSales, setFSales] = useState('');
   const [akunSales, setAkunSales] = useState([]); // nama akun Sales aktif — satu-satunya pilihan filter sales
   useEffect(() => { api('/api/settings').then(s => setAkunSales(s.sales || [])).catch(() => {}); }, []);
@@ -83,6 +83,8 @@ export default function JanjianPage() {
   }, [tampil, now.tgl, filter]);
   const salesList = [...akunSales].sort();
   const pimpinan = me && ['manager', 'ceo'].includes(me.role);
+  // Manager, CEO, dan Marcom melihat janji temu semua sales: filter per sales & nama sales tampil di tiap kartu
+  const lihatSemua = me && ['manager', 'ceo', 'markom'].includes(me.role);
 
   function bukaBaru() {
     // Default HARI INI (konsumen sering minta datang di hari yang sama); bila sudah malam → besok pukul 10.00
@@ -243,16 +245,17 @@ export default function JanjianPage() {
         </div>)}
 
       <div className="fu-toolbar">
-        {[['visitor', 'Daily visitor'], ['janji', 'Janji temu'], ['update', 'Perlu update'], ['riwayat', 'Riwayat & update'], ['rekap', 'Rekap bulan ini']].map(([k, l]) => (
+        {[['visitor', 'Daily visitor'], ['janji', 'Janji temu'], ['update', 'Perlu update'], ['riwayat', 'Riwayat & update'], ...(lihatSemua ? [['persales', 'Per sales']] : []), ['rekap', 'Rekap bulan ini']].map(([k, l]) => (
           <button key={k} className={'sort-btn tab-utama' + (filter === k ? ' active' : '')} onClick={() => setFilter(k)} style={k === 'update' && jml.update ? { color: filter === k ? undefined : 'var(--red)' } : undefined}>
             {l}{jml[k] != null ? ` (${jml[k]})` : ''}</button>))}
-        {pimpinan && <select className="sort-filter" value={fSales} onChange={e => setFSales(e.target.value)}><option value="">Semua sales</option>{salesList.map(s => <option key={s}>{s}</option>)}</select>}
+        {lihatSemua && <select className="sort-filter" value={fSales} onChange={e => setFSales(e.target.value)}><option value="">Semua sales</option>{salesList.map(s => <option key={s}>{s}</option>)}</select>}
       </div>
 
       {filter === 'visitor' && <TabVisitor me={me} fSales={fSales} />}
       {filter === 'rekap' && <TabRekap mode={filter} fSales={fSales} />}
       {filter === 'riwayat' && <TabRiwayat me={me} fSales={fSales} />}
-      {['visitor', 'rekap', 'riwayat'].includes(filter) ? null : !d ? <div className="loading">Memuat…</div> : !grup.length ? <p className="hint">Tidak ada janjian di kelompok ini.</p> : grup.map(([k, list]) => (
+      {filter === 'persales' && lihatSemua && <TabPerSales fSales={fSales} />}
+      {['visitor', 'rekap', 'riwayat', 'persales'].includes(filter) ? null : !d ? <div className="loading">Memuat…</div> : !grup.length ? <p className="hint">Tidak ada janjian di kelompok ini.</p> : grup.map(([k, list]) => (
         <div key={k} className="jj-grup">
           <div className="jj-hari">{k === 'lewat' ? 'Lewat & belum di-update' : (k === now.tgl ? 'Hari ini · ' : k === geser(now.tgl, 1) ? 'Besok · ' : '') + tglPanjang(k)}</div>
           {list.map(j => (
@@ -267,7 +270,7 @@ export default function JanjianPage() {
                     j.penginput ? 'diinput ' + j.penginput + (j.penginput_role === 'markom' ? ' (Marcom)' : j.penginput_role === 'sales' ? ' (Sales)' : j.penginput_role === 'manager' ? ' (Manager)' : '') : '',
                     j.lead_tgl ? 'masuk ' + tglPendek(j.lead_tgl) : '', j.lead_status ? 'status ' + j.lead_status : ''].filter(Boolean).map(x => <span key={x}> · {x}</span>)}
                 </div>
-                <div className="hint">{[j.jenis, j.lokasi, j.project, pimpinan ? j.sales : '', j.peserta].filter(Boolean).join(' · ')}</div>
+                <div className="hint">{[j.jenis, j.lokasi, j.project, lihatSemua ? 'Sales: ' + (j.sales || '-') : '', j.peserta].filter(Boolean).join(' · ')}</div>
                 {j.perlu_update && <div className="jj-ket merah">Jam janjian sudah lewat — isi hasilnya: datang, reschedule, atau batal</div>}
                 {j.reschedule_n > 0 && j.status === 'Terjadwal' && (() => { const r = (j.log || []).find(x => x.aksi === 'Reschedule'); return r ? <div className="jj-ket emas">{r.isi}</div> : null; })()}
                 {j.status === 'Batal' && <div className="jj-ket merah">Alasan: {j.batal_alasan}{j.lanjut === 'drop' ? ' · lead Drop' : ' · tetap follow up'}</div>}
@@ -492,4 +495,75 @@ function TabRiwayat({ me, fSales }) {
       <p className="hint" style={{ marginTop: 8 }}>Mencakup semua janji temu bertanggal pada bulan terpilih, termasuk kedatangan tanpa janji. Klik ▼ untuk melihat riwayat perubahan (dibuat, reschedule, datang, batal) beserta pengubahnya.</p>
     </div>
   );
+}
+
+// ===== Tab Per sales: janji temu & visitor tiap sales dalam satu bulan, lengkap dengan keterangannya =====
+function ketJanji(r) {
+  if (r.status === 'Datang') return [r.jam_datang ? 'datang ' + jamTitik(r.jam_datang) : '', r.unit_dilihat ? 'lihat ' + r.unit_dilihat : '', r.hasil, r.hasil_catatan].filter(Boolean).join(' · ');
+  if (r.status === 'Batal') return 'Alasan batal: ' + (r.batal_alasan || '-') + (r.lanjut === 'drop' ? ' · lead Drop' : ' · tetap follow up');
+  const rs = (r.log || []).find(x => x.aksi === 'Reschedule');
+  return [rs ? rs.isi : '', r.peserta ? 'Peserta: ' + r.peserta : '', r.catatan ? 'Catatan: ' + r.catatan : ''].filter(Boolean).join(' · ');
+}
+function TabPerSales({ fSales }) {
+  const kini = new Date();
+  const [bln, setBln] = useState(`${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}`);
+  const [d, setD] = useState(null);
+  const [tutup, setTutup] = useState({});
+  const pilihan = []; for (let i = 0; i < 12; i++) { const t = new Date(kini.getFullYear(), kini.getMonth() - i, 1); pilihan.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`); }
+  useEffect(() => {
+    setD(null);
+    const [y, m] = bln.split('-').map(Number); const akhir = new Date(y, m, 0).getDate();
+    api(`/api/janjian?persales=1&dari=${bln}-01&sampai=${bln}-${String(akhir).padStart(2, '0')}`).then(setD).catch(e => toast(e.message));
+  }, [bln]);
+  const labelBln = b => { const [y, m] = b.split('-'); return `${NAMA_BLN[Number(m) - 1]} ${y}`; };
+  const stOf = r => r.perlu_update ? 'Perlu update' : r.status;
+  const daftar = (d?.perSales || []).filter(x => !fSales || x.sales === fSales);
+  return (<>
+    <div className="card" style={{ marginBottom: 12 }}>
+      <div className="bd-head" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <h3 style={{ margin: 0 }}>Per sales · {labelBln(bln)}</h3>
+        <select className="sort-filter" value={bln} onChange={e => setBln(e.target.value)}>{pilihan.map(b => <option key={b} value={b}>{labelBln(b)}</option>)}</select>
+      </div>
+      <p className="hint" style={{ margin: '6px 0 0' }}>Janji temu dan visitor tiap sales pada bulan terpilih, lengkap dengan keterangan: hasil kunjungan, unit yang dilihat, alasan batal, jadwal reschedule, peserta, catatan, dan detail agent. Klik nama sales untuk membuka atau menutup rinciannya.</p>
+    </div>
+    {!d ? <div className="loading">Memuat…</div> : !daftar.length ? <p className="hint">Tidak ada janji temu atau visitor pada {labelBln(bln)}.</p> : daftar.map(x => {
+      const n = { datang: x.janji.filter(r => r.status === 'Datang').length, batal: x.janji.filter(r => r.status === 'Batal').length,
+        jadwal: x.janji.filter(r => r.status === 'Terjadwal' && !r.perlu_update).length, update: x.janji.filter(r => r.perlu_update).length };
+      const buka = !tutup[x.sales];
+      return (<div key={x.sales} className="card" style={{ marginBottom: 12 }}>
+        <div className="bd-head" style={{ flexWrap: 'wrap', gap: 8, cursor: 'pointer' }} onClick={() => setTutup({ ...tutup, [x.sales]: buka })}>
+          <h3 style={{ margin: 0 }}>{buka ? '▾' : '▸'} {x.sales}</h3>
+          <div className="bd-chips kp">
+            <span className="kp-pill sm kp-done">{x.visitor.length} visitor</span>
+            <span className="kp-pill sm kp-run">{x.janji.length} janji temu</span>
+            {n.datang ? <span className="kp-pill sm kp-ok">{n.datang} datang</span> : null}
+            {n.jadwal ? <span className="kp-pill sm kp-wait">{n.jadwal} terjadwal</span> : null}
+            {n.update ? <span className="kp-pill sm kp-no">{n.update} perlu update</span> : null}
+            {n.batal ? <span className="kp-pill sm kp-no">{n.batal} batal</span> : null}
+          </div>
+        </div>
+        {buka && <>
+          <h4 style={{ margin: '12px 0 6px' }}>Janji temu</h4>
+          {x.janji.length ? <div className="tbl-wrap tbl-compact jj-vtbl"><table>
+            <thead><tr><th>Tanggal · jam</th><th>Lead · project</th><th>Jenis · lokasi</th><th>Status</th><th>Keterangan</th></tr></thead>
+            <tbody>{x.janji.map(r => (<tr key={r.id}>
+              <td data-label="Tanggal"><b>{tglPendek(r.tgl)}</b><span className="sub2">{r.hari ? r.hari + ' · ' : ''}{jamTitik(r.jam)}{r.reschedule_n ? ` · reschedule ${r.reschedule_n}×` : ''}</span></td>
+              <td data-label="Lead"><Link href={'/leads?lead=' + encodeURIComponent(r.lead_code)} className="jj-nama">{r.nama || r.lead_code}</Link><span className="sub2">{r.lead_code} · {r.project}{r.lead_status ? ' · ' + r.lead_status : ''}</span></td>
+              <td data-label="Jenis">{r.jenis}<span className="sub2">{r.lokasi}</span></td>
+              <td data-label="Status"><span className={'kp-pill sm ' + (WARNA_JJ[stOf(r)] || 'kp-wait')} style={{ whiteSpace: 'nowrap' }}>{stOf(r)}</span></td>
+              <td data-label="Keterangan">{ketJanji(r) || '—'}</td></tr>))}</tbody></table></div>
+            : <p className="hint">Belum ada janji temu.</p>}
+          <h4 style={{ margin: '14px 0 6px' }}>Visitor</h4>
+          {x.visitor.length ? <div className="tbl-wrap tbl-compact jj-vtbl"><table>
+            <thead><tr><th>Tanggal · jam</th><th>Visitor</th><th>Asal kedatangan</th><th>Keterangan</th></tr></thead>
+            <tbody>{x.visitor.map(v => (<tr key={v.tgl + v.lead_code}>
+              <td data-label="Tanggal"><b>{tglPendek(v.tgl)}</b><span className="sub2">{jamTitik(v.jam) || '—'}</span></td>
+              <td data-label="Visitor"><Link href={'/leads?lead=' + encodeURIComponent(v.lead_code)} className="jj-nama">{v.nama || v.lead_code}</Link><span className="sub2">{v.lead_code} · {v.project}</span></td>
+              <td data-label="Asal">{v.asal || '—'}{v.agent ? <span className="sub2">kunjungan agent</span> : null}</td>
+              <td data-label="Keterangan">{v.catatan || '—'}</td></tr>))}</tbody></table></div>
+            : <p className="hint">Belum ada visitor.</p>}
+        </>}
+      </div>);
+    })}
+  </>);
 }
