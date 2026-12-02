@@ -126,6 +126,9 @@ function SimulasiIsi() {
   const dpEff = isPermai ? (dpIsi ?? PERMAI.um) : (dpBoleh && dpIsi != null ? Math.max(dpIsi, Number(bf) || 0) : 0);
   const plafonPermai = Math.max(0, PERMAI.plafon - (dpEff - PERMAI.um)); // uang muka lebih besar → plafon KPR lebih kecil
   const hargaCara = skema && !(cara === 'kpr' && dpIsi) ? Math.round(skema.harga) : harga; // harga sesuai cara bayar (bertahap tanpa DP & flat lebih tinggi)
+  // Harga terkunci per cara bayar (sesuai price list terbaru): pilihan Harga Jual / Harga Jual All In menampilkan harga cara bayar terpilih
+  const hargaOpsi = base => { if (isPermai || !base) return base; const x = caraBayarIA(base, { utj: Number(bf) || 0, hj: U.standar }).find(y => y.kode === cara); return x ? Math.round(x.harga) : base; };
+  const hargaTampil = !isPermai && hargaMode !== 'manual' ? hargaCara : harga;
   const targetTotal = isPermai ? (Number(bf) || 0) + dpEff + plafonPermai : hargaCara;
   useEffect(() => { if (isPermai) { setCara('kpr'); setBf(PERMAI.bf); setTenor(20); setBunga(PERMAI.bunga); setDbr(30); } else { setBf(utjCara(cara)); } }, [isPermai]); // eslint-disable-line
   useEffect(() => { if (!isPermai) setBf(utjCara(cara)); }, [cara]); // eslint-disable-line — UTJ ikut cara bayar (boleh diubah manual)
@@ -199,13 +202,13 @@ function SimulasiIsi() {
     : dbrAkt <= 50 ? { w: 'var(--brass)', t: `Masih mungkin — DBR ${Math.round(dbrAkt)}%`, s: 'Butuh penghasilan tetap, SLIK bersih, cicilan lain minim; bisa joint income pasangan.' }
     : { w: 'var(--red)', t: `Perlu penyesuaian — DBR ${Math.round(dbrAkt)}%`, s: 'Perpanjang tenor, tambah uang muka, atau ajukan dengan penghasilan gabungan.' };
 
-  const labelHarga = isPermai ? 'Harga' : hargaMode === 'manual' ? 'Harga manual' : hargaMode === 'allin' ? 'Harga All In' : 'Harga Standar';
+  const labelHarga = isPermai ? 'Harga' : hargaMode === 'manual' ? 'Harga manual' : hargaMode === 'allin' ? 'Harga Jual All In' : 'Harga Jual';
   const namaCara = isPermai ? 'KPR BTN Subsidi' : (skema ? skema.nama : (CARA.find(c => c[0] === cara) || ['', ''])[1]);
   const lblBF = isPermai ? 'Booking Fee' : 'Uang Tanda Jadi (UTJ)';
 
   function teksWA() {
-    let t = `*SIMULASI CARA BAYAR*\n*${namaProyek}* — ${unit}\n${namaCara} · ${labelHarga}: *${fmtRp(harga)}*\n`;
-    if (hargaCara !== harga) t += `Harga dengan cara bayar ini: *${fmtRp(hargaCara)}*\n`;
+    let t = `*SIMULASI CARA BAYAR*\n*${namaProyek}* — ${unit}\n${namaCara}${skema ? ` (${skema.ppn === 'dtp' ? 'PPN DTP' : 'include PPN'})` : ''} · ${labelHarga}: *${fmtRp(hargaTampil)}*\n`;
+    if (hargaCara !== hargaTampil) t += `Harga dengan cara bayar ini: *${fmtRp(hargaCara)}*\n`;
     t += '\n';
     rows.forEach(r => { t += `${tglID(r.tgl)} — ${r.ket}: ${fmtRp(r.nominal) === '—' ? 'Rp0' : fmtRp(r.nominal)}\n`; });
     if (isKpr) {
@@ -238,8 +241,8 @@ function SimulasiIsi() {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
       doc.text(aman(unit + ' — ' + namaCara), M, y); y += 6;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-      doc.text(aman(labelHarga + ': ' + fmtRp(harga)), M, y); y += 6;
-      if (hargaCara !== harga) { doc.setFont('helvetica', 'bold'); doc.text(aman('Harga dengan cara bayar ini: ' + fmtRp(hargaCara)), M, y); doc.setFont('helvetica', 'normal'); y += 6; }
+      doc.text(aman(labelHarga + (skema ? ` (${skema.ppn === 'dtp' ? 'PPN DTP' : 'include PPN'})` : '') + ': ' + fmtRp(hargaTampil)), M, y); y += 6;
+      if (hargaCara !== hargaTampil) { doc.setFont('helvetica', 'bold'); doc.text(aman('Harga dengan cara bayar ini: ' + fmtRp(hargaCara)), M, y); doc.setFont('helvetica', 'normal'); y += 6; }
       y += 2;
       // tabel jadwal
       doc.setFillColor(35, 105, 74); doc.rect(M, y, PW - M * 2, 8, 'F');
@@ -329,13 +332,15 @@ function SimulasiIsi() {
             <span className="hint">LB {PERMAI.lb} · LT {PERMAI.lt} · plafon KPR {fmtRp(plafonPermai)}</span></div> :
           <div className="field"><label>Harga</label>
             <select value={hargaMode} onChange={e => setHargaMode(e.target.value)}>
-              <option value="standar">Harga Standar — {fmtRp(U.standar)}</option>
-              <option value="allin">Harga All In — {fmtRp(U.allin)}</option>
+              <option value="standar">Harga Jual — {fmtRp(hargaOpsi(U.standar))}</option>
+              <option value="allin">Harga Jual All In — {fmtRp(hargaOpsi(U.allin))}</option>
               <option value="manual">Isi manual</option>
             </select>
             {hargaMode === 'manual' && <InputRupiah style={{ marginTop: 6 }} value={hargaManual}
               onChange={e => setHargaManual(e.target.value)} placeholder="ketik harga" />}
-            <span className="hint">{skema && skema.ppn === 'inc' ? <>Cara bayar ini <b>tidak mendapat PPN DTP</b> — harga include PPN {Math.round((BIO_PL.ia.ppn ?? 0.11) * 100)}%: <b>{fmtRp(hargaCara)}</b>.</> : hargaCara !== harga ? <>Harga dengan cara bayar ini: <b>{fmtRp(hargaCara)}</b> (bertahap tanpa DP / flat).</> : cara === 'kpr' ? 'Plafon KPR = harga − UTJ.' : cara === 'kpr5' ? 'Plafon KPR = harga − DP 5%.' : 'Harga sesuai price list.'}</span></div>}
+            <span className="hint">{hargaMode === 'manual'
+              ? (hargaCara !== harga ? <>Harga dengan cara bayar ini: <b>{fmtRp(hargaCara)}</b>{skema && skema.ppn === 'inc' ? ' (include PPN)' : ''}.</> : 'Harga manual dipakai sebagai harga jual.')
+              : <>Harga terkunci sesuai cara bayar <b>{skema ? skema.no + ' · ' + skema.nama : ''}</b> di price list{skema ? <> — {skema.ppn === 'dtp' ? 'PPN DTP' : <>include PPN {Math.round((BIO_PL.ia.ppn ?? 0.11) * 100)}%</>}</> : ''}. {cara === 'kpr' ? 'Plafon KPR = harga − UTJ.' : cara === 'kpr5' ? 'Plafon KPR = harga − DP 5%.' : ''}</>}</span></div>}
           <div className="field"><label>Tanggal {lblBF}</label>
             <input type="date" value={tglBF} onChange={e => setTglBF(e.target.value)} /></div>
           <div className="field"><label>{lblBF} (Rp)</label>
@@ -362,14 +367,15 @@ function SimulasiIsi() {
         <div className="note" style={{ marginTop: 10, background: U.irreg ? 'var(--brass-soft)' : undefined, borderColor: U.irreg ? 'var(--brass-line)' : undefined }}>
           <b>{blok || 'Simulasi per tipe'}</b> · Tipe {U.tipe}
           {U.irreg ? <> · <b style={{ color: 'var(--brass-deep)' }}>IRREGULER</b> ({U.ket})</> : ' · Standar'}
-          {' '}— Harga Jual <b>{fmtRp(U.standar)}</b> · Harga All In <b>{fmtRp(U.allin)}</b>
+          {' '}— {skema ? skema.no + ' · ' + skema.nama : 'Price list'}: Harga Jual <b>{fmtRp(hargaOpsi(U.standar))}</b> · Harga Jual All In <b>{fmtRp(hargaOpsi(U.allin))}</b>
+          {skema && skema.ppn === 'inc' ? <span className="hint"> (include PPN · dasar PPN DTP: {fmtRp(U.standar)} / {fmtRp(U.allin)})</span> : null}
         </div>
       )}
 
       {harga > 0 && (<>
         <div className="card" style={{ marginTop: 14 }}>
           <h2>Jadwal Pembayaran — {namaCara}</h2>
-          <div className="hint" style={{ marginBottom: 8 }}>{unit} · {labelHarga}: <b>{fmtRp(harga)}</b>{hargaCara !== harga ? <> · harga dengan cara bayar ini <b>{fmtRp(hargaCara)}</b></> : null} · tanggal &amp; nominal bisa diubah langsung; termin terakhir menyesuaikan otomatis.</div>
+          <div className="hint" style={{ marginBottom: 8 }}>{unit} · {labelHarga}: <b>{fmtRp(hargaTampil)}</b>{hargaCara !== hargaTampil ? <> · harga dengan cara bayar ini <b>{fmtRp(hargaCara)}</b></> : null} · tanggal &amp; nominal bisa diubah langsung; termin terakhir menyesuaikan otomatis.</div>
           <div className="tbl-wrap"><table className="tbl-compact">
             <thead><tr><th style={{ width: 40 }}>#</th><th>Tanggal</th><th>Termin</th><th className="num">Nominal</th>{!isPermai && <th className="num">Kumulatif</th>}</tr></thead>
             <tbody>
