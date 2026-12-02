@@ -1,58 +1,150 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Toast, { toast } from '@/components/Toast';
 import { api } from '@/components/util';
 import { MATERI, bolehMateri } from '@/lib/materi-rapat';
 
-// ===== Presentasi Rakor (menu Laporan): arsip presentasi rapat koordinasi, dibuka sebagai PDF — khusus akun Andriawan =====
-const tglID = iso => { const [y, m, d] = iso.split('-').map(Number); return d + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][m - 1] + ' ' + y; };
-const urlPdf = (m, unduh) => '/api/materi-rapat?f=' + encodeURIComponent(m.id) + (unduh ? '&unduh=1' : '');
+// ===== Presentasi Rakor (menu Laporan) — sistemnya sama dengan Presentasi Project =====
+// Angka di slide dihitung otomatis dari data CRM setiap kali dibuka · ✎ Edit kalimat (klik teks bergaris putus-putus) · sembunyikan slide ·
+// ▶ Mulai presentasi (layar penuh), panah ← → / klik untuk pindah, F layar penuh · ⬇ Unduh PDF (slide yang tampil saja). Ukuran slide 1920×1080.
+const W = 1920, H = 1080;
+const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-500.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-600.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-600i.woff2) format('woff2');font-weight:600;font-style:italic;font-display:swap}
+.rk-catatan{white-space:pre-wrap;line-height:1.55;font-size:14px}
+.rk-edit [data-k]{outline:2px dashed rgba(201,162,74,.9);outline-offset:4px;cursor:pointer}
+.rk-edit [data-k]:hover{outline-color:#C9A24A;background:rgba(201,162,74,.08)}
+.rk-edit [data-ubah]{outline:3px solid #C9A24A}
+.rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
+const hariIni = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
-export default function MateriRapatPage() {
+function Slide({ s, diam, edit }) {
+  return <div className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} dangerouslySetInnerHTML={{ __html: s.html }} />;
+}
+
+export default function PresentasiRakorPage() {
   const [me, setMe] = useState(null);
-  const [pilih, setPilih] = useState(MATERI[0]?.id || '');
-  useEffect(() => { api('/api/auth/me').then(setMe).catch(() => setMe({})); }, []);
+  const [f, setF] = useState(MATERI[0]?.id || '');
+  const [data, setData] = useState(null);
+  const [ke, setKe] = useState(0);
+  const [sembunyi, setSembunyi] = useState([]);
+  const [tampil, setTampil] = useState(false);
+  const [skala, setSkala] = useState(0.5);
+  const [cetak, setCetak] = useState(false);
+  const [pdfJalan, setPdfJalan] = useState('');
+  const [edit, setEdit] = useState(false);     // mode edit kalimat
+  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan }
+  const [muat, setMuat] = useState(0);         // pemicu muat ulang (setelah edit / perbarui angka)
+  const panggung = useRef(null);
+  const materi = MATERI.find(x => x.id === f) || MATERI[0];
+
+  useEffect(() => { api('/api/auth/me').then(setMe).catch(e => toast(e.message)); }, []);
+  useEffect(() => {
+    if (!me || !bolehMateri(me) || !f) return;
+    if (!muat) setData(null);
+    api('/api/materi-rapat?f=' + encodeURIComponent(f)).then(x => { setData(x); setSembunyi(x.sembunyi || []); setKe(k => Math.min(k, (x.slides || []).length - 1)); }).catch(e => toast(e.message));
+  }, [me, f, muat]);
+  const slides = data?.slides || [];
+
+  // skala slide mengikuti lebar area (dan tinggi layar saat presentasi)
+  useEffect(() => {
+    const el = panggung.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSkala(Math.min(el.clientWidth / W, (document.fullscreenElement ? window.innerHeight : 9e9) / H)));
+    ro.observe(el); return () => ro.disconnect();
+  }, [data]);
+
+  const tersembunyi = i => sembunyi.includes(slides[i]?.id);
+  const geser = (i, arah) => { let j = i + arah; if (tampil) while (j >= 0 && j < slides.length && tersembunyi(j)) j += arah; return j < 0 || j >= slides.length ? i : j; };
+  const terlihat = slides.filter((_, i) => !tersembunyi(i));
+  useEffect(() => { const fn = () => setTampil(!!document.fullscreenElement); document.addEventListener('fullscreenchange', fn); return () => document.removeEventListener('fullscreenchange', fn); }, []);
+  useEffect(() => { if (tampil && tersembunyi(ke)) setKe(k => { const j = geser(k, 1); return j !== k ? j : geser(k, -1); }); }, [tampil]); // eslint-disable-line
+  useEffect(() => {
+    const k = e => { if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); setKe(i => geser(i, 1)); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setKe(i => geser(i, -1)); }
+      if (e.key === 'f' || e.key === 'F') layarPenuh(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [slides.length, tampil, sembunyi]); // eslint-disable-line
+  function layarPenuh() { const el = panggung.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.(); }
+
+  async function simpanTeks(k, isi) {
+    try { await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'teks', f, k, teks: isi }) }); setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : 'Kalimat tersimpan'); }
+    catch (e) { toast(e.message); }
+  }
+  function klikSlide(e) {
+    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah }); } return; }
+    if (document.fullscreenElement && !e.target.closest('a')) setKe(i => geser(i, 1));
+  }
+  async function ubahSembunyi(id, jadi) {
+    setSembunyi(s => jadi ? [...s, id] : s.filter(x => x !== id));
+    try { const x = await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'sembunyi', f, id, sembunyi: jadi }) }); setSembunyi(x.sembunyi || []); }
+    catch (e) { toast(e.message); }
+  }
+
+  // PDF dibuat dari gambar setiap slide yang tampil (sama dengan Presentasi Project)
+  async function unduhPdf() {
+    if (pdfJalan) return;
+    const editSebelum = edit; setEdit(false); setPdfJalan('Menyiapkan slide…'); setCetak(true);
+    try {
+      await new Promise(r => setTimeout(r, 800));
+      if (document.fonts?.ready) await document.fonts.ready;
+      const [{ toJpeg }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
+      const hal = [...document.querySelectorAll('.rk-cetak .rk')];
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
+      for (let i = 0; i < hal.length; i++) {
+        setPdfJalan(`Membuat PDF ${i + 1}/${hal.length}…`);
+        const gbr = await toJpeg(hal[i], { quality: 0.9, pixelRatio: 1, width: W, height: H, backgroundColor: '#FAF7F0', cacheBust: false });
+        if (i) pdf.addPage([W, H], 'landscape');
+        pdf.addImage(gbr, 'JPEG', 0, 0, W, H, undefined, 'FAST');
+      }
+      pdf.save(`Presentasi-Rakor-${f}-${hariIni()}.pdf`);
+      toast(`PDF ${hal.length} slide tersimpan`);
+    } catch (e) { toast('Gagal membuat PDF: ' + (e?.message || e)); }
+    finally { setCetak(false); setPdfJalan(''); setEdit(editSebelum); }
+  }
+
   if (!me) return <div className="loading">Memuat…</div>;
-  if (!bolehMateri(me)) return (<div className="card"><h3>Tidak punya akses</h3><p className="hint">Menu ini khusus akun Head of Sales &amp; Marketing.</p></div>);
-  const m = MATERI.find(x => x.id === pilih) || MATERI[0];
-
-  return (
-    <>
-      <style>{`
-        .mr-list{display:grid;gap:12px;margin-bottom:16px}
-        .mr-it{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;cursor:pointer}
-        .mr-it.aktif{outline:2px solid var(--brass, #C9A24A)}
-        .mr-ikon{flex:0 0 44px;height:56px;border-radius:8px;background:var(--brass, #C9A24A);color:#0E2620;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
-        .mr-judul{font-weight:700;font-size:15px;margin-bottom:2px}
-        .mr-sub{font-size:13px;opacity:.75}
-        .mr-isi{margin:8px 0 0;padding-left:18px;font-size:13px;opacity:.85}
-        .mr-aksi{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-        .mr-view{width:100%;height:78vh;border:0;border-radius:12px;background:#222}
-        @media (max-width: 760px){ .mr-view{display:none} .mr-hp{display:block !important} }
-      `}</style>
-      <div className="page-head"><div><h1>Presentasi Rakor</h1>
-        <div className="sub">Arsip presentasi rapat koordinasi · khusus akun Anda</div></div></div>
-
-      <div className="mr-list">
-        {MATERI.map(x => (
-          <button key={x.id} type="button" className={'card mr-it' + (x.id === m.id ? ' aktif' : '')} onClick={() => setPilih(x.id)}>
-            <span className="mr-ikon">PDF</span>
-            <span>
-              <div className="mr-judul">{x.judul}</div>
-              <div className="mr-sub">{tglID(x.tanggal)} · {x.halaman} halaman</div>
-              <div className="mr-sub">{x.sub}</div>
-              {x.isi?.length ? <ul className="mr-isi">{x.isi.map(t => <li key={t}>{t}</li>)}</ul> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mr-aksi">
-        <a className="btn btn-primary" href={urlPdf(m)} target="_blank" rel="noopener">Buka layar penuh</a>
-        <a className="btn" href={urlPdf(m, true)}>Unduh PDF</a>
-        {m.demo ? <a className="btn btn-ghost" href={m.demo.href} target="_blank" rel="noopener">{m.demo.label}</a> : null}
-      </div>
-      <p className="hint mr-hp" style={{ display: 'none' }}>Di HP, ketuk “Buka layar penuh” untuk membaca semua halaman.</p>
-      <iframe className="mr-view" src={urlPdf(m) + '#view=FitH'} title={m.judul} />
-    </>
-  );
+  if (!bolehMateri(me)) return <div className="card"><h2>Presentasi Rakor</h2><p className="hint">Menu ini khusus akun Head of Sales &amp; Marketing.</p></div>;
+  const s = slides[ke];
+  return (<>
+    <Toast />
+    <style>{FONT + (data?.css || '')}</style>
+    <div className="page-head pz-head"><div><h1>Presentasi Rakor</h1>
+      <div className="sub">{data?.per ? `Angka otomatis dari data CRM per ${data.per}` : 'Angka otomatis dari data CRM'} · panah ← → untuk pindah, F untuk layar penuh</div></div>
+      <div className="pz-aksi">
+        {MATERI.length > 1 && <select value={f} onChange={e => setF(e.target.value)}>{MATERI.map(m => <option key={m.id} value={m.id}>{m.judul}</option>)}</select>}
+        <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
+        <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
+        {materi?.demo && <a className="sort-btn" href={materi.demo.href} target="_blank" rel="noopener">🏡 {materi.demo.label}</a>}
+        <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
+        <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
+      </div></div>
+    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubahnya. Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas.</div>}
+    {!data ? <div className="loading">Menyusun slide dari data CRM…</div> : <div className="pz-wrap">
+      <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
+        <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>
+        <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
+      <div style={{ minWidth: 0 }}>
+        <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id} s={s} diam={edit} edit={edit && !tampil} />}</div>
+          {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
+        </div>
+        <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
+        {s ? <div className="card" style={{ marginTop: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span className="hint" style={{ fontWeight: 700 }}>Catatan pembicara{s.catatanUbah ? ' · diubah' : ''}</span>
+          {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
+          <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
+      </div></div>}
+    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam />)}</div>}
+    {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
+      <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : 'Ubah kalimat'}</h3>
+      <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
+      <div className="hint">{sunting.catatan ? 'Catatan hanya tampil di layar Anda, tidak ikut di slide & PDF.' : 'Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis.'}</div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
+        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ Kembalikan teks otomatis</button>}
+        <button className="sort-btn" onClick={() => setSunting(null)}>Batal</button>
+        <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpanTeks(sunting.k, sunting.isi.trim() || null)}>Simpan</button></div></div></div>}
+  </>);
 }
