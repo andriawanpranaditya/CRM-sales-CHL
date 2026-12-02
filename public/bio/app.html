@@ -538,6 +538,10 @@ body::after{content:'';display:block;height:72px}
 .izin-b button{margin:0;padding:9px 14px;font-size:13.5px;width:auto}
 .izin-b .ghost{background:transparent;color:#f4ede0;border-color:rgba(255,255,255,.35)}
 @media (max-width:760px){body.has-bbar .izin{bottom:84px}.izin{flex-direction:column;align-items:stretch}.izin-b button{flex:1}}
+.musik{position:fixed;left:14px;bottom:14px;z-index:38;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(31,43,37,.78);color:#fff;font-size:19px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.2);backdrop-filter:blur(6px)}
+.musik[aria-pressed=true]{background:rgba(128,0,32,.85)}
+.musik[hidden],body.ada-izin .musik{display:none}
+@media (max-width:760px){body.has-bbar .musik{bottom:92px}}
 .kj-opt{display:flex;align-items:center;gap:8px;border:1.5px solid #d8c79a;border-radius:10px;padding:10px;font-size:13.5px;font-weight:700;cursor:pointer;background:#fff}
 </style>
 </head>
@@ -557,6 +561,7 @@ body::after{content:'';display:block;height:72px}
 
 <main id="app"></main>
 <div class="bbar" id="bbar" hidden></div>
+<button type="button" class="musik" id="musikBtn" aria-pressed="false" aria-label="Nyalakan musik" title="Nyalakan musik">🔇</button>
 <div class="izin" id="izin" hidden role="region" aria-label="Persetujuan cookie"><p>Kami memakai cookie untuk melayani Anda dan mengukur iklan. <a href="#" data-privasi>Selengkapnya</a></p><div class="izin-b"><button type="button" class="ghost" data-izin="tidak">Tolak</button><button type="button" class="cta" data-izin="ya">Setuju</button></div></div>
 
 <footer>
@@ -632,7 +637,7 @@ const PRODUCTS = [
    gal:[['fac-ck','Fasad Tipe C dengan lampu LED'],['c-1','Ruang keluarga yang terhubung ke area luar'],['c-2','Kamar tidur utama'],['c-3','Rooftop'],['plan-ck','Denah Tipe C corner: lantai 1, lantai 2, dan rooftop']],
    desc:'Tipe C di kavling hoek, unit paling luas di Bio District. 5+1 kamar tidur, 3+1 kamar mandi, dua inner court, dan rooftop dengan bangku, kanopi, dan lampu. Pintu utama berkunci digital dengan pengenal wajah. Luas tanah dan harga berbeda di tiap unit.', prov:PROV_BC.concat(['Kunci pintu utama digital Paloma dengan pengenal wajah'])},
 ];
-const TOURS = [['tour-1','Virtual tour Tipe A','1:08','Animasi ruang demi ruang Tipe A'],['tour-2','Tour show unit','1:25','Video asli show unit Bio District'],['tour-3','Tour show unit Tipe C','1:36','Video asli show unit Tipe C'],['bio-premiere','Bio Premier Corner','1:22','Pilihan hadiah unit corner']];
+const TOURS = [['tour-tipe-b','Tur foto Tipe B','0:30','Foto terbaru Februari 2026'],['tour-tipe-c','Tur foto Tipe C','0:27','Foto terbaru Februari 2026'],['tour-1','Virtual tour Tipe A','1:08','Animasi ruang demi ruang Tipe A'],['tour-2','Tour show unit','1:25','Video asli show unit Bio District'],['tour-3','Tour show unit Tipe C','1:36','Video asli show unit Tipe C'],['bio-premiere','Bio Premier Corner','1:22','Pilihan hadiah unit corner']];
 const RW_GROUPS = [[['tipe-a'],'Tipe A','#800020'],[['tipe-b'],'Tipe B','#800020'],[['tipe-c'],'Tipe C','#800020'],[['corner-b','corner-c'],'Tipe B Corner & Tipe C Corner','#800020']];
 const qk = p => p.qk || p.id;   // Tipe B Corner dan Tipe C Corner berbagi satu kuota
 const FAC_PHOTOS = [['f-gate','Gerbang utama, one gate system'],['f-clubhouse','The Clubhouse'],['f-pool','Kolam renang Clubhouse'],['f-cowork','Co-Working Space'],['f-gym','Outdoor Gym'],['f-bbq','Riverside Jogging Track & BBQ Area'],['f-river','Sungai alami di tepi kawasan'],['f-landscape','Lanskap hijau di dalam kawasan'],['f-road','Jalan lingkungan yang lebar']];
@@ -1011,10 +1016,10 @@ function statusHTML(){
 let PX_CFG = null;
 const izin = () => (store.get('bio_izin', null) || {}).v || '';
 function setIzin(v){
-  store.set('bio_izin', {v, t: Date.now()}); const b = $('#izin'); if (b) b.hidden = true;
+  store.set('bio_izin', {v, t: Date.now()}); const b = $('#izin'); if (b) b.hidden = true; document.body.classList.remove('ada-izin');
   if (v === 'ya'){ if (PX_CFG) pasangPixel(PX_CFG); kirimJejak(); } else { JQ = []; pxAntre = []; }
 }
-function izinSegar(){ const b = $('#izin'); if (b) b.hidden = !!izin() || !!state.buat; }
+function izinSegar(){ const b = $('#izin'); if (b) b.hidden = !!izin() || !!state.buat; document.body.classList.toggle('ada-izin', !!b && !b.hidden); }
 function bukaPrivasi(){
   dlgBody.innerHTML = `<h2>Privasi &amp; cookie</h2>
     <p style="margin:0;font-size:14px">Bio District memakai cookie dan pelacakan untuk:</p>
@@ -1031,6 +1036,39 @@ document.addEventListener('click', e => {
   const z = e.target.closest('[data-izin]'); if (z){ setIzin(z.dataset.izin); if (dlg.open && dlg.contains(z)) dlg.close(); return; }
   if (e.target.closest('[data-privasi]')){ e.preventDefault(); bukaPrivasi(); }
 });
+/* ---------- musik latar ---------- */
+const MUSIK = {el: null, mau: () => store.get('bio_musik', 'on') !== 'off', jalan: false, video: 0, fadeT: null};
+function musikEl(){ if (!MUSIK.el){ const a = new Audio('/flashsale/assets/bio-musik.m4a'); a.loop = true; a.preload = 'none'; a.volume = 0; MUSIK.el = a; } return MUSIK.el; }
+function musikVol(target, ms, lalu){
+  const a = musikEl(), awal = a.volume, t0 = performance.now(); clearInterval(MUSIK.fadeT);
+  MUSIK.fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, awal + (target - awal) * k)); if (k >= 1){ clearInterval(MUSIK.fadeT); if (lalu) lalu(); } }, 50);
+}
+function musikMain(){
+  if (!MUSIK.mau() || MUSIK.video || document.hidden || state.buat) return;
+  const a = musikEl(); const p = a.play(); MUSIK.jalan = true; musikTombol();
+  if (p && p.catch) p.catch(() => { MUSIK.jalan = false; musikTombol(); });
+  musikVol(0.32, 1800);
+}
+function musikHenti(){ if (!MUSIK.el) return; MUSIK.jalan = false; musikTombol(); musikVol(0, 500, () => { if (!MUSIK.jalan) MUSIK.el.pause(); }); }
+function musikTombol(){
+  const b = $('#musikBtn'); if (!b) return; const on = MUSIK.mau() && MUSIK.jalan;
+  b.hidden = !!state.buat; b.setAttribute('aria-pressed', on); b.textContent = on ? '🎵' : '🔇';
+  b.setAttribute('aria-label', on ? 'Matikan musik' : 'Nyalakan musik'); b.title = on ? 'Matikan musik' : 'Nyalakan musik';
+}
+document.addEventListener('pointerdown', function pertama(e){   // sentuhan pertama: browser baru mengizinkan suara
+  if (e.target.closest('#musikBtn')) return; document.removeEventListener('pointerdown', pertama, true); musikMain();
+}, true);
+document.addEventListener('click', e => {
+  if (!e.target.closest('#musikBtn')) return;
+  if (MUSIK.mau() && MUSIK.jalan){ store.set('bio_musik', 'off'); musikHenti(); }
+  else { store.set('bio_musik', 'on'); musikMain(); }
+});
+document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO' && !e.target.muted){ MUSIK.video++; musikHenti(); } }, true);
+['pause', 'ended'].forEach(ev => document.addEventListener(ev, e => {
+  if (e.target.tagName !== 'VIDEO' || e.target.muted) return; MUSIK.video = Math.max(0, MUSIK.video - 1);
+  if (!MUSIK.video) setTimeout(musikMain, 400);
+}, true));
+document.addEventListener('visibilitychange', () => { if (document.hidden){ if (MUSIK.el && MUSIK.jalan){ MUSIK.el.pause(); MUSIK.jalan = false; } } else if (MUSIK.el) musikMain(); });
 let syncing = false;
 async function sync(){
   if (syncing) return; syncing = true;
@@ -1703,7 +1741,7 @@ function render(){
   app.innerHTML = state.buat ? agentHTML() : state.gate ? (state.user && state.verif ? verifHTML() : gateHTML()) : p ? detailHTML(p) : homeHTML();
   const ob = $('#ordersBtn'); if (ob && ob.firstChild) ob.firstChild.nodeValue = state.user ? 'Pengajuan saya' : 'Masuk';
   $('#ordersN').hidden = !state.user;
-  bbarSegar(); izinSegar();
+  bbarSegar(); izinSegar(); musikTombol();
   { const fb = $('#chatFab'); if (fb) fb.hidden = !!state.buat || !!state.gate; }
   $('#ordersN').textContent = state.orders.filter(o => ['diajukan','menunggu','dibayar','lunas'].includes(o.status)).length;
   $('#preview').hidden = !srv.uji;
