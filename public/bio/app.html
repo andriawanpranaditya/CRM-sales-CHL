@@ -10,7 +10,7 @@
 <!--OG-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Layout: marketplace satu kolom maks 1120px. Header hijau menempel, band flash sale merah burgundy #800020, warna dasar krem #fff5e1,
@@ -543,6 +543,64 @@ body::after{content:'';display:block;height:72px}
 .musik[hidden],body.ada-izin .musik{display:none}
 @media (max-width:760px){body.has-bbar .musik{bottom:92px}}
 .kj-opt{display:flex;align-items:center;gap:8px;border:1.5px solid #d8c79a;border-radius:10px;padding:10px;font-size:13.5px;font-weight:700;cursor:pointer;background:#fff}
+/* ===== tema Sunset Neon ===== */
+:root{
+  --sale:#d81b60; --sale-soft:#fde4ee; --forest:#2a0f4a; --forest-2:#7a1fa2; --gold:#ff9f1c; --gold-soft:#ffe9cf;
+  --cream:#fff4ec; --cream-2:#f7dccf; --paper:#fff8f3; --ink:#1d0f2b; --muted:#6b5870; --line:#f0dcd6;
+  --neon:#ff3d8b; --sun:#ffd23f; --night:#12081f; --cyan:#29d4f5;
+  --display:'Anton',Impact,'Arial Narrow Bold',sans-serif;
+}
+header.top{background:var(--night);border-bottom:0;box-shadow:0 2px 0 var(--neon),0 6px 22px rgba(255,61,139,.28)}
+header.top .search input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+header.top .search input::placeholder{color:#c9b6d8}
+.brand .sep{background:rgba(255,255,255,.3)}
+.orders-btn{background:linear-gradient(90deg,var(--neon),#ff7a3d);border:0;box-shadow:0 0 14px rgba(255,61,139,.55)}
+.orders-btn b{background:var(--sun)}
+.flash.hero{position:relative;overflow:hidden;isolation:isolate;
+  background:linear-gradient(180deg,#1b0b3a 0%,#4a1470 38%,#c2185b 74%,#ff7a3d 100%)}
+.flash.hero::before{content:"";position:absolute;z-index:-1;right:6%;bottom:-70px;width:250px;height:250px;border-radius:50%;
+  background:linear-gradient(180deg,var(--sun) 0%,#ff9f1c 45%,var(--neon) 100%);
+  -webkit-mask:linear-gradient(180deg,#000 52%,transparent 52% 57%,#000 57% 66%,transparent 66% 71%,#000 71% 79%,transparent 79% 84%,#000 84%);
+          mask:linear-gradient(180deg,#000 52%,transparent 52% 57%,#000 57% 66%,transparent 66% 71%,#000 71% 79%,transparent 79% 84%,#000 84%);
+  box-shadow:0 0 60px rgba(255,159,28,.5);opacity:.9}
+.flash.hero::after{content:"";position:absolute;z-index:-1;inset:auto 0 0 0;height:100%;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Cg fill='%2312081f'%3E%3Cpath d='M300 300c4-60 0-120-14-170l7-2c15 52 18 112 14 172z'/%3E%3Cpath d='M290 132c-30-22-70-24-98-10 30-4 60 6 86 22zM290 132c-18-34-52-52-86-54 28 10 52 30 70 58zM290 132c4-36 26-64 56-76-22 18-38 44-46 76zM290 132c30-16 68-14 96 6-30-8-62-6-90 6zM290 132c26 6 50 28 58 56-14-22-36-38-60-46zM290 132c-26 2-50 22-60 50 14-22 36-36 62-42z'/%3E%3Cpath d='M70 300c2-46-2-92-12-130l6-2c11 40 14 86 12 132z'/%3E%3Cpath d='M62 172c-24-16-54-16-76-4 24-2 46 4 66 16zM62 172c-12-26-38-40-64-42 22 8 40 24 54 46zM62 172c4-28 22-48 44-56-16 14-28 32-36 56zM62 172c24-10 52-8 72 8-22-6-46-4-66 4zM62 172c20 6 36 22 42 44-10-16-26-28-44-36z'/%3E%3C/g%3E%3C/svg%3E") right -40px bottom -6px/auto 112% no-repeat,
+             linear-gradient(0deg,rgba(18,8,31,.55),transparent 40%)}
+.flash.hero .wrap{padding-top:26px;padding-bottom:26px}
+.flash.hero .eyebrow{background:var(--night);color:#ff6fae;border:1.5px solid var(--neon);box-shadow:0 0 12px rgba(255,61,139,.6);letter-spacing:.16em}
+.flash.hero h1{font-family:var(--display);font-weight:400;font-style:normal;text-transform:uppercase;letter-spacing:.01em;
+  font-size:clamp(30px,5.2vw,60px);line-height:1.02;margin-top:12px;transform:skewX(-6deg);transform-origin:left;
+  color:#fff;text-shadow:3px 3px 0 var(--night),0 0 22px rgba(255,61,139,.55)}
+.flash.hero h1 em{font-style:normal;display:inline-block;background:linear-gradient(90deg,var(--sun),#ff9f1c 45%,#ff5fa2);
+  -webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(3px 3px 0 var(--night))}
+.flash.hero .hsub{color:#ffe7f3;font-size:clamp(15px,2vw,21px);text-shadow:0 2px 0 rgba(18,8,31,.6)}
+.flash.hero p{color:#ffd9ea}
+.flash.hero .camp{font-family:var(--display);color:var(--sun);text-transform:uppercase;letter-spacing:.05em;font-size:1.08em}
+.boom > span{background:rgba(18,8,31,.55);border:1.5px solid rgba(255,95,162,.85);color:#ffe0ef;backdrop-filter:blur(4px)}
+.boom > span > span{color:#ffe0ef}
+.bbar button.go{background:linear-gradient(90deg,var(--neon),#ff7a3d);border-color:transparent}
+.boom .bi{background:linear-gradient(180deg,var(--sun),#ff7a3d);color:var(--night)}
+.boom .bp{border-color:var(--sun)}
+.slider{border:3px solid transparent;background:linear-gradient(var(--night),var(--night)) padding-box,linear-gradient(90deg,var(--neon),#ff9f1c,var(--sun),var(--cyan)) border-box;
+  box-shadow:0 12px 40px rgba(214,36,110,.3)}
+.slide figcaption{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.03em;font-size:clamp(18px,2.4vw,28px);
+  background:linear-gradient(transparent,rgba(18,8,31,.92));text-shadow:2px 2px 0 #c2185b;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vslide .vbox{display:block}
+.vslide video,.vslide .vbox img{display:block;width:100%;height:auto;aspect-ratio:16/7;object-fit:cover;background:#000}
+.vtag{font-family:var(--body);font-size:11px;font-weight:800;letter-spacing:.14em;background:var(--neon);color:#fff;padding:3px 9px;border-radius:4px;text-shadow:none;transform:skewX(-8deg)}
+.vfull{font-family:var(--body);font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-shadow:none;background:var(--sun);color:var(--night);border:0;border-radius:999px;padding:7px 14px;box-shadow:0 0 14px rgba(255,210,63,.6)}
+.snav{background:rgba(18,8,31,.75);color:#fff;border:1.5px solid #ff6fae}
+.dotb[aria-pressed="true"]{background:linear-gradient(90deg,var(--neon),var(--sun))}
+.chip[aria-pressed="true"]{background:linear-gradient(90deg,var(--neon),#ff7a3d);border-color:transparent;box-shadow:0 0 12px rgba(255,61,139,.4)}
+.sec-h h2{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.02em;font-size:clamp(22px,2.6vw,30px);line-height:1.1;
+  padding-bottom:6px;background:linear-gradient(90deg,var(--neon),var(--sun)) left bottom/64px 4px no-repeat}
+.pcard:hover{border-color:var(--neon);box-shadow:0 10px 26px rgba(255,61,139,.22)}
+footer a{color:var(--sale)}
+.izin{background:var(--night)}
+.musik{background:rgba(18,8,31,.8)}
+.musik[aria-pressed=true]{background:rgba(216,27,96,.9)}
+@media (max-width:640px){.flash.hero::after{opacity:.45;background-size:auto 78%,auto}.flash.hero .eyebrow{letter-spacing:.08em;font-size:10.5px}.vslide video,.vslide .vbox img{aspect-ratio:16/10}.flash.hero::before{width:170px;height:170px;right:-30px;bottom:-50px}.slide figcaption .vfull{font-size:11.5px;padding:6px 11px}}
+@media (prefers-reduced-motion:reduce){.flash.hero h1{transform:none}}
 </style>
 </head>
 <body>
@@ -553,7 +611,7 @@ body::after{content:'';display:block;height:72px}
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#beranda" aria-label="Bio District oleh Cipta Harmoni Lestari, ke beranda"><img class="chl" src="/flashsale/assets/logo-chl.png" width="200" height="206" alt="Cipta Harmoni Lestari"><span class="sep" aria-hidden="true"></span><img src="/flashsale/assets/logo-bio-hitam.png" width="421" height="252" alt="BIO District"></a>
+    <a class="brand" href="#beranda" aria-label="Bio District oleh Cipta Harmoni Lestari, ke beranda"><img class="chl" src="/flashsale/assets/logo-chl.png" width="200" height="206" alt="Cipta Harmoni Lestari"><span class="sep" aria-hidden="true"></span><img src="/flashsale/assets/logo-bio-putih.png" width="421" height="252" alt="BIO District"></a>
     <div class="search"><input id="q" type="search" placeholder="Cari tipe rumah, mis. Tipe B atau corner" aria-label="Cari produk"></div>
     <button type="button" class="orders-btn" id="ordersBtn">Pengajuan saya<b id="ordersN">0</b></button>
   </div>
@@ -1069,6 +1127,35 @@ document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO' && !e.
   if (!MUSIK.video) setTimeout(musikMain, 400);
 }, true));
 document.addEventListener('visibilitychange', () => { if (document.hidden){ if (MUSIK.el && MUSIK.jalan){ MUSIK.el.pause(); MUSIK.jalan = false; } } else if (MUSIK.el) musikMain(); });
+// slide depan: video Bio Premier Corner (tanpa suara, berulang) + foto fasilitas
+const SLIDES = [{v: 'premier-loop', c: 'The All New Bio Premier Corner'}, ...FAC_PHOTOS.map(([f, c]) => ({f, c}))];
+function slideHTML(x, i){
+  if (x.v) return `<figure class="slide vslide" aria-label="${i + 1} dari ${SLIDES.length}"><span class="vbox" id="heroVid"><img src="/flashsale/assets/${x.v}.jpg" width="1280" height="720" alt="${x.c}"></span><figcaption><span class="vtag">Video</span>${x.c}<button type="button" class="vfull" data-premier>▶ Tonton full</button></figcaption></figure>`;
+  return `<figure class="slide" aria-label="${i + 1} dari ${SLIDES.length}"><img src="/flashsale/assets/${x.f}.jpg" width="1280" height="712" alt="${x.c}" ${i > 1 ? 'loading="lazy"' : ''}><figcaption>${x.c}</figcaption></figure>`;
+}
+let HV = null;   // satu elemen video dipakai ulang supaya tidak mulai dari awal tiap halaman diperbarui
+function pasangHeroVid(){
+  const box = $('#heroVid'); if (!box) return;
+  if (!HV){
+    HV = document.createElement('video'); HV.muted = true; HV.defaultMuted = true; HV.loop = true; HV.playsInline = true;
+    HV.setAttribute('muted', ''); HV.setAttribute('playsinline', ''); HV.preload = 'auto';
+    HV.poster = '/flashsale/assets/premier-loop.jpg'; HV.src = '/flashsale/assets/premier-loop.mp4'; HV.setAttribute('aria-label', 'Cuplikan video Bio Premier Corner');
+  }
+  box.textContent = ''; box.appendChild(HV); slideVideo();
+}
+function slideVideo(){
+  if (!HV) return;
+  if (SLIDES[state.slide] && SLIDES[state.slide].v && !document.hidden && !calmV()){ HV.play().catch(() => {}); } else HV.pause();
+}
+const calmV = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-premier]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const i = TOURS.findIndex(t => t[0] === 'bio-premiere'), t = document.querySelector(`[data-tour="${i}"]`);
+  if (!t) return; HV && HV.pause();
+  t.closest('.tour').scrollIntoView({behavior: 'smooth', block: 'center'}); t.click();
+}, true);
+document.addEventListener('visibilitychange', () => slideVideo());
 let syncing = false;
 async function sync(){
   if (syncing) return; syncing = true;
@@ -1328,10 +1415,10 @@ function homeHTML(){
     <div class="wrap">
       ${favHTML()}
       <div class="slider" id="slider" aria-roledescription="carousel" aria-label="Foto fasilitas Bio District">
-        <div class="track" id="track" style="transform:translateX(-${state.slide * 100}%)">${FAC_PHOTOS.map(([f, c], i) => `<figure class="slide" aria-label="${i + 1} dari ${FAC_PHOTOS.length}"><img src="/flashsale/assets/${f}.jpg" width="1280" height="712" alt="${c}" ${i ? 'loading="lazy"' : ''}><figcaption>${c}</figcaption></figure>`).join('')}</div>
+        <div class="track" id="track" style="transform:translateX(-${state.slide * 100}%)">${SLIDES.map(slideHTML).join('')}</div>
         <button type="button" class="snav prev" data-slide="-1" aria-label="Foto sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button type="button" class="snav next" data-slide="1" aria-label="Foto berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-        <div class="dots">${FAC_PHOTOS.map((x, i) => `<button type="button" class="dotb" data-dot="${i}" aria-label="Foto ${i + 1}: ${x[1]}" aria-pressed="${i === state.slide}"></button>`).join('')}</div>
+        <div class="dots">${SLIDES.map((x, i) => `<button type="button" class="dotb" data-dot="${i}" aria-label="Slide ${i + 1}: ${x.c}" aria-pressed="${i === state.slide}"></button>`).join('')}</div>
       </div>
       <div class="chips" role="group" aria-label="Filter tipe">${chips}</div>
       <div class="sec-h"><h2>Produk Bio District</h2><span>${list.length} produk · private resort living di Serpong</span></div>
@@ -1741,7 +1828,7 @@ function render(){
   app.innerHTML = state.buat ? agentHTML() : state.gate ? (state.user && state.verif ? verifHTML() : gateHTML()) : p ? detailHTML(p) : homeHTML();
   const ob = $('#ordersBtn'); if (ob && ob.firstChild) ob.firstChild.nodeValue = state.user ? 'Pengajuan saya' : 'Masuk';
   $('#ordersN').hidden = !state.user;
-  bbarSegar(); izinSegar(); musikTombol();
+  bbarSegar(); izinSegar(); musikTombol(); pasangHeroVid();
   { const fb = $('#chatFab'); if (fb) fb.hidden = !!state.buat || !!state.gate; }
   $('#ordersN').textContent = state.orders.filter(o => ['diajukan','menunggu','dibayar','lunas'].includes(o.status)).length;
   $('#preview').hidden = !srv.uji;
@@ -1925,7 +2012,7 @@ window.addEventListener('hashchange', () => { if (state.gate){ state.gate = null
 })();
 let slidePause = 0;
 function goSlide(i){
-  const n = FAC_PHOTOS.length; state.slide = (i % n + n) % n;
+  const n = SLIDES.length; state.slide = (i % n + n) % n; slideVideo();
   const t = $('#track'); if (!t) return;
   t.style.transform = 'translateX(-' + state.slide * 100 + '%)';
   document.querySelectorAll('.dotb').forEach((d, k) => d.setAttribute('aria-pressed', k === state.slide));
@@ -1933,6 +2020,7 @@ function goSlide(i){
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 setInterval(() => {   // geser otomatis; berhenti sejenak setelah diklik atau saat kursor di atas foto
   const sl = $('#slider'); if (!sl || calm || Date.now() < slidePause || sl.matches(':hover') || sl.contains(document.activeElement) || $('#promo').open || dlg.open) return;
+  if (SLIDES[state.slide] && SLIDES[state.slide].v && HV && !HV.paused && HV.currentTime < 19.5) return;   // video diputar sampai hampir habis dulu
   goSlide(state.slide + 1);
 }, 4500);
 render();
