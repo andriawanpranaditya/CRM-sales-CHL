@@ -68,6 +68,7 @@ function SimulasiIsi() {
   const [stok, setStok] = useState([]);
   const [proj, setProj] = useState('BIO DISTRICT');
   const [blok, setBlok] = useState('');
+  const [bukaTerjual, setBukaTerjual] = useState(false); // unit terjual boleh dipilih: simulasi alternatif ganti cara bayar
   const [tipePilih, setTipePilih] = useState('A');
   useEffect(() => {
     Promise.all([api('/api/settings'), api('/api/stock')])
@@ -303,12 +304,17 @@ function SimulasiIsi() {
                 const st = stMap[proj + '|' + u];
                 const terjual = st && st.warna === 'merah';
                 const irr = isBio && BIO_IRREG[u];
-                return <option key={u} value={u} disabled={terjual}>
+                return <option key={u} value={u} disabled={terjual && !bukaTerjual}>
                   {terjual ? '🔴 ' : st && st.warna === 'kuning' ? '🟡 ' : st && st.warna === 'biru' ? '🔵 ' : ''}{u}{isBio && tipeBio(u) ? ' · Tipe ' + (irr ? irr.tipe : tipeBio(u)) : ''}{irr ? ' · Irreguler' : ''}{terjual ? ' — terjual' : ''}
                 </option>;
               })}
             </select>
-            <span className="hint">🔴 terjual (tidak bisa dipilih) · 🟡 reserved · unit Irreguler memakai harga khusus price list.</span></div>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, marginTop: 6, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>
+              <input type="checkbox" checked={bukaTerjual} onChange={e => { setBukaTerjual(e.target.checked); if (!e.target.checked && blok && (stMap[proj + '|' + blok] || {}).warna === 'merah') setBlok(''); }} style={{ width: 'auto' }} />
+              Bisa pilih unit terjual (simulasi ganti cara bayar)</label>
+            {blok && (stMap[proj + '|' + blok] || {}).warna === 'merah'
+              ? <span className="hint" style={{ color: '#A65233' }}>⚠️ Unit ini sudah terjual — simulasi untuk alternatif ganti cara bayar konsumen. Harga mengikuti price list yang berlaku; bila harga transaksi konsumen berbeda, pilih Harga → Isi manual.</span>
+              : <span className="hint">🔴 terjual ({bukaTerjual ? 'bisa dipilih untuk simulasi ganti cara bayar' : 'centang di atas untuk memilih'}) · 🟡 reserved · unit Irreguler memakai harga khusus price list.</span>}</div>
           {isBio && !blok && <div className="field"><label>Tipe</label>
             <select value={tipePilih} onChange={e => setTipePilih(e.target.value)}>
               {['A', 'B', 'C'].map(t => <option key={t} value={t}>Tipe {t} — standar {fmtRp(BIO_TIPE[t].standar)}</option>)}
