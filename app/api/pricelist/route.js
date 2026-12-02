@@ -32,7 +32,7 @@ const K_TIPE = [['tipe', 'Tipe'], ['ket', 'Keterangan PPN'], ['sub', 'Sub'], ['l
 const K_IRREG = [['unit', 'Unit (mis. Bio Ave 1 no.06)'], ['blok', 'Blok'], ['kav', 'Kavling'], ...K_TIPE.filter(([k]) => k !== 'ket')];
 const ANGKA = new Set(['lb', 'lt', 'kav', 'standar', 'allin']);
 const BIO_UMUM = [['pl.tanggal', 'Tanggal price list (irreguler)'], ['pl.tanggalStandar', 'Tanggal price list unit standar'], ['pl.developer', 'Developer'], ['pl.bunga', 'Bunga KPR ilustrasi (mis. 3,75%)'], ['pl.tenor', 'Tenor KPR tahun (mis. 25,20,15)'],
-  ['pl.ia.utj', 'UTJ / uang tanda jadi (Rp)'], ['pl.ia.faktor.18', 'Faktor harga 18x tanpa DP'], ['pl.ia.faktor.24', 'Faktor harga 24x tanpa DP'], ['pl.ia.faktor.60', 'Faktor harga 60x tanpa DP (36x & 48x diinterpolasi)'], ['pl.ia.flat', 'Faktor sisa flat 60x (atas 80% harga)'], ['pl.ia.bulat', 'Pembulatan harga cicilan (Rp)'],
+  ['pl.ia.utj', 'UTJ cara bayar 1–5 (Rp)'], ['pl.ia.utj2', 'UTJ cara bayar 6–7 · 60x & flat 60x (Rp)'], ['pl.ia.ppn', 'PPN cara bayar 3–7 (desimal, mis. 0.11)'], ['pl.ia.faktor.18', 'Faktor harga 18x tanpa DP'], ['pl.ia.faktor.24', 'Faktor harga 24x tanpa DP'], ['pl.ia.faktor.60', 'Faktor harga 60x tanpa DP (36x & 48x diinterpolasi)'], ['pl.ia.flat', 'Faktor sisa flat 60x (atas 80% harga)'], ['pl.ia.bulat', 'Pembulatan harga cicilan (Rp)'],
   ['promo.judul', 'Judul promo'], ['promo.periode', 'Periode & ketentuan promo'], ['promo.hadiah.A', 'Hadiah Tipe A'], ['promo.hadiah.B', 'Hadiah Tipe B'],
   ['promo.hadiah.C', 'Hadiah Tipe C'], ['promo.hadiah.corner', 'Hadiah unit corner'], ['pl.rekening.judul', 'Keterangan rekening'], ['pl.rekening.bank', 'Bank rekening'],
   ['pl.rekening.no', 'No. rekening'], ['pl.rekening.cabang', 'Cabang'], ['pl.bankRekanan', 'Bank rekanan KPR (pisahkan koma)']];
@@ -40,7 +40,7 @@ const PERMAI_UMUM = [['pl.tanggal', 'Tanggal price list'], ['pl.developer', 'Dev
   ['dasar.plafon', 'Plafon KPR'], ['dasar.bunga', 'Bunga KPR (%)'], ['dasar.lb', 'Luas bangunan'], ['dasar.lt', 'Luas tanah'], ['dasar.tenor', 'Tenor tahun (mis. 20,15,10)'],
   ['pl.cicil.10', 'Cicilan tenor 10 th'], ['pl.cicil.15', 'Cicilan tenor 15 th'], ['pl.cicil.20', 'Cicilan tenor 20 th'],
   ['pl.rekening.bank', 'Bank rekening'], ['pl.rekening.no', 'No. rekening'], ['pl.rekening.an', 'Atas nama']];
-const ANGKA_UMUM = new Set(['pl.ia.utj', 'pl.ia.faktor.18', 'pl.ia.faktor.24', 'pl.ia.faktor.60', 'pl.ia.flat', 'pl.ia.bulat', 'dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
+const ANGKA_UMUM = new Set(['pl.ia.utj', 'pl.ia.utj2', 'pl.ia.ppn', 'pl.ia.faktor.18', 'pl.ia.faktor.24', 'pl.ia.faktor.60', 'pl.ia.flat', 'pl.ia.bulat', 'dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
 const LIST_UMUM = new Set(['pl.tenor', 'pl.bankRekanan', 'dasar.tenor']);
 
 const ambil = (o, path) => path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);

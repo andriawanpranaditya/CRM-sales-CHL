@@ -3,14 +3,16 @@ import { useEffect, useMemo, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp } from '@/components/util';
 import InputRupiah from '@/components/InputRupiah';
-import { BIO_TIPE, BIO_IRREG, BIO_PL, tipeBio, hargaUnit, PERMAI, bungaBio, caraBayarIA } from '@/lib/pricelist';
+import { BIO_TIPE, BIO_IRREG, BIO_PL, tipeBio, hargaUnit, PERMAI, bungaBio, caraBayarIA, utjIA } from '@/lib/pricelist';
 import { usePriceList } from '@/components/usePriceList';
 
 // Data price list & harga per unit: lib/pricelist.js (dipakai juga oleh menu Price List)
 
 // Cara bayar Bio District = skema Instant Approval (price list 1 Des 2026) — urutan & nama dari caraBayarIA()
 const CARA = caraBayarIA(1e9).map(x => [x.kode, `${x.no} · ${x.nama}`]);
-const BF_DEFAULT = 30000000; // UTJ Instant Approval
+// UTJ Instant Approval per cara bayar: Rp5 jt untuk cara bayar 1–5, Rp30 jt untuk 6–7 (60x & DP 20% + Flat 60x)
+const utjCara = k => utjIA(['t60', 'flat60'].includes(k) ? 2 : 1);
+const BF_DEFAULT = utjIA(1);
 const TENOR_KPR = [25, 20, 15, 10];
 // Price list Permai Indah — KPR BTN Subsidi (SBUM Rp4 jt dari pemerintah tidak disimulasikan)
 
@@ -41,7 +43,7 @@ function anuitas(p, b, n) { if (!p || !n) return 0; const i = b / 100 / 12; retu
 // ===== Penyusun jadwal pembayaran Bio (skema Instant Approval) =====
 // bulan 0 = UTJ · x.5 = hari ke-14 setelah UTJ + (x − 0,5) bulan · bulan bulat = sekian bulan setelah UTJ
 const tglJadwal = (tglBF, bln) => bln === 0 ? tglBF : bln % 1 ? plusBulan(plusHari(tglBF, 14), bln - 0.5) : plusBulan(tglBF, bln);
-function susunJadwal(cara, harga, tglBF, utj, dpManual) {
+function susunJadwal(cara, harga, tglBF, utj, dpManual, hj) {
   if (!harga || !tglBF) return [];
   const U = Math.max(0, Number(utj) || 0);
   const dpIsi = dpManual != null && dpManual !== '' && !isNaN(Number(dpManual)) ? Math.max(0, Number(dpManual)) : null;
@@ -53,7 +55,7 @@ function susunJadwal(cara, harga, tglBF, utj, dpManual) {
       { ket: 'Akad / pelunasan via KPR (harga − DP)', tgl: plusBulan(tDP, 1), nominal: harga - dpK },
     ];
   }
-  const sk = caraBayarIA(harga, U).find(x => x.kode === cara);
+  const sk = caraBayarIA(harga, { utj: U, hj: hj || harga }).find(x => x.kode === cara);
   if (!sk) return [];
   const rows = sk.jadwal.map(j => ({ ket: j.ket === 'UTJ' ? 'Uang Tanda Jadi (UTJ)' : j.ket, tgl: tglJadwal(tglBF, j.bulan), nominal: Math.round(j.nominal) }));
   const sel = Math.round(sk.harga) - rows.reduce((a, x) => a + x.nominal, 0); // pembulatan → termin terakhir
@@ -113,7 +115,8 @@ function SimulasiIsi() {
   // Total yang dijadwalkan: Permai = BF + uang muka + plafon (SBUM tidak disimulasikan)
   const isKpr = isPermai || cara === 'kpr' || cara === 'kpr5';
   const dpBoleh = isPermai || cara === 'kpr'; // DP manual hanya untuk KPR tanpa DP (Bio) & Permai
-  const skema = !isPermai && harga ? caraBayarIA(harga, Number(bf) || 0).find(x => x.kode === cara) : null;
+  const hjPpn = hargaMode === 'allin' ? U.standar : harga; // PPN cara bayar 3–7 dihitung dari harga jual (all in = all in + PPN × harga jual)
+  const skema = !isPermai && harga ? caraBayarIA(harga, { utj: Number(bf) || 0, hj: hjPpn }).find(x => x.kode === cara) : null;
   const dpDefault = isPermai ? PERMAI.um : 0;
   const persenAngka = String(dpPersen).replace(',', '.');
   const dpIsi = dpMode === 'persen'
@@ -123,13 +126,14 @@ function SimulasiIsi() {
   const plafonPermai = Math.max(0, PERMAI.plafon - (dpEff - PERMAI.um)); // uang muka lebih besar → plafon KPR lebih kecil
   const hargaCara = skema && !(cara === 'kpr' && dpIsi) ? Math.round(skema.harga) : harga; // harga sesuai cara bayar (bertahap tanpa DP & flat lebih tinggi)
   const targetTotal = isPermai ? (Number(bf) || 0) + dpEff + plafonPermai : hargaCara;
-  useEffect(() => { if (isPermai) { setCara('kpr'); setBf(PERMAI.bf); setTenor(20); setBunga(PERMAI.bunga); setDbr(30); } else { setBf(BF_DEFAULT); } }, [isPermai]); // eslint-disable-line
+  useEffect(() => { if (isPermai) { setCara('kpr'); setBf(PERMAI.bf); setTenor(20); setBunga(PERMAI.bunga); setDbr(30); } else { setBf(utjCara(cara)); } }, [isPermai]); // eslint-disable-line
+  useEffect(() => { if (!isPermai) setBf(utjCara(cara)); }, [cara]); // eslint-disable-line — UTJ ikut cara bayar (boleh diubah manual)
 
   // Susun ulang jadwal setiap kali dasar perhitungan berubah
   useEffect(() => {
     setRows(isPermai ? susunPermai(tglBF, Number(bf) || 0, dpEff, plafonPermai)
-      : susunJadwal(cara, harga, tglBF, Number(bf) || 0, dpBoleh ? dpIsi : null));
-  }, [cara, harga, tglBF, bf, isPermai, dpManual, dpPersen, dpMode]); // eslint-disable-line
+      : susunJadwal(cara, harga, tglBF, Number(bf) || 0, dpBoleh ? dpIsi : null, hjPpn));
+  }, [cara, harga, tglBF, bf, isPermai, dpManual, dpPersen, dpMode, hjPpn]); // eslint-disable-line
 
   // Edit manual: termin terakhir menyeimbangkan otomatis
   const ubahBaris = (i, k, v) => {
@@ -325,7 +329,7 @@ function SimulasiIsi() {
             </select>
             {hargaMode === 'manual' && <InputRupiah style={{ marginTop: 6 }} value={hargaManual}
               onChange={e => setHargaManual(e.target.value)} placeholder="ketik harga" />}
-            <span className="hint">{hargaCara !== harga ? <>Harga dengan cara bayar ini: <b>{fmtRp(hargaCara)}</b> (bertahap tanpa DP / flat).</> : cara === 'kpr' ? 'Plafon KPR = harga − UTJ.' : cara === 'kpr5' ? 'Plafon KPR = harga − DP 5%.' : 'Harga sesuai price list.'}</span></div>}
+            <span className="hint">{skema && skema.ppn === 'inc' ? <>Cara bayar ini <b>tidak mendapat PPN DTP</b> — harga include PPN {Math.round((BIO_PL.ia.ppn ?? 0.11) * 100)}%: <b>{fmtRp(hargaCara)}</b>.</> : hargaCara !== harga ? <>Harga dengan cara bayar ini: <b>{fmtRp(hargaCara)}</b> (bertahap tanpa DP / flat).</> : cara === 'kpr' ? 'Plafon KPR = harga − UTJ.' : cara === 'kpr5' ? 'Plafon KPR = harga − DP 5%.' : 'Harga sesuai price list.'}</span></div>}
           <div className="field"><label>Tanggal {lblBF}</label>
             <input type="date" value={tglBF} onChange={e => setTglBF(e.target.value)} /></div>
           <div className="field"><label>{lblBF} (Rp)</label>

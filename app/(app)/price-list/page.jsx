@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp, catatUnduh } from '@/components/util';
-import { BIO_STANDAR, BIO_IRREG, BIO_PL, BIO_PROMO, tipeBio, PERMAI, PERMAI_PL, caraBayarIA, spekBio } from '@/lib/pricelist';
+import { BIO_STANDAR, BIO_IRREG, BIO_PL, BIO_PROMO, tipeBio, PERMAI, PERMAI_PL, caraBayarIA, spekBio, utjIA } from '@/lib/pricelist';
 import { usePriceList } from '@/components/usePriceList';
 
 // ===== Price List: harga resmi per project + ketersediaan unit, siap dibagikan sebagai PDF =====
@@ -12,17 +12,19 @@ const IMG = p => /BIO/i.test(p) ? '/siteplan-bio.jpg' : '/siteplan-permai.jpg';
 // Spesifikasi ringkas: kamar tidur · kamar mandi · lantai · carport
 function Spek({ x }) { const s = spekBio(x); return <span style={{ whiteSpace: 'nowrap' }} title={s.fasilitas}>🛏 {s.kt} · 🛁 {s.km} · {s.lantai} lt · 🚗 {s.carport}</span>; }
 // Tabel cara bayar Instant Approval: tiap unit 2 kolom (Harga Jual · Harga Jual All In)
+// PPN DTP hanya cara bayar 1, 2a, 2b; cara bayar 3–7 include PPN (kolom all in: all in + PPN atas harga jual)
+const TagPpn = ({ sk }) => <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 4, marginLeft: 4, whiteSpace: 'nowrap', ...(sk.ppn === 'dtp' ? { background: '#2C3A33', color: '#fff' } : { background: '#fff', color: '#A65233', border: '1px solid #A65233' }) }}>{sk.ppn === 'dtp' ? 'PPN DTP' : 'Include PPN'}</span>;
 function TabelCara({ units, judul }) {
-  const rp = n => Number(Math.round(n || 0)).toLocaleString('id-ID');
-  const S = units.map(x => [caraBayarIA(x.standar), caraBayarIA(x.allin)]);
+  const rp = n => typeof n === 'number' ? Number(Math.round(n || 0)).toLocaleString('id-ID') : n;
+  const S = units.map(x => [caraBayarIA(x.standar), caraBayarIA(x.allin, { hj: x.standar })]);
   if (!S.length) return null;
   return <div className="tbl-wrap tbl-compact pl-tbl"><table>
     <thead><tr><th rowSpan={2} style={{ textAlign: 'left' }}>Cara bayar (Rp)</th>{judul.map((j, i) => <th key={i} colSpan={2} className="pl-hijau">{j}</th>)}</tr>
       <tr>{units.flatMap((_, i) => [<th key={'a' + i} className="num pl-hijau">Harga Jual</th>, <th key={'b' + i} className="num pl-hijau">All In</th>])}</tr></thead>
     <tbody>
-      <tr style={{ background: '#2C3A33', color: '#fff' }}><td><b>Uang Tanda Jadi</b></td>{units.map((_, i) => <td key={i} colSpan={2} className="num"><b>{rp(BIO_PL.ia.utj)}</b></td>)}</tr>
+      {[[1, 'Uang Tanda Jadi · cara bayar 1–5'], [2, 'Uang Tanda Jadi · cara bayar 6–7']].map(([g, l]) => <tr key={'utj' + g} style={{ background: '#2C3A33', color: '#fff' }}><td><b>{l}</b></td>{units.map((_, i) => <td key={i} colSpan={2} className="num"><b>{rp(utjIA(g))}</b></td>)}</tr>)}
       {S[0][0].map((sk, k) => { const hot = ['t60', 'flat60'].includes(sk.kode); return [
-        <tr key={sk.kode} style={hot ? { background: '#A65233', color: '#fff' } : { background: 'rgba(166,130,60,.14)' }}><td><b>{sk.no} · {sk.nama}</b></td>{S.map(([a, b], i) => [<td key={'a' + i} className="num"><b>{rp(a[k].harga)}</b></td>, <td key={'b' + i} className="num"><b>{rp(b[k].harga)}</b></td>])}</tr>,
+        <tr key={sk.kode} style={hot ? { background: '#A65233', color: '#fff' } : { background: 'rgba(166,130,60,.14)' }}><td><b>{sk.no} · {sk.nama}</b> <TagPpn sk={sk} /></td>{S.map(([a, b], i) => [<td key={'a' + i} className="num"><b>{rp(a[k].harga)}</b></td>, <td key={'b' + i} className="num"><b>{rp(b[k].harga)}</b></td>])}</tr>,
         ...sk.baris.map((br, j) => <tr key={sk.kode + j} style={hot ? { color: '#A65233', fontWeight: 600 } : undefined}><td style={{ paddingLeft: 18 }}>{br[0]}</td>{S.map(([a, b], i) => [<td key={'a' + i} className="num">{rp(a[k].baris[j][1])}</td>, <td key={'b' + i} className="num">{rp(b[k].baris[j][1])}</td>])}</tr>)];
       })}
     </tbody></table></div>;
@@ -107,12 +109,13 @@ function PriceListIsi({ plv }) {
   const angka = n => Number(n || 0).toLocaleString('id-ID');
   // Baris tabel cara bayar Instant Approval untuk beberapa unit: tiap unit 2 kolom (Harga Jual · Harga Jual All In)
   const barisCara = units => {
-    const S = units.map(x => [caraBayarIA(x.standar), caraBayarIA(x.allin)]);
-    const out = [{ r: ['Uang Tanda Jadi', ...units.flatMap(() => [angka(BIO_PL.ia.utj), angka(BIO_PL.ia.utj)])], b: true, fill: [44, 58, 51], warna: [255, 255, 255], al: ['l'] }];
+    const S = units.map(x => [caraBayarIA(x.standar), caraBayarIA(x.allin, { hj: x.standar })]);
+    const nil = v => typeof v === 'number' ? angka(Math.round(v)) : v;
+    const out = [1, 2].map(g => ({ r: [`Uang Tanda Jadi · cara bayar ${g === 1 ? '1–5' : '6–7'}`, ...units.flatMap(() => [angka(utjIA(g)), angka(utjIA(g))])], b: true, fill: [44, 58, 51], warna: [255, 255, 255], al: ['l'] }));
     S[0][0].forEach((sk, k) => {
       const hot = ['t60', 'flat60'].includes(sk.kode);
-      out.push({ r: [`${sk.no} · ${sk.nama}`, ...S.flatMap(([a, b]) => [angka(Math.round(a[k].harga)), angka(Math.round(b[k].harga))])], b: true, fill: hot ? [166, 82, 51] : [241, 235, 223], warna: hot ? [255, 255, 255] : null, al: ['l'] });
-      sk.baris.forEach((br, j) => out.push({ r: ['   ' + br[0], ...S.flatMap(([a, b]) => [angka(Math.round(a[k].baris[j][1])), angka(Math.round(b[k].baris[j][1]))])], al: ['l'], warna: hot ? [166, 82, 51] : null }));
+      out.push({ r: [`${sk.no} · ${sk.nama} · ${sk.ppn === 'dtp' ? 'PPN DTP' : 'Include PPN'}`, ...S.flatMap(([a, b]) => [angka(Math.round(a[k].harga)), angka(Math.round(b[k].harga))])], b: true, fill: hot ? [166, 82, 51] : [241, 235, 223], warna: hot ? [255, 255, 255] : null, al: ['l'] });
+      sk.baris.forEach((br, j) => out.push({ r: ['   ' + br[0], ...S.flatMap(([a, b]) => [nil(a[k].baris[j][1]), nil(b[k].baris[j][1])])], al: ['l'], warna: hot ? [166, 82, 51] : null }));
     });
     return out;
   };
@@ -154,7 +157,7 @@ function PriceListIsi({ plv }) {
         { h: 'Harga Jual (Rp)', w: 25, a: 'r' }, { h: 'Harga Jual All In (Rp)', w: 25, a: 'r' }, ...kolCicil(19)];
       const y = tabelPL(doc, { x0: M, y: 33, cols, groups: [{ from: 5, to: 6, h: 'LAND' }, ...grupCicil(10)], hijau: [8, 9, 10, 11, 12, 13, 14, 15],
         rows: BIO_STANDAR.map((x, i) => [i + 1, x.tipe, x.ket, x.sub, x.lb, x.lt, x.dim, spekTx(x), angka(x.standar), angka(x.allin), ...x.cicil.map(angka), ...x.cicilAllin.map(angka)]) });
-      doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.text(`Cicilan KPR tanpa DP: plafon = harga − UTJ Rp${angka(BIO_PL.ia.utj)}. Price list ${BIO_PL.judul} · harga tidak termasuk PPN.`, M, y + 4);
+      doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.text(`Cicilan KPR tanpa DP: plafon = harga − UTJ Rp${angka(utjIA(1))}. Price list ${BIO_PL.judul} · PPN DTP cara bayar 1, 2a, 2b · cara bayar 3–7 include PPN · UTJ Rp${angka(utjIA(1))} (cara bayar 1–5) / Rp${angka(utjIA(2))} (6–7).`, M, y + 4);
       doc.setFont('helvetica', 'bold'); doc.text(`Promo ${BIO_PROMO.judul}: Tipe A ${BIO_PROMO.hadiah.A} · Tipe B ${BIO_PROMO.hadiah.B} · Tipe C ${BIO_PROMO.hadiah.C} · corner B & C ${BIO_PROMO.hadiah.corner.split(' — ')[0]}`, M, y + 8);
       doc.setFont('helvetica', 'normal'); doc.text(BIO_PROMO.periode, M, y + 12);
     }
@@ -282,7 +285,7 @@ function PriceListIsi({ plv }) {
           <tbody>{BIO_STANDAR.map(x => <tr key={x.tipe}><td><b>Tipe {x.tipe}</b><span className="sub2">{x.sub}</span></td><td style={{ whiteSpace: 'normal' }}>{x.ket}</td><td>{x.lb}</td><td>{x.lt}</td><td>{x.dim}</td><td><Spek x={x} /></td>
             <td className="num"><b>{rp(x.standar)}</b></td><td className="num"><b>{rp(x.allin)}</b></td>{[...x.cicil, ...x.cicilAllin].map((c, i) => <td key={i} className="num">{rp(c)}</td>)}
             <td><span className={'kp-pill sm ' + (perTipe[x.tipe].ada ? 'kp-ok' : 'kp-no')}>{perTipe[x.tipe].ada} unit</span></td></tr>)}</tbody></table></div>
-          <p className="hint" style={{ margin: '6px 0 0' }}>KPR tanpa DP: plafon = harga − UTJ {rp(BIO_PL.ia.utj)}. Harga tidak termasuk PPN.<br />Promo {BIO_PROMO.judul}: Tipe A {BIO_PROMO.hadiah.A} · Tipe B {BIO_PROMO.hadiah.B} · Tipe C {BIO_PROMO.hadiah.C} · corner B &amp; C {BIO_PROMO.hadiah.corner.split(' — ')[0]} — {BIO_PROMO.periode}.</p></div>
+          <p className="hint" style={{ margin: '6px 0 0' }}>KPR tanpa DP: plafon = harga − UTJ {rp(utjIA(1))}. PPN DTP cara bayar 1, 2a, 2b · cara bayar 3–7 include PPN {Math.round((BIO_PL.ia.ppn ?? 0.11) * 100)}% · UTJ {rp(utjIA(1))} (cara bayar 1–5) / {rp(utjIA(2))} (6–7).<br />Promo {BIO_PROMO.judul}: Tipe A {BIO_PROMO.hadiah.A} · Tipe B {BIO_PROMO.hadiah.B} · Tipe C {BIO_PROMO.hadiah.C} · corner B &amp; C {BIO_PROMO.hadiah.corner.split(' — ')[0]} — {BIO_PROMO.periode}.</p></div>
         <div className="card" style={{ marginTop: 12 }}><div className="bd-head"><h3 style={{ margin: 0 }}>Cara bayar — unit standar</h3><span className="hint">{BIO_PL.judul} · kolom kiri Harga Jual, kanan Harga Jual All In</span></div>
           <TabelCara units={BIO_STANDAR} judul={BIO_STANDAR.map(x => 'Tipe ' + x.tipe)} /></div>
         <div className="card" style={{ marginTop: 12 }}><div className="bd-head"><h3 style={{ margin: 0 }}>IRREGULER</h3><span className="hint">{BIO_PL.tanggal}</span></div>

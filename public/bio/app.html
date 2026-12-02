@@ -648,7 +648,7 @@ const CONFIG = {
   start: '2026-12-11T00:00:00+07:00',             // flash sale 11-13 Desember 2026; jam buka/tutup masih asumsi
   end:   '2026-12-13T23:59:59+07:00',
   wa: '6281385237865',
-  bookingFee: 30000000,                           // = UTJ Instant Approval
+  bookingFee: 5000000,                            // = UTJ cara bayar 1–5
   payMinutes: 5,                                  // batas waktu bayar QRIS; lewat dari ini unit dibuka kembali
   // Cash bertahap (27 Nov 2026). Bunga efektif (anuitas) per tahun, hanya untuk hitungan internal; konsumen hanya melihat cicilan.
   // 12–36 bulan: bagi rata tanpa DP (12 bulan tanpa bunga, hanya paket non-diskon).
@@ -657,8 +657,10 @@ const CONFIG = {
   tahapDp: 10, tahapDpKali: 3, tahapDpMulai: 60, asuransi: 0.4,
   // Program Instant Approval — Cicilan Flat Sampai Lunas (Price List 30 Nov 2026). Faktor harga dihitung balik dari price list
   // (cocok persis untuk Tipe A/B/C & 8 unit hoek): total = UTJ + (harga − UTJ) × faktor, dibulatkan ke Rp100 rb.
-  utjIA: 30000000,
-  iaFaktor: {18: 1.0260132, 24: 1.0492445, 60: 1.2342173}, iaFlat: 1.2342156,
+  // Price list rev PPN & UTJ (Des 2026): UTJ Rp5 jt cara bayar 1–5, Rp30 jt cara bayar 6–7; PPN DTP hanya cara bayar 1, 2a, 2b,
+  // cara bayar 3–7 harga + PPN 11% (all in: harga all in + PPN atas harga jual). Faktor dikalibrasi dari PDF rev.
+  utjIA: 5000000, utjIA2: 30000000, ppnIA: 0.11,
+  iaFaktor: {18: 1.026016, 24: 1.0492519, 60: 1.234218}, iaFlat: 1.2342197,
   // Bio Smart: DP 10% dicicil 3×, cicilan tetap ke developer 12× (±1,29% harga per bulan), sisa dilunasi KPR bank
   smartDp: 10, smartKali: 12, smartPersen: 1.2876, smartBunga: 10,   // bunga tersembunyi Bio Smart (% per tahun), ditambahkan ke sisa yang dilunasi KPR
   // Hadiah barang (mobil, motor, AC) diserahkan setelah uang masuk mencapai persentase ini dari harga transaksi — semua cara bayar
@@ -747,7 +749,7 @@ function orderFrom(x){   // bentuk pesanan dari server -> bentuk yang dipakai ta
     alasan:x.alasan, nama:us.nama, wa:us.hp, dom:us.dom, email:us.email, kode:us.sales || ''};
 }
 function terapkanPL(pl){   // harga & skema dari price list aktif CRM
-  if (pl.ia && pl.ia.utj){ CONFIG.utjIA = CONFIG.bookingFee = pl.ia.utj; if (pl.ia.faktor) CONFIG.iaFaktor = pl.ia.faktor; if (pl.ia.flat) CONFIG.iaFlat = pl.ia.flat; if (pl.ia.bulat) CONFIG.iaBulat = pl.ia.bulat; }
+  if (pl.ia && pl.ia.utj){ CONFIG.utjIA = CONFIG.bookingFee = pl.ia.utj; if (pl.ia.utj2) CONFIG.utjIA2 = pl.ia.utj2; if (pl.ia.ppn != null) CONFIG.ppnIA = pl.ia.ppn; if (pl.ia.faktor) CONFIG.iaFaktor = pl.ia.faktor; if (pl.ia.flat) CONFIG.iaFlat = pl.ia.flat; if (pl.ia.bulat) CONFIG.iaBulat = pl.ia.bulat; }
   if (pl.bunga) CONFIG.rate = pl.bunga;
   PRODUCTS.filter(p => !p.priceMax).forEach(p => { const t = pl.tipe && pl.tipe[p.id.slice(-1).toUpperCase()]; if (t && t.standar){ p.price = t.standar; p.list = t.allin || t.standar; } });
   UNITS.forEach(u => { const ir = pl.irreg && pl.irreg[u.id];
@@ -868,21 +870,21 @@ document.addEventListener('input', e => {
     h.textContent = er || (hpNorm(v).length >= 9 && !hpCek(v) ? '✓ Format nomor benar' : ''); h.classList.toggle('bad', !!er); }
 });
 /* ---------- bandingkan cara bayar ---------- */
-function infoCara(k, H, s){
-  const c = hitungCara(k, H, s), U = c.utj, y = s.years || 25;
+function infoCara(k, H, s, hj){
+  const c = hitungCara(k, H, s, hj), U = c.utj, y = s.years || 25, D = c.dasar;
   const m = {keras: {awal: 0.3 * H, lama: 'lunas ± 2,5 bulan'}, kpr: {awal: U, lama: `KPR ${y} tahun`}, kpr5: {awal: 0.05 * H, lama: `KPR ${y} tahun`},
-    dp20: {awal: 0.2 * H, lama: '18 bulan'}, dp30: {awal: 0.3 * H, lama: '24 bulan'}, flat60: {awal: 0.2 * H, lama: '60 bulan'}}[k] || {awal: U, lama: SKEMA[k].n + ' bulan'};
+    dp20: {awal: 0.2 * D, lama: '18 bulan'}, dp30: {awal: 0.3 * D, lama: '24 bulan'}, flat60: {awal: 0.2 * D, lama: '60 bulan'}}[k] || {awal: U, lama: SKEMA[k].n + ' bulan'};
   return Object.assign({}, c, m);
 }
 function bukaBanding(p){
   const c0 = simCalc(p), s = c0.s, H = c0.H, grup = MODES.map(([t, nm]) => [nm, SKEMA_URUT.filter(k => SKEMA[k].tab === t)]);
   dlgBody.innerHTML = `<h2>Bandingkan cara bayar</h2><div class="spec">${esc(s.unit || p.name)} · harga ${c0.allin ? 'jual all in' : 'jual'} ${rp(H)}${c0.k.startsWith('kpr') ? '' : ''} · ketuk untuk memilih</div>
-    ${grup.map(([nm, ks]) => `<div class="bc-grp">${nm}</div>${ks.map(k => { const x = infoCara(k, H, s);
+    ${grup.map(([nm, ks]) => `<div class="bc-grp">${nm}</div>${ks.map(k => { const x = infoCara(k, H, s, c0.u.price);
       return `<button type="button" class="bc-row${k === c0.k ? ' on' : ''}" data-banding-pilih="${k}">
-        <span class="bc-n"><b>${SKEMA[k].no} · ${SKEMA[k].lbl}</b><small>${x.lama}${x.harga !== H ? ' · harga ' + rpShort(x.harga) : ''}</small></span>
+        <span class="bc-n"><b>${SKEMA[k].no} · ${SKEMA[k].lbl}</b><small>${x.lama}${x.harga !== H ? ' · harga ' + rpShort(x.harga) : ''} · ${x.ppn === 'dtp' ? 'PPN DTP' : 'include PPN'}</small></span>
         <span class="bc-v"><small>Bayar di awal</small><b class="num">${rpShort(x.awal)}</b></span>
         <span class="bc-v"><small>${k === 'keras' ? 'Pelunasan' : 'Per bulan'}</small><b class="num">${k === 'keras' ? rpShort(0.4 * H) : rpShort(x.per)}</b></span></button>`; }).join('')}`).join('')}
-    <p class="terms">Bayar di awal = UTJ + DP (tunai keras: UTJ + DP 1; DP dicicil 3× untuk DP 5% dan flat 60 bulan). Angsuran KPR memakai bunga ${rateStr(rateOf(s))}% dan tenor ${s.years || 25} tahun, estimasi; ketentuan bank yang berlaku.</p>
+    <p class="terms">Bayar di awal = UTJ + DP (tunai keras: UTJ + DP 1; DP dicicil 3× untuk DP 5% dan flat 60 bulan). UTJ ${rpShort(CONFIG.utjIA)} untuk cara bayar 1–5, ${rpShort(CONFIG.utjIA2)} untuk 6–7. Cara bayar 3–7 harga include PPN ${Math.round(CONFIG.ppnIA * 100)}% (tanpa PPN DTP). Angsuran KPR memakai bunga ${rateStr(rateOf(s))}% dan tenor ${s.years || 25} tahun, estimasi; ketentuan bank yang berlaku.</p>
     <button type="button" class="ghost" data-close>Tutup</button>`;
   dlg.showModal();
 }
@@ -930,7 +932,7 @@ function favHTML(){
   const L = state.fav.map(f => ({f, p: PRODUCTS.find(x => x.id === f.p)})).filter(x => x.p);
   if (!L.length) return '';
   return `<section class="favs"><div class="sec-h"><h2>Pilihan tersimpan</h2><span>${L.length} pilihan · tersimpan di perangkat ini</span></div><div class="fav-grid">${L.map(({f, p}, i) => {
-    const u = UNITS.find(x => x.id === f.unit) || p, H = f.basis === 'allin' ? u.list : u.price, c = SKEMA[f.k] ? hitungCara(f.k, H, {years: f.y}) : null;
+    const u = UNITS.find(x => x.id === f.unit) || p, H = f.basis === 'allin' ? u.list : u.price, c = SKEMA[f.k] ? hitungCara(f.k, H, {years: f.y}, u.price) : null;
     return `<div class="fav-card"><button type="button" class="fav-x" data-fav-hapus="${i}" aria-label="Hapus pilihan ${esc(p.name)}">×</button>
       <b>${p.name}${f.unit ? ' · ' + esc(f.unit) : ''}</b><span>${c ? SKEMA[f.k].lbl : ''}</span><span class="num"><b>${c ? (f.k === 'keras' ? rpShort(H) : rpShort(c.per) + '/bln') : ''}</b></span>
       <button type="button" class="chip" data-fav-buka="${i}">Buka simulasi</button></div>`; }).join('')}</div></section>`;
@@ -1443,7 +1445,7 @@ function homeHTML(){
       </section>
       ${lokasiHTML()}
       <div class="usp">
-        <div class="u1"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><p><b>KPR tanpa DP</b><span>Subsidi DP 10% dari developer. UTJ ${rpShort(CONFIG.utjIA)} mengurangi plafon KPR.</span></p></div>
+        <div class="u1"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="24" height="17" rx="3"/><path d="M4 13h24M9 20h5"/></svg></i><p><b>KPR tanpa DP</b><span>Subsidi DP 10% dari developer, PPN DTP. UTJ ${rpShort(CONFIG.utjIA)} mengurangi plafon KPR.</span></p></div>
         <div class="u2"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 5l12 10"/><path d="M7 13v13h18V13"/><path d="M13 26v-7h6v7"/></svg></i><p><b>Tipe B dan C siap huni</b><span>Tipe A serah terima 12 bulan. Datang dan lihat rumahnya langsung.</span></p></div>
         <div class="u3"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="16" height="19" rx="4"/><path d="M8 15h16M12 19h.01M20 19h.01M11 28l2-5M21 28l-2-5"/></svg></i><p><b>3 menit ke Stasiun Serpong</b><span>Lingkungan tematik resort Bali di Serpong.</span></p></div>
         <div class="u4"><i><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 16 5l12 7H4zM7 12v11M13 12v11M19 12v11M25 12v11M4 27h24"/></svg></i><p><b>9 bank partner KPR</b><span>${BANKS}.</span></p></div>
@@ -1503,21 +1505,28 @@ function faktorIA(n){   // 36x & 48x: bunga per bulan diinterpolasi lurus antara
   const r24 = bungaSetara(F[24], 24), r60 = bungaSetara(F[60], 60);
   return fakAn(r24 + (r60 - r24) * (n - 24) / 36, n);
 }
-// H = harga dasar (harga jual / all in). Hasil: harga (harga dengan cara bayar ini), utj, per (angsuran/cicilan utama), plafon (KPR), rows [[label, nominal atau teks]]
-function hitungCara(k, H, s){
-  const U = CONFIG.utjIA, S = SKEMA[k], r = rateOf(s), y = s.years || 25, kl = `Angsuran KPR ${y} tahun · bunga ${rateStr(r)}%*`;
+// H = harga dasar (harga jual / all in), hj = harga jual unit (dasar PPN; bila kosong H dianggap harga jual).
+// Hasil: harga (harga dengan cara bayar ini), utj, per (angsuran/cicilan utama), plafon (KPR), dasar (harga dasar cara bayar ini), ppn ('dtp' / 'inc'), rows [[label, nominal atau teks]]
+const PPN_DTP_IA = ['keras', 'kpr', 'kpr5'];
+const utjCara = k => (k === 't60' || k === 'flat60') ? CONFIG.utjIA2 : CONFIG.utjIA;
+function hitungCara(k, H0, s, hj){
+  const inc = !PPN_DTP_IA.includes(k), H = inc ? H0 + (hj || H0) * CONFIG.ppnIA : H0, c0 = hitungCara0(k, H, s);
+  return Object.assign(c0, {dasar: H, ppn: inc ? 'inc' : 'dtp'});
+}
+function hitungCara0(k, H, s){
+  const U = utjCara(k), S = SKEMA[k], r = rateOf(s), y = s.years || 25, kl = `Angsuran KPR ${y} tahun · bunga ${rateStr(r)}%*`;
   if (k === 'kpr'){ const pl = H - U, a = annuity(pl, r, y); return {harga:H, utj:U, plafon:pl, per:a, rows:[['DP', '0% (subsidi DP 10%), hari ke-14'], ['Plafon KPR (harga − UTJ)', pl], [kl, a]]}; }
   if (k === 'kpr5'){ const pl = 0.95 * H, d = (0.05 * H - U) / 3, a = annuity(pl, r, y); return {harga:H, utj:U, plafon:pl, per:a, rows:[['DP 5% − UTJ (bulan 1–3)', '3 × ' + rp(d)], ['Plafon KPR', pl], [kl, a]]}; }
   if (k === 'keras') return {harga:H, utj:U, per:H - U, rows:[['DP 1 · 30% − UTJ (hari ke-14)', 0.3 * H - U], ['DP 2 · 30% (1 bulan setelah DP 1)', 0.3 * H], ['Pelunasan 40% (1 bulan setelah DP 2)', 0.4 * H]]};
-  if (k === 'dp20') return {harga:H, utj:U, per:0.8 * H / 18, rows:[['DP 20% − UTJ (hari ke-14)', 0.2 * H - U], ['Cicilan bulan 1–18', '18 × ' + rp(0.8 * H / 18)]]};
-  if (k === 'dp30') return {harga:H, utj:U, per:0.7 * H / 24, rows:[['DP 30% − UTJ (hari ke-14)', 0.3 * H - U], ['Cicilan bulan 1–24', '24 × ' + rp(0.7 * H / 24)]]};
+  if (k === 'dp20') return {harga:H, utj:U, per:0.8 * H / 18, rows:[['Harga include PPN', H], ['DP 20% − UTJ (hari ke-14)', 0.2 * H - U], ['Cicilan bulan 1–18', '18 × ' + rp(0.8 * H / 18)]]};
+  if (k === 'dp30') return {harga:H, utj:U, per:0.7 * H / 24, rows:[['Harga include PPN', H], ['DP 30% − UTJ (hari ke-14)', 0.3 * H - U], ['Cicilan bulan 1–24', '24 × ' + rp(0.7 * H / 24)]]};
   if (k === 'flat60'){ const F = bulatIA(0.8 * H * CONFIG.iaFlat), d = 0.2 * H / 3; return {harga:0.2 * H + F, utj:U, per:F / 60, rows:[['DP 1 − UTJ (bulan 1)', d - U], ['DP 2–3 (bulan 2–3)', '2 × ' + rp(d)], ['Cicilan flat bulan 4–63', '60 × ' + rp(F / 60)]]}; }
   const T = bulatIA(U + (H - U) * faktorIA(S.n)), c = (T - U) / S.n;
   return {harga:T, utj:U, per:c, rows:[['DP', 'Tanpa DP'], [`Cicilan bulan 1–${S.n}`, S.n + ' × ' + rp(c)]]};
 }
 function simCalc(p){
-  const s = selOf(p), u = UNITS.find(x => x.id === s.unit) || p, allin = s.basis === 'allin', H = allin ? u.list : u.price, k = monthsOf(s, p), c = hitungCara(k, H, s), g = packOf(p, s.gift);
-  const text = `${SKEMA[k].lbl} · harga ${allin ? 'jual all in' : 'jual'} ${rp(H)}${c.harga !== H ? ' · harga cara bayar ' + rp(c.harga) : ''} · UTJ ${rp(c.utj)} · `
+  const s = selOf(p), u = UNITS.find(x => x.id === s.unit) || p, allin = s.basis === 'allin', H = allin ? u.list : u.price, k = monthsOf(s, p), c = hitungCara(k, H, s, u.price), g = packOf(p, s.gift);
+  const text = `${SKEMA[k].lbl} (${c.ppn === 'dtp' ? 'PPN DTP' : 'include PPN'}) · harga ${allin ? 'jual all in' : 'jual'} ${rp(H)}${c.harga !== H ? ' · harga cara bayar ' + rp(c.harga) : ''} · UTJ ${rp(c.utj)} · `
     + c.rows.map(([a, b]) => a.replace(/\*$/, '') + ' ' + (typeof b === 'number' ? rp(b) : b)).join(' · ');
   return {s, k, H, allin, c, g, u, text, pay: c.per, net: c.harga};
 }
@@ -1529,7 +1538,7 @@ function simCtlHTML(p){
 }
 const SIMLBL = {kpr:'Atur tenor dan bunga KPR', keras:'', dp:'', tanpa:''};
 const HADIAH_TX = () => HADIAH_SERAH;
-const UTJ_TX = () => `Uang tanda jadi (UTJ) ${rp(CONFIG.utjIA)} untuk semua cara bayar: pada KPR tanpa DP mengurangi plafon KPR, pada cara bayar dengan DP mengurangi DP pertama, dan pada bertahap tanpa DP dikurangkan dari harga lalu sisanya dibagi rata.`;
+const UTJ_TX = () => `Uang tanda jadi (UTJ) ${rp(CONFIG.utjIA)} untuk cara bayar 1–5 dan ${rp(CONFIG.utjIA2)} untuk cara bayar 6–7 (bertahap 60× dan DP 20% + flat 60×): pada KPR tanpa DP mengurangi plafon KPR, pada cara bayar dengan DP mengurangi DP pertama, dan pada bertahap tanpa DP dikurangkan dari harga lalu sisanya dibagi rata. PPN DTP hanya untuk tunai keras dan KPR (cara bayar 1, 2a, 2b); cara bayar bertahap 3–7 tidak mendapat PPN DTP sehingga harganya sudah include PPN ${Math.round(CONFIG.ppnIA * 100)}%.`;
 function simDiscHTML(p){ return `<details><summary>Ketentuan &amp; disclaimer simulasi</summary><p style="margin:6px 0 0">${simDiscIsi(p)}</p></details>`; }
 function simDiscIsi(p){
   const m = modeOf(selOf(p));
@@ -1553,15 +1562,15 @@ function refreshSim(p){
   const dp = $('#dPrice'); if (dp) dp.innerHTML = hargaPaketHTML(p);
 }
 function simHTML(p){
-  const {s, k, H, allin, c, g} = simCalc(p), S = SKEMA[k], list = tahapList(p);
+  const {s, k, H, allin, c, g, u} = simCalc(p), S = SKEMA[k], list = tahapList(p);
   const head = k === 'keras' ? `<div class="simlbl">Total dibayar setelah UTJ*</div>
       <div class="big num">${rp(H - c.utj)}</div>
       <div class="simsub num">DP 30% + 30%, pelunasan 40% · lunas ± 2,5 bulan setelah UTJ</div>`
     : `<div class="simlbl">${c.plafon ? 'Estimasi angsuran KPR per bulan*' : 'Cicilan per bulan ke Bio District*'}</div>
       <div class="big num">${rp(c.per)}</div>
-      <div class="simsub num">${S.lbl}${c.plafon ? ` · bunga ${rateStr(rateOf(s))}%* · tenor ${s.years || 25} tahun` : ''}${c.harga !== H ? ' · harga ' + rp(c.harga) : ''}</div>`;
+      <div class="simsub num">${S.lbl}${c.plafon ? ` · bunga ${rateStr(rateOf(s))}%* · tenor ${s.years || 25} tahun` : ''}${c.harga !== H ? ' · harga ' + rp(c.harga) : ''} · ${c.ppn === 'dtp' ? 'PPN DTP' : 'include PPN'}</div>`;
   const opsi = list.length > 1 ? `<div class="tenlbl">Pilihan ${modeName(s).toLowerCase()} (per bulan)</div>
-    <div class="tenors${list.length === 2 ? ' t3' : list.length === 3 ? ' t3' : ''}">${list.map(m => { const x = hitungCara(m, H, s); return `<button type="button" class="ten" data-months="${m}" aria-pressed="${m === k}"><b>${SKEMA[m].pendek}</b><span class="num">${rpShort(x.per)}</span></button>`; }).join('')}</div>` : '';
+    <div class="tenors${list.length === 2 ? ' t3' : list.length === 3 ? ' t3' : ''}">${list.map(m => { const x = hitungCara(m, H, s, u.price); return `<button type="button" class="ten" data-months="${m}" aria-pressed="${m === k}"><b>${SKEMA[m].pendek}</b><span class="num">${rpShort(x.per)}</span></button>`; }).join('')}</div>` : '';
   const tenor = c.plafon ? `<div class="tenlbl">Bandingkan tenor KPR (estimasi per bulan)</div>
     <div class="tenors">${[5,10,15,20,25].map(y => `<button type="button" class="ten" data-years="${y}" aria-pressed="${y === (s.years || 25)}"><b>${y} th</b><span class="num">${rpShort(annuity(c.plafon, rateOf(s), y))}</span></button>`).join('')}</div>` : '';
   return `<div class="simhead">${head}
@@ -1596,13 +1605,13 @@ function ctaHTML(p){
     <button type="button" class="cta alt" data-act="ask">Tanya unit berikutnya</button>`;
   const k = kontakChat();
   return `<button type="button" class="cta wa" data-act="buy">Ajukan booking via WhatsApp</button>
-    <p class="terms" style="margin-top:10px">Dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)} beserta simulasinya. Unit terkunci setelah UTJ ${rpShort(CONFIG.utjIA)} diterima.</p>`;
+    <p class="terms" style="margin-top:10px">Dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)} beserta simulasinya. Unit terkunci setelah UTJ ${rpShort(simCalc(p).c.utj)} diterima.</p>`;
 }
 // Harga di halaman tipe: harga jual unit pilihan + harga jual all in
 function hargaPaketHTML(p){
   const s = selOf(p), su = UNITS.find(x => x.id === s.unit) || p;
   return `<div class="prow big"><span class="d-price num">${rp(su.price)}</span></div>
-    <div class="wasnote">Harga jual${s.unit ? ' ' + s.unit : ''}${p.id === 'tipe-a' ? ' (PPN DTP)' : ''}. Harga jual all in <b>${rp(su.list)}</b>, sudah termasuk biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB.</div>`;
+    <div class="wasnote">Harga jual${s.unit ? ' ' + s.unit : ''} (PPN DTP untuk tunai keras & KPR; cara bayar bertahap 3–7 include PPN ${Math.round(CONFIG.ppnIA * 100)}%). Harga jual all in <b>${rp(su.list)}</b>, sudah termasuk biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB.</div>`;
 }
 function detailHTML(p){
   const s = selOf(p);
@@ -1675,9 +1684,9 @@ function detailHTML(p){
             <div><span>Bangunan</span><b>${p.floors}</b></div>
             <div><span>Status</span><b>${p.status}</b></div>
             <div><span>Kamar tidur / mandi</span><b>${(su.t || p.id.slice(-1).toUpperCase()) === 'C' ? '5+1 / 3+1' : (su.t || p.id.slice(-1).toUpperCase()) === 'B' ? '3 / 3' : '3 / 2'}</b></div>
-            <div><span>Uang tanda jadi</span><b class="num">${rp(CONFIG.utjIA)}</b></div>
+            <div><span>Uang tanda jadi</span><b class="num">${rp(CONFIG.utjIA)} · ${rp(CONFIG.utjIA2)}</b></div>
           </div>
-          <p class="note">Harga jual sudah termasuk IMB serta instalasi listrik dan air bersih. Harga jual all in sudah termasuk juga biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB. Belum termasuk PPN, peningkatan sertifikat, asuransi jiwa, PBB, iuran pengelolaan lingkungan, serta aktivasi listrik dan air.</p>
+          <p class="note">Harga jual sudah termasuk IMB serta instalasi listrik dan air bersih. Harga jual all in sudah termasuk juga biaya akad kredit, AJB, balik nama sertifikat, notaris/PPAT, HGB, dan BPHTB. Belum termasuk PPN (PPN DTP untuk cara bayar 1, 2a, 2b; cara bayar 3–7 sudah include PPN), peningkatan sertifikat, asuransi jiwa, PBB, iuran pengelolaan lingkungan, serta aktivasi listrik dan air.</p>
         </div>
         <div class="panel"><h2>Fasilitas kawasan</h2>
           <ul class="ticks">${FACILITIES.map(f => `<li>${f}</li>`).join('')}</ul>
