@@ -33,6 +33,7 @@ const MENUS = [
   { href: '/marcom', ico: '📊', label: 'Analisa Marcom', roles: ['manager', 'ceo', 'markom'] },
   { href: '/digital', ico: '🚀', label: 'Digital Marketing', roles: ['manager'], khusus: 'digital' }, // sementara khusus akun Andriawan
   { href: '/presentasi', ico: '▶', label: 'Presentasi Project', roles: ['manager'], khusus: 'presentasi' }, // khusus akun Andriawan
+  { href: '/materi-rapat', ico: '📑', label: 'Presentasi Rakor', roles: ['manager'], khusus: 'presentasi' }, // arsip presentasi rapat koordinasi (PDF) — khusus akun Andriawan
   { href: '/kegiatan', ico: '📣', label: 'Kegiatan', roles: ['manager', 'ceo', 'admin', 'markom', 'sales'] },
   { href: '/stock', ico: '🗺', label: 'Master Stock', roles: ['manager', 'ceo', 'admin', 'markom', 'sales', 'collection'] },
   { href: '/price-list', ico: '🏷', label: 'Price List', roles: ['manager', 'ceo', 'admin', 'markom', 'sales', 'collection'] },
@@ -50,7 +51,7 @@ const GRUP = [
   ['Produk', ['/stock', '/price-list', '/kpr']],
   ['Collection & KPR', ['/collection', '/kpr-proses']],
   ['Marketing', ['/marcom', '/digital', '/wa-inbox', '/ai-asisten']],
-  ['Laporan', ['/report', '/presentasi', '/dashboard']],
+  ['Laporan', ['/report', '/presentasi', '/materi-rapat', '/dashboard']],
   ['Pengaturan', ['/settings', '/users', '/log']],
 ];
 // Menu yang tetap di luar kelompok (laptop) & 4 tombol bar bawah (HP) per peran
@@ -179,7 +180,7 @@ export default function Shell({ user, children }) {
 
   useEffect(() => {
     if (path.startsWith('/followup')) { router.replace('/leads'); return; }
-    if (path.startsWith('/presentasi') && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
+    if ((path.startsWith('/presentasi') || path.startsWith('/materi-rapat')) && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
     if (path.startsWith('/digital') && !bolehDigital(user)) { router.replace('/beranda'); return; }
     if (user.role === 'sales' && !path.startsWith('/beranda') && !path.startsWith('/report') && !path.startsWith('/janjian') && !path.startsWith('/form') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/leads') && !path.startsWith('/kegiatan') && !path.startsWith('/distribusi')) router.replace('/beranda');
     if (user.role === 'admin' && !path.startsWith('/dashboard') && !path.startsWith('/booking') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/kegiatan')) router.replace('/dashboard');
