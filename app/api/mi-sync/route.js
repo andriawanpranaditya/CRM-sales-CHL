@@ -576,11 +576,15 @@ async function tarikMetaRinci(sql, opsi = {}) {
   const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const sudahAda = (await sql`SELECT 1 FROM mi_ads_breakdown LIMIT 1`).length > 0;
   const mundur = new Date(Date.now() + 7 * 3600000 - 10 * 86400000).toISOString().slice(0, 10);
-  const since = sudahAda && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // pertama kali / ulang=1: sejak titik mulai; selanjutnya 10 hari terakhir
+  let since = sudahAda && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // pertama kali / ulang=1: sejak titik mulai; selanjutnya 10 hari terakhir
+  let until = hariIni;
+  // dari/sampai: tarik riwayat rincian per potongan periode (mis. per bulan) agar tidak melewati batas 60 detik server; targeting ad set dilewati
+  const historis = !!opsi.dari;
+  if (historis) { since = opsi.dari; until = opsi.sampai && opsi.sampai < hariIni ? opsi.sampai : hariIni; }
   const peta = await petaCampaign(sql);
-  const nTg = await tarikTargeting(sql, akun, peta);
-  const nBd = await tarikBreakdown(sql, akun, since, hariIni, peta);
-  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${hariIni} · ${nBd} baris rincian usia/wilayah/penempatan · ${nTg} ad set` };
+  const nTg = historis ? 0 : await tarikTargeting(sql, akun, peta);
+  const nBd = await tarikBreakdown(sql, akun, since, until, peta);
+  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${until} · ${nBd} baris rincian usia/wilayah/penempatan` + (historis ? ' (riwayat)' : ` · ${nTg} ad set`) };
 }
 
 async function tarikMetaAds(sql, opsi = {}) {
