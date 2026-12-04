@@ -601,7 +601,9 @@ async function tarikMetaAds(sql, opsi = {}) {
   const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const adaApi = (await sql`SELECT 1 FROM mi_ads WHERE sumber = 'meta-api' LIMIT 1`).length > 0;
   const mundur = new Date(Date.now() + 7 * 3600000 - 37 * 86400000).toISOString().slice(0, 10);
-  const since = adaApi && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // tarikan pertama / ulang=1: sejak titik mulai analisa
+  const historis = !!opsi.dari; // tarikan riwayat per potongan periode: hanya mengisi data harian, status campaign tidak diubah
+  const since = historis ? opsi.dari : adaApi && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // tarikan pertama / ulang=1: sejak titik mulai analisa
+  const until = historis && opsi.sampai && opsi.sampai < hariIni ? opsi.sampai : hariIni;
   const rows = [], statusCamp = {}, objCamp = {}, dibuatCamp = {}, akunCamp = {};
   for (const acc of akun) {
     // Semua status — termasuk ARCHIVED/DELETED. Bawaan Graph API menyembunyikan campaign yang diarsipkan/dihapus,
@@ -630,7 +632,7 @@ async function tarikMetaAds(sql, opsi = {}) {
       }
     } catch (e) { console.error('status iklan', e); }
     let url = `https://graph.facebook.com/${GV()}/act_${acc}/insights?level=ad&time_increment=1`
-      + `&time_range=${encodeURIComponent(JSON.stringify({ since, until: hariIni }))}`
+      + `&time_range=${encodeURIComponent(JSON.stringify({ since, until }))}`
       + `&fields=campaign_name,ad_id,ad_name,spend,impressions,reach,inline_link_clicks,actions,video_thruplay_watched_actions&limit=500`
       + `&access_token=${encodeURIComponent(process.env.META_TOKEN)}`;
     let halaman = 0;
@@ -695,7 +697,7 @@ async function tarikMetaAds(sql, opsi = {}) {
     h.tayang = h.tayang || tayang; h.ket.push(ket);
     hasilCRM.set(crm, h);
   }
-  for (const [crm, h] of hasilCRM) {
+  for (const [crm, h] of (historis ? [] : hasilCRM)) {
     const ket = 'Meta: ' + [...new Set(h.ket)].slice(0, 3).join(' / ');
     await sql`UPDATE mi_campaigns SET status = ${h.tayang ? 'Aktif' : 'Selesai'}, tujuan = ${h.tujuan}, sumber = COALESCE(sumber, 'meta-api'),
       meta_info = ${ket} WHERE nama = ${crm}`;
@@ -704,7 +706,7 @@ async function tarikMetaAds(sql, opsi = {}) {
   //  • terdaftar otomatis (⚡) → sudah tidak ada di Ads Manager → Selesai
   //  • dibuat manual → status dibiarkan (keputusan tim), diberi keterangan agar disambungkan lewat Gabungkan
   const tersambung = new Set(hasilCRM.keys());
-  const yatim = (await sql`SELECT nama, sumber, status FROM mi_campaigns WHERE platform ILIKE '%meta%'`).filter(c => !tersambung.has(c.nama));
+  const yatim = historis ? [] : (await sql`SELECT nama, sumber, status FROM mi_campaigns WHERE platform ILIKE '%meta%'`).filter(c => !tersambung.has(c.nama));
   let nYatim = 0;
   for (const c of yatim) {
     if (c.sumber === 'meta-api') {
@@ -733,7 +735,7 @@ async function tarikMetaAds(sql, opsi = {}) {
   }
   const totalSpend = data.reduce((a, x) => a + x[4], 0);
   return { sumber: 'Meta Ads', status: 'sukses', baris: data.length,
-    pesan: `${since} s.d. ${hariIni} · ${semuaNama.size} campaign · spend Rp${Math.round(totalSpend).toLocaleString('id-ID')}` + (baru ? ` · ${baru} campaign baru terdaftar` : '') + (dikoreksi ? ` · ${dikoreksi} campaign dipindah ke project akun iklannya` : '') + ` · ${akun.length} akun iklan` + (nYatim ? ` · ${nYatim} campaign tak ada lagi di Ads Manager → Selesai` : '') };
+    pesan: `${since} s.d. ${until} · ${semuaNama.size} campaign · spend Rp${Math.round(totalSpend).toLocaleString('id-ID')}` + (baru ? ` · ${baru} campaign baru terdaftar` : '') + (dikoreksi ? ` · ${dikoreksi} campaign dipindah ke project akun iklannya` : '') + ` · ${akun.length} akun iklan` + (nYatim ? ` · ${nYatim} campaign tak ada lagi di Ads Manager → Selesai` : '') };
 }
 
 // Colokan konektor berikutnya — aktif otomatis saat env-nya diisi (tanpa ubah kode):
@@ -754,7 +756,9 @@ export async function GET(req) {
   const sql = db();
   const q = new URL(req.url).searchParams;
   // ulang=1: tarik ulang Meta Ads sejak MI_ANALISA_MULAI (mis. 2026-01-01) — dipakai sekali setelah titik mulai dimundurkan
-  const opsi = { lanjut: q.get('lanjut') === '1', ulang: q.get('ulang') === '1' };
+  // dari/sampai (YYYY-MM-DD): tarik riwayat Meta Ads per potongan periode (mis. per bulan) agar tidak melewati batas 60 detik server
+  const tglOk = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
+  const opsi = { lanjut: q.get('lanjut') === '1', ulang: q.get('ulang') === '1', dari: tglOk(q.get('dari')), sampai: tglOk(q.get('sampai')) };
   // Tarikan yang dulu terhenti paksa oleh server (status masih "berjalan" > 90 detik) ditandai gagal
   try {
     await sql`UPDATE mi_sync_log SET status = 'gagal', pesan = 'terhenti — melewati batas waktu 60 detik server'
