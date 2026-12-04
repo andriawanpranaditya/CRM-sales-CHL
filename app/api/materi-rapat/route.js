@@ -74,7 +74,7 @@ export async function GET(req) {
     const html = isiTemplate(s.html, V, teks);
     const kc = s.id + '.catatan';
     return { id: s.id, bagian: s.bagian, judul: s.bagian && /^(Cover|0\d)/.test(s.judul) ? s.judul : (judulDari(html) || s.judul), html,
-      catatan: teks[kc] ?? s.catatan, catatanUbah: teks[kc] != null };
+      catatan: teks[kc] ?? String(s.catatan || '').replace(/\{\{([\w.]+)\}\}/g, (m0, k) => (V[k] ?? m0)), catatanUbah: teks[kc] != null };
   });
   catat(sql, { user, aksi: 'Akses', modul: 'Presentasi Rakor', detail: m.judul, req }).catch(() => {});
   return Response.json({ css: isi.css, slides, sembunyi: Array.isArray(sembunyi) ? sembunyi : [], teks, per: V.perPanjang },

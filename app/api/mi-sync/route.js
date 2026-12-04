@@ -567,7 +567,7 @@ async function tarikTargeting(sql, akun, peta) {
 }
 
 // Tahap terpisah: rincian usia/gender, wilayah, penempatan + targeting ad set
-async function tarikMetaRinci(sql) {
+async function tarikMetaRinci(sql, opsi = {}) {
   if (!process.env.META_TOKEN) return { sumber: 'Meta Ads (rincian)', status: 'dilewati', baris: 0, pesan: 'META_TOKEN belum diisi' };
   await siapkanKolomAds(sql);
   let akun = (process.env.META_AD_ACCOUNT || '').split(',').map(x => x.trim().replace(/^act_/, '')).filter(Boolean);
@@ -576,14 +576,14 @@ async function tarikMetaRinci(sql) {
   const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const sudahAda = (await sql`SELECT 1 FROM mi_ads_breakdown LIMIT 1`).length > 0;
   const mundur = new Date(Date.now() + 7 * 3600000 - 10 * 86400000).toISOString().slice(0, 10);
-  const since = sudahAda ? (mundur > MULAI ? mundur : MULAI) : MULAI; // pertama kali: sejak titik mulai; selanjutnya 10 hari terakhir
+  const since = sudahAda && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // pertama kali / ulang=1: sejak titik mulai; selanjutnya 10 hari terakhir
   const peta = await petaCampaign(sql);
   const nTg = await tarikTargeting(sql, akun, peta);
   const nBd = await tarikBreakdown(sql, akun, since, hariIni, peta);
   return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${hariIni} · ${nBd} baris rincian usia/wilayah/penempatan · ${nTg} ad set` };
 }
 
-async function tarikMetaAds(sql) {
+async function tarikMetaAds(sql, opsi = {}) {
   if (!process.env.META_TOKEN) return { sumber: 'Meta Ads', status: 'dilewati', baris: 0, pesan: 'META_TOKEN belum diisi' };
   await siapkanKolomAds(sql);
   let akun = (process.env.META_AD_ACCOUNT || '').split(',').map(x => x.trim().replace(/^act_/, '')).filter(Boolean);
@@ -601,7 +601,7 @@ async function tarikMetaAds(sql) {
   const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
   const adaApi = (await sql`SELECT 1 FROM mi_ads WHERE sumber = 'meta-api' LIMIT 1`).length > 0;
   const mundur = new Date(Date.now() + 7 * 3600000 - 37 * 86400000).toISOString().slice(0, 10);
-  const since = adaApi ? (mundur > MULAI ? mundur : MULAI) : MULAI; // tarikan pertama: sejak titik mulai analisa
+  const since = adaApi && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // tarikan pertama / ulang=1: sejak titik mulai analisa
   const rows = [], statusCamp = {}, objCamp = {}, dibuatCamp = {}, akunCamp = {};
   for (const acc of akun) {
     // Semua status — termasuk ARCHIVED/DELETED. Bawaan Graph API menyembunyikan campaign yang diarsipkan/dihapus,
@@ -753,7 +753,8 @@ export async function GET(req) {
   }
   const sql = db();
   const q = new URL(req.url).searchParams;
-  const opsi = { lanjut: q.get('lanjut') === '1' };
+  // ulang=1: tarik ulang Meta Ads sejak MI_ANALISA_MULAI (mis. 2026-01-01) — dipakai sekali setelah titik mulai dimundurkan
+  const opsi = { lanjut: q.get('lanjut') === '1', ulang: q.get('ulang') === '1' };
   // Tarikan yang dulu terhenti paksa oleh server (status masih "berjalan" > 90 detik) ditandai gagal
   try {
     await sql`UPDATE mi_sync_log SET status = 'gagal', pesan = 'terhenti — melewati batas waktu 60 detik server'
