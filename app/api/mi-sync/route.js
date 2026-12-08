@@ -253,36 +253,47 @@ async function batchSemua(paths, sisaMs) {
 const nilaiInsight = d => Number(d?.values?.[0]?.value ?? d?.total_value?.value ?? 0) || 0;
 const aksiMeta = (actions, t) => Math.round(Number((actions || []).find(x => x.action_type === t)?.value) || 0);
 // Materi kreatif per iklan: gambar mini (disimpan sebagai data URL agar tetap tampil — URL gambar Meta kedaluwarsa), judul, teks, format, CTA, tautan.
-// Hanya iklan yang pernah mengeluarkan biaya & belum punya materi; maks. 40 per tarikan supaya aman dari batas 60 detik.
+// Dua langkah: (1) iklan → id creative & tautan pratinjau, (2) creative → gambar (thumbnail 360px), teks, CTA.
+// Hanya iklan Meta (id angka) yang pernah mengeluarkan biaya & belum punya materi; maks. 40 per tarikan. Kesalahan dicatat di pesan tarikan.
 async function tarikKreatif(sql) {
-  const daftar = await sql`SELECT s.ad_id FROM mi_ad_status s WHERE s.kreatif_at IS NULL
-    AND EXISTS (SELECT 1 FROM mi_ads a WHERE a.ad_id = s.ad_id AND a.spend > 0) ORDER BY s.updated_at DESC LIMIT 40`.catch(() => []);
-  if (!daftar.length) return 0;
-  const FIELDS = 'creative.thumbnail_width(360).thumbnail_height(360){thumbnail_url,image_url,title,body,object_type,call_to_action_type,instagram_permalink_url,effective_object_story_id},preview_shareable_link';
-  let n = 0;
-  for (let i = 0; i < daftar.length; i += 20) {
-    const ids = daftar.slice(i, i + 20).map(x => x.ad_id);
-    let j = {};
-    try { j = await graphT(`?ids=${ids.join(',')}&fields=${encodeURIComponent(FIELDS)}`, 15000); } catch (e) { console.error('kreatif', e); continue; }
-    await Promise.all(ids.map(async id => {
-      const a = j[id]; if (!a) return;
-      const c = a.creative || {};
-      let thumb = null;
-      const src = c.thumbnail_url || c.image_url;
-      if (src) {
-        try {
-          const r = await fetch(src, { signal: nTimeout(8000) });
-          const buf = Buffer.from(await r.arrayBuffer());
-          if (r.ok && buf.length < 200000) thumb = `data:${r.headers.get('content-type') || 'image/jpeg'};base64,` + buf.toString('base64');
-        } catch {}
+  const daftar = await sql`SELECT s.ad_id FROM mi_ad_status s WHERE s.thumb IS NULL AND s.ad_id ~ '^[0-9]+$'
+    AND EXISTS (SELECT 1 FROM mi_ads a WHERE a.ad_id = s.ad_id AND a.spend > 0) ORDER BY s.updated_at DESC LIMIT 40`;
+  if (!daftar.length) return { n: 0, gagal: '' };
+  let n = 0, gagal = '';
+  const ambilGambar = async src => {
+    if (!src) return null;
+    try {
+      const r = await fetch(src, { signal: nTimeout(8000) });
+      const buf = Buffer.from(await r.arrayBuffer());
+      return r.ok && buf.length < 250000 ? `data:${r.headers.get('content-type') || 'image/jpeg'};base64,` + buf.toString('base64') : null;
+    } catch { return null; }
+  };
+  for (let i = 0; i < daftar.length; i += 25) {
+    const ids = daftar.slice(i, i + 25).map(x => x.ad_id);
+    let iklan = {}, cr = {};
+    try { iklan = await graphT(`?ids=${ids.join(',')}&fields=creative,preview_shareable_link`, 15000); }
+    catch (e) { gagal = gagal || ('iklan: ' + e.message); continue; }
+    const crIds = [...new Set(ids.map(id => iklan[id]?.creative?.id).filter(Boolean))];
+    if (crIds.length) {
+      const F_LENGKAP = 'thumbnail_url,image_url,title,body,object_type,call_to_action_type,instagram_permalink_url,effective_object_story_id';
+      try { cr = await graphT(`?ids=${crIds.join(',')}&fields=${F_LENGKAP}&thumbnail_width=360&thumbnail_height=360`, 15000); }
+      catch (e) {
+        try { cr = await graphT(`?ids=${crIds.join(',')}&fields=thumbnail_url,image_url,title,body&thumbnail_width=360&thumbnail_height=360`, 15000); } // cadangan: kolom minimal
+        catch (e2) { gagal = gagal || ('creative: ' + e2.message); }
       }
+    }
+    await Promise.all(ids.map(async id => {
+      const a = iklan[id]; if (!a) return;
+      const c = cr[a.creative?.id] || {};
+      const thumb = await ambilGambar(c.thumbnail_url) || await ambilGambar(c.image_url);
       const tautan = c.instagram_permalink_url || a.preview_shareable_link || (c.effective_object_story_id ? 'https://www.facebook.com/' + c.effective_object_story_id : '');
-      await sql`UPDATE mi_ad_status SET thumb = ${thumb}, judul = ${String(c.title || '').slice(0, 200)}, teks = ${String(c.body || '').slice(0, 1200)},
-        format = ${String(c.object_type || '')}, cta = ${String(c.call_to_action_type || '')}, tautan = ${tautan}, kreatif_at = now() WHERE ad_id = ${id}`;
-      n++;
+      // kreatif_at hanya diisi bila gambar berhasil, supaya iklan tanpa gambar dicoba lagi di tarikan berikutnya
+      await sql`UPDATE mi_ad_status SET thumb = COALESCE(${thumb}, thumb), judul = ${String(c.title || '').slice(0, 200)}, teks = ${String(c.body || '').slice(0, 1200)},
+        format = ${String(c.object_type || '')}, cta = ${String(c.call_to_action_type || '')}, tautan = ${tautan}, kreatif_at = ${thumb ? new Date().toISOString() : null} WHERE ad_id = ${id}`;
+      if (thumb) n++;
     }));
   }
-  return n;
+  return { n, gagal };
 }
 
 // Insights untuk sekumpulan postingan, dibundel. Mengembalikan { [mediaId]: {reach, saved, shares, views, klik_bio, avg_watch} }
@@ -620,9 +631,9 @@ async function tarikMetaRinci(sql, opsi = {}) {
   const peta = await petaCampaign(sql);
   const nTg = historis ? 0 : await tarikTargeting(sql, akun, peta);
   const nBd = await tarikBreakdown(sql, akun, since, until, peta);
-  let nKr = 0;
-  if (!historis) { try { nKr = await tarikKreatif(sql); } catch (e) { console.error('kreatif iklan', e); } }
-  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${until} · ${nBd} baris rincian usia/wilayah/penempatan` + (historis ? ' (riwayat)' : ` · ${nTg} ad set`) + (nKr ? ` · ${nKr} materi iklan` : '') };
+  let kr = { n: 0, gagal: '' };
+  if (!historis) { try { kr = await tarikKreatif(sql); } catch (e) { kr = { n: 0, gagal: e.message }; } }
+  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${until} · ${nBd} baris rincian usia/wilayah/penempatan` + (historis ? ' (riwayat)' : ` · ${nTg} ad set`) + (kr.n ? ` · ${kr.n} gambar materi iklan` : '') + (kr.gagal ? ` · materi iklan gagal: ${String(kr.gagal).slice(0, 160)}` : '') };
 }
 
 async function tarikMetaAds(sql, opsi = {}) {

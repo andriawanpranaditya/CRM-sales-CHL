@@ -752,7 +752,7 @@ function slideProyek(P, dari) {
             <div key={c.nama} className="pz-box" style={{ flex: 1, gap: 6, padding: '12px 14px' }}>
               <div style={{ display: 'flex', gap: 10 }}>
                 {a?.thumb ? <img src={a.thumb} alt="" style={{ width: 118, height: 118, objectFit: 'cover', borderRadius: 10, flex: '0 0 118px' }} />
-                  : <div style={{ width: 118, height: 118, borderRadius: 10, background: '#EFE8D8', flex: '0 0 118px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 10, color: '#6B776F', padding: 6 }}>{a ? 'gambar belum tersinkron' : 'tanpa iklan berbayar'}</div>}
+                  : <div style={{ width: 118, height: 118, borderRadius: 10, background: '#EFE8D8', flex: '0 0 118px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 10, color: '#6B776F', padding: 6 }}>{a ? (a.meta ? 'gambar belum tersinkron' : 'Google Ads — tanpa gambar') : 'tanpa iklan berbayar'}</div>}
                 <div style={{ minWidth: 0, fontSize: 11.5, lineHeight: 1.35 }}>
                   <b style={{ fontSize: 13, wordBreak: 'break-word' }}>{c.nama}</b>
                   <div className="pz-sub" style={{ fontSize: 10.5 }}>{c.platform || '-'} · biaya {rpK(c.spend)} · {c.lead} lead · {c.l2} berkualitas · {c.booking} Booking</div>

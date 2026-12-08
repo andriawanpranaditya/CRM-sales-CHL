@@ -33,7 +33,7 @@ export default function KreatifCampaign({ project, d1, d2 }) {
                 {c.iklan.map(a => (
                   <div key={a.ad_id} style={{ width: 140, flex: '0 0 140px', fontSize: 11.5 }}>
                     {a.thumb ? <a href={a.tautan || undefined} target="_blank" rel="noopener"><img src={a.thumb} alt={a.nama} style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>
-                      : <div style={{ width: 140, height: 140, borderRadius: 10, background: 'var(--paper, #F5F2EA)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#8A8F86', fontSize: 11, padding: 8 }}>gambar belum tersinkron</div>}
+                      : <div style={{ width: 140, height: 140, borderRadius: 10, background: 'var(--paper, #F5F2EA)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#8A8F86', fontSize: 11, padding: 8 }}>{a.meta ? 'gambar belum tersinkron' : 'Google Ads — tanpa gambar'}</div>}
                     <div style={{ fontWeight: 600, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.nama}>{a.nama}</div>
                     <div className="hint" style={{ fontSize: 11 }}>{a.views3 ? `👁 ${ang(a.views3)} · ` : ''}♥ {ang(a.reaksi)} · 💬 {ang(a.komentar)} · ↗ {ang(a.bagikan)} · 🔖 {ang(a.simpan)}</div>
                     <div className="hint" style={{ fontSize: 11 }}>{ang(a.hasil)} hasil · {rp(a.spend)}</div>
