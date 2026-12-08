@@ -741,6 +741,29 @@ function slideProyek(P, dari) {
               <td>{rpK(c.biaya)}</td><td>{c.lead}</td><td>{c.l2}</td><td><b>{c.booking}</b></td><td>{c.l2 ? rpK(c.biaya / c.l2) : '—'}</td><td style={{ color: w, fontWeight: 700, fontSize: 11 }}>{sr}</td></tr>; })}</tbody></table>
           <div className="pz-sub" style={{ fontSize: 9.5 }}>Kualitas = lead berkualitas. Saran otomatis: "Naikkan" bila sudah menghasilkan Booking dengan biaya per lead berkualitas ≤ rata-rata ({rpK(cpqlRata)}); "Perbaiki targeting" bila kualitas lead di bawah setengah rata-rata; "Evaluasi" bila berbiaya tanpa lead berkualitas.</div></div></div></>) });
 
+    // 7.4b Kreatif per campaign: materi iklan, view, suka, komentar, share & analisa kenapa menghasilkan lead
+    const KRF = (pr.kreatif?.campaign || []).filter(c => c.spend > 0 || c.lead > 0).slice(0, 3);
+    if (KRF.length) {
+      const angK = n => Math.round(Number(n) || 0).toLocaleString('id-ID');
+      out.push({ judul: 'Marketing: kreatif campaign', isi: L(BAB, '7.4b', <>
+        <h2><T k={KT('mkt.kreatif')}>{KRF[0].lead ? `Kreatif penghasil lead: ${KRF[0].nama} — ${KRF[0].lead} lead${KRF[0].cpl ? `, ${rpK(KRF[0].cpl)} per lead` : ''}` : `Kreatif ${KRF.length} campaign teratas & alasan hasilnya`}</T></h2>
+        <div className="pz-row" style={{ flex: 1, gap: 12, minHeight: 0 }}>
+          {KRF.map(c => { const a = c.iklan[0]; return (
+            <div key={c.nama} className="pz-box" style={{ flex: 1, gap: 6, padding: '12px 14px' }}>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {a?.thumb ? <img src={a.thumb} alt="" style={{ width: 118, height: 118, objectFit: 'cover', borderRadius: 10, flex: '0 0 118px' }} />
+                  : <div style={{ width: 118, height: 118, borderRadius: 10, background: '#EFE8D8', flex: '0 0 118px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 10, color: '#6B776F', padding: 6 }}>{a ? 'gambar belum tersinkron' : 'tanpa iklan berbayar'}</div>}
+                <div style={{ minWidth: 0, fontSize: 11.5, lineHeight: 1.35 }}>
+                  <b style={{ fontSize: 13, wordBreak: 'break-word' }}>{c.nama}</b>
+                  <div className="pz-sub" style={{ fontSize: 10.5 }}>{c.platform || '-'} · biaya {rpK(c.spend)} · {c.lead} lead · {c.l2} berkualitas · {c.booking} Booking</div>
+                  {a && <div style={{ fontSize: 10.5, marginTop: 4 }}>{a.views3 ? `👁 ${angK(a.views3)} view · ` : ''}♥ {angK(a.reaksi)} · 💬 {angK(a.komentar)} · ↗ {angK(a.bagikan)} share · 🔖 {angK(a.simpan)}<br /><span className="pz-sub">{a.nama}</span></div>}
+                </div></div>
+              <ul style={{ margin: '2px 0 0', paddingLeft: 15, fontSize: 10.8, lineHeight: 1.38 }}>{c.analisa.slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </div>); })}
+        </div>
+        <div className="pz-sub" style={{ fontSize: 9.5 }}>Materi & interaksi iklan dari Meta Ads (view = tayang ≥ 3 detik); lead, kualitas & Booking dari CRM (lead bertanda campaign). Analisa dibandingkan dengan rata-rata semua campaign project sejak {sejak}.</div></>) });
+    }
+
     // 7.4 Konten organik & website (bila datanya ada)
     const KO = MK.konten, WB = MK.web;
     if ((KO && KO.n) || WB) {

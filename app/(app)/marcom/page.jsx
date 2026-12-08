@@ -4,6 +4,7 @@ import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp, fmtDate, todayISO } from '@/components/util';
 import InputRupiah from '@/components/InputRupiah';
 import SeoPanel from '@/components/SeoPanel';
+import KreatifCampaign from '@/components/KreatifCampaign';
 
 const PLATFORM = ['Instagram', 'Facebook', 'Tiktok', 'Google', 'Youtube', 'Website', 'Lainnya'];
 const FORMAT = ['Reels / Short Video', 'Carousel', 'Single Post', 'Story', 'Video Panjang', 'Live', 'Search Ads', 'Display / Banner', 'Lainnya'];
@@ -893,6 +894,7 @@ export default function MarcomPage() {
       </>)}
 
       {tab === 'iklan' && (<>
+        <KreatifCampaign project={fProj} d1={rentang[0] || '2026-09-01'} d2={rentang[1] || todayISO()} />
         {metaApi && !showCampManual && !cEdit && (
           <div className="card" style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span className="hint">Campaign <b>Meta &amp; Google Ads</b> terdaftar otomatis beserta spend-nya. Form manual hanya untuk TikTok, YouTube, atau Offline (event, banner, kanvasing).</span>

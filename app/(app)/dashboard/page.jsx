@@ -4,7 +4,8 @@ import { penanggungKinerja } from '@/lib/sales-kinerja';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
 import Link from 'next/link';
-import { api, fmtRp, fmtDate, reminder, catatUnduh, tanpaHeaderCetak } from '@/components/util';
+import { api, fmtRp, fmtDate, reminder, catatUnduh, tanpaHeaderCetak, todayISO } from '@/components/util';
+import { htmlKreatifDoc } from '@/lib/campaign-kreatif-html';
 
 const AKTIF = ['New', 'Cold', 'Warm', 'Hot', 'Appointment', 'Site Visit', 'Booking'];
 
@@ -638,6 +639,9 @@ export default function Dashboard({ hanyaReport = false, filterLuar = null }) {
     // Data modul Analisa Marcom — bila akun tidak punya akses, bagian marcom dilewati
     let mi = null;
     try { mi = await api('/api/marcom?d1=' + (d1 || '') + '&d2=' + (d2 || '') + '&project=' + encodeURIComponent(proj || '')); } catch {}
+    // Kreatif per campaign (materi iklan, view, suka, share + analisa) — bila akun tidak punya akses, bagian ini dilewati
+    let kreatif = null;
+    try { kreatif = await api('/api/kreatif?d1=' + (d1 || '2026-09-01') + '&d2=' + (d2 || todayISO()) + '&project=' + encodeURIComponent(proj || '') + '&maks=5', { silent: true }); } catch {}
     let slr = null;
     try { slr = await api('/api/status-log?d1=' + (d1 || '') + '&d2=' + (d2 || '') + '&project=' + encodeURIComponent(proj || '')); } catch {}
     // Proses KPR (Sales/Manager/CEO) — peran lain tidak punya akses, bagian KPR dilewati
@@ -828,6 +832,7 @@ ${baris.length || tanpa ? baris.map(r => `<tr><td style="word-wrap:break-word"><
 </table>`;
 })()}
 <p class="muted" style="font-size:8.5pt">L0 lead masuk · L2 lead berkualitas (Warm/Hot/Site Visit+) · L3 Booking/Closing · CPQL = spend ÷ L2. Campaign tanpa lead tetap ditampilkan agar jumlah spend sama dengan total. Baris "(tanpa data)" = lead tanpa jejak campaign.</p>
+${htmlKreatifDoc(kreatif, { judul: 'Kreatif iklan & analisa per campaign' })}
 ${bk.length ? `<h3>Kreatif Penghasil Lead (utm_content)</h3>
 <table><tr><th>Kode Kreatif</th><th style="width:50px;text-align:center">L0</th><th style="width:50px;text-align:center">L2</th><th style="width:60px;text-align:center">Booking</th><th>Grafik</th></tr>
 ${bk.map(r => `<tr><td><b>${esc(r.kunci)}</b></td><td style="text-align:center">${r.l0}</td><td style="text-align:center"><b>${r.l2}</b></td><td style="text-align:center">${r.l3}</td><td>${barW(r.l0, bkMax, '#C9922E')}</td></tr>`).join('')}

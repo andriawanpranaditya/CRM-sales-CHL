@@ -3,6 +3,7 @@ import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { tentukanProject } from '@/lib/proyek';
 import { siapkanSeo, jalur } from '@/lib/seo';
+import { siapkanKolomKreatif } from '@/lib/campaign-kreatif';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -250,6 +251,39 @@ async function batchSemua(paths, sisaMs) {
   return hasil.flat();
 }
 const nilaiInsight = d => Number(d?.values?.[0]?.value ?? d?.total_value?.value ?? 0) || 0;
+const aksiMeta = (actions, t) => Math.round(Number((actions || []).find(x => x.action_type === t)?.value) || 0);
+// Materi kreatif per iklan: gambar mini (disimpan sebagai data URL agar tetap tampil — URL gambar Meta kedaluwarsa), judul, teks, format, CTA, tautan.
+// Hanya iklan yang pernah mengeluarkan biaya & belum punya materi; maks. 40 per tarikan supaya aman dari batas 60 detik.
+async function tarikKreatif(sql) {
+  const daftar = await sql`SELECT s.ad_id FROM mi_ad_status s WHERE s.kreatif_at IS NULL
+    AND EXISTS (SELECT 1 FROM mi_ads a WHERE a.ad_id = s.ad_id AND a.spend > 0) ORDER BY s.updated_at DESC LIMIT 40`.catch(() => []);
+  if (!daftar.length) return 0;
+  const FIELDS = 'creative.thumbnail_width(360).thumbnail_height(360){thumbnail_url,image_url,title,body,object_type,call_to_action_type,instagram_permalink_url,effective_object_story_id},preview_shareable_link';
+  let n = 0;
+  for (let i = 0; i < daftar.length; i += 20) {
+    const ids = daftar.slice(i, i + 20).map(x => x.ad_id);
+    let j = {};
+    try { j = await graphT(`?ids=${ids.join(',')}&fields=${encodeURIComponent(FIELDS)}`, 15000); } catch (e) { console.error('kreatif', e); continue; }
+    await Promise.all(ids.map(async id => {
+      const a = j[id]; if (!a) return;
+      const c = a.creative || {};
+      let thumb = null;
+      const src = c.thumbnail_url || c.image_url;
+      if (src) {
+        try {
+          const r = await fetch(src, { signal: nTimeout(8000) });
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (r.ok && buf.length < 200000) thumb = `data:${r.headers.get('content-type') || 'image/jpeg'};base64,` + buf.toString('base64');
+        } catch {}
+      }
+      const tautan = c.instagram_permalink_url || a.preview_shareable_link || (c.effective_object_story_id ? 'https://www.facebook.com/' + c.effective_object_story_id : '');
+      await sql`UPDATE mi_ad_status SET thumb = ${thumb}, judul = ${String(c.title || '').slice(0, 200)}, teks = ${String(c.body || '').slice(0, 1200)},
+        format = ${String(c.object_type || '')}, cta = ${String(c.call_to_action_type || '')}, tautan = ${tautan}, kreatif_at = now() WHERE ad_id = ${id}`;
+      n++;
+    }));
+  }
+  return n;
+}
 
 // Insights untuk sekumpulan postingan, dibundel. Mengembalikan { [mediaId]: {reach, saved, shares, views, klik_bio, avg_watch} }
 async function insightBundel(targets, sisaMs) {
@@ -464,6 +498,8 @@ async function siapkanKolomAds(sql) {
   try { await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS thruplay integer`; } catch {}
   try { await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS ad_id text`; } catch {}
   try { await sql`CREATE TABLE IF NOT EXISTS mi_ad_status (ad_id text PRIMARY KEY, nama text, campaign text, status text, updated_at timestamptz NOT NULL DEFAULT now())`; } catch {}
+  // Interaksi iklan (dari actions insights yang sama, tanpa panggilan tambahan) & materi kreatif per iklan (gambar mini, teks, CTA)
+  try { await siapkanKolomKreatif(sql); } catch {}
   try { await sql`CREATE TABLE IF NOT EXISTS mi_ads_breakdown (
     tgl date NOT NULL, campaign text NOT NULL, dim text NOT NULL, k1 text NOT NULL, k2 text NOT NULL DEFAULT '',
     spend numeric DEFAULT 0, impresi integer DEFAULT 0, klik integer DEFAULT 0, hasil integer DEFAULT 0,
@@ -584,7 +620,9 @@ async function tarikMetaRinci(sql, opsi = {}) {
   const peta = await petaCampaign(sql);
   const nTg = historis ? 0 : await tarikTargeting(sql, akun, peta);
   const nBd = await tarikBreakdown(sql, akun, since, until, peta);
-  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${until} · ${nBd} baris rincian usia/wilayah/penempatan` + (historis ? ' (riwayat)' : ` · ${nTg} ad set`) };
+  let nKr = 0;
+  if (!historis) { try { nKr = await tarikKreatif(sql); } catch (e) { console.error('kreatif iklan', e); } }
+  return { sumber: 'Meta Ads (rincian)', status: 'sukses', baris: nBd, pesan: `${since} s.d. ${until} · ${nBd} baris rincian usia/wilayah/penempatan` + (historis ? ' (riwayat)' : ` · ${nTg} ad set`) + (nKr ? ` · ${nKr} materi iklan` : '') };
 }
 
 async function tarikMetaAds(sql, opsi = {}) {
@@ -725,17 +763,20 @@ async function tarikMetaAds(sql, opsi = {}) {
     'meta:' + r.ad_id + ':' + r.date_start, r.date_start, peta.get(r.campaign_name.toLowerCase()), String(r.ad_name || '').slice(0, 200),
     Number(r.spend) || 0, Number(r.impressions) || 0, Number(r.reach) || 0, Number(r.inline_link_clicks) || 0, hasilMeta(r.actions),
     Math.round(Number((r.actions || []).find(x => x.action_type === 'video_view')?.value) || 0),
-    Math.round((r.video_thruplay_watched_actions || []).reduce((t, x) => t + (Number(x.value) || 0), 0)), String(r.ad_id || '')]);
+    Math.round((r.video_thruplay_watched_actions || []).reduce((t, x) => t + (Number(x.value) || 0), 0)), String(r.ad_id || ''),
+    aksiMeta(r.actions, 'post_reaction'), aksiMeta(r.actions, 'comment'), aksiMeta(r.actions, 'post'), aksiMeta(r.actions, 'onsite_conversion.post_save')]);
   for (let i = 0; i < data.length; i += 500) {
     const b = data.slice(i, i + 500);
-    await sql`INSERT INTO mi_ads (ext_key, tgl, campaign, kreatif, spend, impresi, reach, klik, hasil, views3, thruplay, ad_id, sumber, created_by)
-      SELECT x.k, x.t, x.c, x.kr, x.sp, x.im, x.re, x.kl, x.ha, x.v3, x.tp, x.ai, 'meta-api', 'auto-meta'
+    await sql`INSERT INTO mi_ads (ext_key, tgl, campaign, kreatif, spend, impresi, reach, klik, hasil, views3, thruplay, ad_id, reaksi, komentar, bagikan, simpan, sumber, created_by)
+      SELECT x.k, x.t, x.c, x.kr, x.sp, x.im, x.re, x.kl, x.ha, x.v3, x.tp, x.ai, x.rk, x.km, x.bg, x.sm, 'meta-api', 'auto-meta'
       FROM unnest(${b.map(x => x[0])}::text[], ${b.map(x => x[1])}::date[], ${b.map(x => x[2])}::text[], ${b.map(x => x[3])}::text[],
                   ${b.map(x => x[4])}::numeric[], ${b.map(x => x[5])}::int[], ${b.map(x => x[6])}::int[], ${b.map(x => x[7])}::int[], ${b.map(x => x[8])}::int[],
-                  ${b.map(x => x[9])}::int[], ${b.map(x => x[10])}::int[], ${b.map(x => x[11])}::text[])
-        AS x(k, t, c, kr, sp, im, re, kl, ha, v3, tp, ai)
+                  ${b.map(x => x[9])}::int[], ${b.map(x => x[10])}::int[], ${b.map(x => x[11])}::text[],
+                  ${b.map(x => x[12])}::int[], ${b.map(x => x[13])}::int[], ${b.map(x => x[14])}::int[], ${b.map(x => x[15])}::int[])
+        AS x(k, t, c, kr, sp, im, re, kl, ha, v3, tp, ai, rk, km, bg, sm)
       ON CONFLICT (ext_key) DO UPDATE SET views3 = EXCLUDED.views3, thruplay = EXCLUDED.thruplay, ad_id = EXCLUDED.ad_id, spend = EXCLUDED.spend, impresi = EXCLUDED.impresi, reach = EXCLUDED.reach,
-        klik = EXCLUDED.klik, hasil = EXCLUDED.hasil, campaign = EXCLUDED.campaign, kreatif = EXCLUDED.kreatif`;
+        klik = EXCLUDED.klik, hasil = EXCLUDED.hasil, campaign = EXCLUDED.campaign, kreatif = EXCLUDED.kreatif,
+        reaksi = EXCLUDED.reaksi, komentar = EXCLUDED.komentar, bagikan = EXCLUDED.bagikan, simpan = EXCLUDED.simpan`;
   }
   const totalSpend = data.reduce((a, x) => a + x[4], 0);
   return { sumber: 'Meta Ads', status: 'sukses', baris: data.length,

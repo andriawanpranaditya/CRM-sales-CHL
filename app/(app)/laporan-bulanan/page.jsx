@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
+import { htmlKreatifDoc } from '@/lib/campaign-kreatif-html';
 
 // ===== Laporan Bulanan Sales & Marketing (menu Laporan) — bentuk slide, sistemnya sama dengan Presentasi Project & Presentasi Rakor =====
 // ✎ Edit kalimat (klik teks bergaris putus-putus) & catatan pembicara · 👁 sembunyikan slide · ▶ Mulai presentasi (layar penuh), ← → / klik, F ·
@@ -92,6 +93,7 @@ ${d.ini.alasanDrop.map(([a, k]) => { const m = (d.ini.dropInfo.perPosisi[0][1].f
 ${kanal.length ? kanal.map(k => `<tr><td><b>${esc(k.kanal)}</b></td><td ${c}>${k.lead}</td><td ${c}>${k.l2} <span class="kecil muted">${pct(k.l2, k.lead)}</span></td><td ${c}>${k.datang}</td><td ${c}><b>${k.booking}</b></td><td ${n}>${k.nilai ? rp(k.nilai) : '—'}</td><td ${n}>${k.biaya ? rp(k.biaya) : '—'}</td><td ${n}>${k.biaya && k.lead ? rp(k.biaya / k.lead) : '—'}</td></tr>`).join('') : `<tr><td colspan="8" class="muted">Belum ada lead marketing di periode ini.</td></tr>`}</table>
 ${camp.length ? `<h3>Campaign</h3><table><tr><th>Campaign</th><th>Platform</th><th ${n}>Biaya</th><th ${c}>Klik</th><th ${c}>Lead</th><th ${c}>Berkualitas</th><th ${c}>Booking</th><th ${n}>Biaya / lead</th></tr>
 ${camp.map(x => `<tr><td>${esc(x.nama)}</td><td>${esc(x.platform || '—')}</td><td ${n}>${x.biaya ? rp(x.biaya) : '—'}</td><td ${c}>${x.klik || '—'}</td><td ${c}>${x.lead}</td><td ${c}>${x.l2}</td><td ${c}>${x.booking}</td><td ${n}>${x.biaya && x.lead ? rp(x.biaya / x.lead) : '—'}</td></tr>`).join('')}</table>` : ''}
+${htmlKreatifDoc(d.kreatif, { judul: 'Kreatif iklan & analisa per campaign' })}
 <h3>Serah terima Marcom → sales</h3>
 <p>Lead masuk lewat Marcom <b>${sr.marcom}</b> · dioper ke sales <b>${sr.dioper}</b> (${pct(sr.dioper, sr.marcom)}) · sudah di-follow up sales <b>${sr.difu}</b> (${pct(sr.difu, sr.dioper)} dari yang dioper) · menjadi lead berkualitas <b>${sr.l2}</b> · belum dioper <b>${sr.belumOper}</b>.</p>
 ${d.ini.konten ? `<p><b>Konten organik:</b> ${d.ini.konten.n} konten · jangkauan ${d.ini.konten.reach.toLocaleString('id-ID')} · interaksi ${d.ini.konten.interaksi.toLocaleString('id-ID')} (${pct(d.ini.konten.interaksi, d.ini.konten.reach)}).${d.ini.konten.top.length ? ' Teratas: ' + d.ini.konten.top.map(k => `"${esc(k.topik || k.format || 'konten')}" (${esc(k.platform || '')}, jangkauan ${k.reach.toLocaleString('id-ID')})`).join('; ') + '.' : ''}</p>` : ''}

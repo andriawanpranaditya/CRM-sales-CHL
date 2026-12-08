@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { hitungVisitor, siapkanJanjian } from '@/lib/janjian';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { ringkasMarketing } from '@/lib/presentasi-marketing';
+import { analisaCampaign } from '@/lib/campaign-kreatif';
 
 export const dynamic = 'force-dynamic';
 
@@ -195,5 +196,8 @@ export async function GET(req) {
   // Sisi marketing (iklan, kanal, campaign, konten, website, serah terima ke sales) — periode mengikuti 'sejak' presentasi (default 1 Jan)
   let marketing = null;
   try { marketing = await ringkasMarketing(sql, pj, dari); } catch (e) { console.error('presentasi marketing', e); }
-  return Response.json({ project: pj, today, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan, marketing });
+  // Kreatif per campaign (materi iklan, view, suka, share + analisa) — periode sama dengan sisi marketing
+  let kreatif = null;
+  try { kreatif = await analisaCampaign(sql, { projects: [pj], dari, sampai: today, maks: 3 }); } catch (e) { console.error('presentasi kreatif', e); }
+  return Response.json({ project: pj, today, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan, marketing, kreatif });
 }
