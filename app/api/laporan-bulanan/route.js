@@ -1,39 +1,61 @@
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { catat } from '@/lib/log';
 import { susunLaporan } from '@/lib/laporan-bulanan';
+import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
+import { RAKOR_2026 } from '@/lib/rakor-2026';
+import { isiTemplate } from '@/lib/rakor-data';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // ===== Laporan Bulanan Sales & Marketing — KHUSUS akun Head of Sales & Marketing (Andriawan), dicek di menu, halaman & API =====
-// Laporan selalu per project (Bio District dan Permai Indah tidak digabung).
+// Bentuk slide, sistemnya sama dengan Presentasi Project & Presentasi Rakor. Laporan selalu per project (Bio District dan Permai Indah tidak digabung).
 // GET  ?bulan=YYYY-MM&project=NAMA&sampai=YYYY-MM-DD   (sampai = tanggal potong bila dipresentasikan sebelum bulan berakhir)
-// POST { bulan, project, teks }       catatan & rencana Head of S&M untuk bulan + project tsb (khusus manager)
+//      -> data laporan + { css, slides:[{id, judul, bagian, html, catatan, catatanUbah}], sembunyi, teks }
+// POST { aksi:'teks', bulan, project, k, teks }       -> kalimat / catatan pembicara yang diedit (per bulan + project; kosong = kembali otomatis)
+// POST { aksi:'sembunyi', project, id, sembunyi }     -> sembunyikan slide saat presentasi & PDF (per project, berlaku untuk semua bulan)
 async function daftarProject(sql, user) {
   const r = await sql`SELECT items FROM settings WHERE key = 'project'`.catch(() => []);
   const semua = Array.isArray(r[0]?.items) && r[0].items.length ? r[0].items : DEFAULT_SETTINGS.project;
   return user.projects ? semua.filter(p => user.projects.includes(p)) : semua;
 }
-async function ambilCatatan(sql) {
-  const r = await sql`SELECT items FROM settings WHERE key = 'laporan_bulanan_catatan'`.catch(() => []);
-  return r[0]?.items && typeof r[0].items === 'object' && !Array.isArray(r[0].items) ? r[0].items : {};
+async function ambil(sql, key, cadangan) {
+  const r = await sql`SELECT items FROM settings WHERE key = ${key}`.catch(() => []);
+  const v = r[0]?.items;
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : cadangan;
 }
-const kunciCatatan = (bulan, project) => `${bulan}|${project || 'SEMUA'}`;
+async function simpan(sql, key, nilai) {
+  const v = JSON.stringify(nilai);
+  await sql`INSERT INTO settings (key, items) VALUES (${key}, ${v}) ON CONFLICT (key) DO UPDATE SET items = ${v}`;
+}
+const kunciLap = (bulan, project) => `${bulan}|${project}`;
+async function cekAkses() {
+  const { user, err } = await requireUser(['manager']); if (err) return { err };
+  if (!bolehPresentasi(user)) return { err: Response.json({ error: 'Laporan Bulanan khusus akun Head of Sales & Marketing' }, { status: 403 }) };
+  return { user };
+}
 
 export async function GET(req) {
-  const { user, err } = await requireUser(['manager']); if (err) return err;
-  if (!bolehPresentasi(user)) return Response.json({ error: 'Laporan Bulanan khusus akun Head of Sales & Marketing' }, { status: 403 });
+  const { user, err } = await cekAkses(); if (err) return err;
   const sql = db();
   const q = new URL(req.url).searchParams;
   const boleh = await daftarProject(sql, user);
   if (!boleh.length) return Response.json({ error: 'Belum ada project' }, { status: 400 });
   const pj = boleh.includes(q.get('project')) ? q.get('project') : boleh[0];
-  const projects = [pj];
   try {
-    const lap = await susunLaporan(sql, { bulan: q.get('bulan'), sampai: q.get('sampai'), projects });
-    const catatan = (await ambilCatatan(sql))[kunciCatatan(lap.bulan, pj)] || '';
-    return Response.json({ ...lap, project: pj, daftarProject: boleh, catatan, bisaCatat: true });
+    const lap = await susunLaporan(sql, { bulan: q.get('bulan'), sampai: q.get('sampai'), projects: [pj] });
+    const d = { ...lap, project: pj };
+    const semuaTeks = await ambil(sql, 'lapbul_teks', {});
+    const teks = semuaTeks[kunciLap(lap.bulan, pj)] || {};
+    const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
+    const slides = susunSlide(d).map(s => {
+      const kc = s.id + '.catatan';
+      return { ...s, html: isiTemplate(s.html, {}, teks), catatan: teks[kc] ?? s.catatan, catatanUbah: teks[kc] != null };
+    });
+    catat(sql, { user, aksi: 'Akses', modul: 'Laporan Bulanan', detail: `${pj} ${lap.bulan}${lap.berjalan ? ' s.d. ' + lap.sampai : ''}`, req }).catch(() => {});
+    return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error('laporan bulanan', e);
     return Response.json({ error: 'Gagal menyusun laporan: ' + (e.message || e) }, { status: 500 });
@@ -41,15 +63,26 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const { user, err } = await requireUser(['manager']); if (err) return err;
-  if (!bolehPresentasi(user)) return Response.json({ error: 'Laporan Bulanan khusus akun Head of Sales & Marketing' }, { status: 403 });
+  const { err } = await cekAkses(); if (err) return err;
   const sql = db();
   const b = await req.json().catch(() => ({}));
-  if (!/^\d{4}-\d{2}$/.test(b.bulan || '') || !b.project) return Response.json({ error: 'Bulan tidak valid' }, { status: 400 });
-  const semua = { ...(await ambilCatatan(sql)) };
-  const k = kunciCatatan(b.bulan, b.project);
-  const teks = String(b.teks ?? '').slice(0, 4000);
-  if (teks.trim()) semua[k] = teks; else delete semua[k];
-  await sql`INSERT INTO settings (key, items) VALUES ('laporan_bulanan_catatan', ${JSON.stringify(semua)}) ON CONFLICT (key) DO UPDATE SET items = EXCLUDED.items`;
-  return Response.json({ ok: true, catatan: semua[k] || '', oleh: user.name });
+  if (!b.project || String(b.project).length > 80) return Response.json({ error: 'Project wajib' }, { status: 400 });
+  if (b.aksi === 'sembunyi' && b.id && String(b.id).length <= 100) {
+    const semua = { ...(await ambil(sql, 'lapbul_sembunyi', {})) };
+    const daftar = new Set(Array.isArray(semua[b.project]) ? semua[b.project] : []);
+    if (b.sembunyi) daftar.add(String(b.id)); else daftar.delete(String(b.id));
+    semua[b.project] = [...daftar];
+    await simpan(sql, 'lapbul_sembunyi', semua);
+    return Response.json({ ok: true, sembunyi: semua[b.project] });
+  }
+  if (b.aksi === 'teks' && /^\d{4}-\d{2}$/.test(b.bulan || '') && b.k && /^[\w-]+\.(\d+|catatan)$/.test(String(b.k))) {
+    const semua = { ...(await ambil(sql, 'lapbul_teks', {})) };
+    const kl = kunciLap(b.bulan, b.project);
+    const isi = { ...(semua[kl] || {}) };
+    if (b.teks == null || !String(b.teks).trim()) delete isi[b.k]; else isi[b.k] = String(b.teks).slice(0, 4000);
+    if (Object.keys(isi).length) semua[kl] = isi; else delete semua[kl];
+    await simpan(sql, 'lapbul_teks', semua);
+    return Response.json({ ok: true, teks: isi });
+  }
+  return Response.json({ error: 'Permintaan tidak dikenal' }, { status: 400 });
 }

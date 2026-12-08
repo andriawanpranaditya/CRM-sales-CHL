@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
-import { api, catatUnduh, tanpaHeaderCetak } from '@/components/util';
+import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
 
-// ===== Laporan Bulanan Sales & Marketing (menu Laporan) =====
+// ===== Laporan Bulanan Sales & Marketing (menu Laporan) — bentuk slide, sistemnya sama dengan Presentasi Project & Presentasi Rakor =====
+// ✎ Edit kalimat (klik teks bergaris putus-putus) & catatan pembicara · 👁 sembunyikan slide · ▶ Mulai presentasi (layar penuh), ← → / klik, F ·
+// ⬇ Unduh PDF (slide yang tampil saja) · ⬇ Word = versi dokumen lengkap. Ukuran slide 1920×1080.
 // Khusus akun Head of Sales & Marketing · selalu per project (Bio District & Permai Indah tidak digabung).
 // Default: tgl 1–5 → bulan lalu (tutup buku), selebihnya bulan berjalan s.d. hari ini. Tanggal potong bisa diatur bila dipresentasikan sebelum bulan berakhir.
 // Satu dokumen yang sama untuk tampilan layar, Word, dan PDF.
@@ -115,91 +117,173 @@ ${d.catatan ? `<h2>6. CATATAN &amp; RENCANA</h2><div class="box" style="white-sp
 </body></html>`;
 }
 
+const W = 1920, H = 1080;
+const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-500.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-600.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url(/rakor/fonts/cg-600i.woff2) format('woff2');font-weight:600;font-style:italic;font-display:swap}
+.rk-catatan{white-space:pre-wrap;line-height:1.55;font-size:14px}
+.rk-edit [data-k]{outline:2px dashed rgba(201,162,74,.9);outline-offset:4px;cursor:pointer}
+.rk-edit [data-k]:hover{outline-color:#C9A24A;background:rgba(201,162,74,.08)}
+.rk-edit [data-ubah]{outline:3px solid #C9A24A}
+.rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
+
+function Slide({ s, diam, edit }) {
+  return <div className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} dangerouslySetInnerHTML={{ __html: s.html }} />;
+}
+
 export default function LaporanBulananPage() {
   const [me, setMe] = useState(null);
   const [bulan, setBulan] = useState(bulanAwal());
   const [sampai, setSampai] = useState(''); // kosong = otomatis (akhir bulan / hari ini)
   const [proj, setProj] = useState('');
-  const [d, setD] = useState(null);
-  const [muat, setMuat] = useState(false);
-  const [catatan, setCatatan] = useState('');
-  const [simpan, setSimpan] = useState(false);
+  const [data, setData] = useState(null);
+  const [ke, setKe] = useState(0);
+  const [sembunyi, setSembunyi] = useState([]);
+  const [tampil, setTampil] = useState(false);
+  const [skala, setSkala] = useState(0.5);
+  const [cetak, setCetak] = useState(false);
+  const [pdfJalan, setPdfJalan] = useState('');
+  const [edit, setEdit] = useState(false);
+  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan }
+  const [muat, setMuat] = useState(0);
+  const panggung = useRef(null);
   const logo = useRef('');
+  const boleh = me && bolehPresentasi(me);
 
   useEffect(() => {
-    api('/api/auth/me').then(setMe).catch(() => {});
+    api('/api/auth/me').then(setMe).catch(e => toast(e.message));
     fetch('/icon-192.png').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }))
       .then(u => { logo.current = `<img src="${u}" width="68" height="68" style="border-radius:12px" alt="CHL"/>`; }).catch(() => {});
   }, []);
-  const boleh = me && bolehPresentasi(me);
+  const kunciMuat = `${proj}|${bulan}|${sampai}`;
+  const kunciLalu = useRef('');
   useEffect(() => {
     if (!boleh) return;
-    let batal = false; setMuat(true);
+    const ganti = kunciLalu.current !== kunciMuat; kunciLalu.current = kunciMuat;
+    if (ganti) { setData(null); setKe(0); }
+    let batal = false;
     api(`/api/laporan-bulanan?bulan=${bulan}&project=${encodeURIComponent(proj)}&sampai=${sampai}`)
-      .then(x => { if (!batal) { setD(x); setCatatan(x.catatan || ''); if (!proj) setProj(x.project); } }).catch(e => toast(e.message)).finally(() => { if (!batal) setMuat(false); });
+      .then(x => { if (batal) return; setData(x); setSembunyi(x.sembunyi || []); if (!proj) setProj(x.project); setKe(k => Math.min(k, (x.slides || []).length - 1)); })
+      .catch(e => toast(e.message));
     return () => { batal = true; };
-  }, [bulan, proj, sampai, boleh]);
+  }, [boleh, kunciMuat, muat]); // eslint-disable-line
+  const slides = data?.slides || [];
 
-  if (me && !boleh) return <div className="card"><h2>Laporan Bulanan</h2><p className="hint">Menu ini khusus akun Head of Sales &amp; Marketing.</p></div>;
-  const html = d ? htmlLaporan({ ...d, catatan }, { logoTag: logo.current, me: me || {} }) : '';
-  const akhirBulan = (() => { const [y, m] = bulan.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); })();
-  const maksTgl = akhirBulan < hariIni() ? akhirBulan : hariIni();
-  const namaFile = () => `Laporan_Bulanan_${(d?.project || proj).replace(/\s+/g, '_')}_${d?.bulan || bulan}${d?.berjalan ? '_sd_' + d.sampai : ''}`;
+  useEffect(() => {
+    const el = panggung.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSkala(Math.min(el.clientWidth / W, (document.fullscreenElement ? window.innerHeight : 9e9) / H)));
+    ro.observe(el); return () => ro.disconnect();
+  }, [data]);
+
+  const tersembunyi = i => sembunyi.includes(slides[i]?.id);
+  const geser = (i, arah) => { let j = i + arah; if (tampil) while (j >= 0 && j < slides.length && tersembunyi(j)) j += arah; return j < 0 || j >= slides.length ? i : j; };
+  const terlihat = slides.filter((_, i) => !tersembunyi(i));
+  useEffect(() => { const fn = () => setTampil(!!document.fullscreenElement); document.addEventListener('fullscreenchange', fn); return () => document.removeEventListener('fullscreenchange', fn); }, []);
+  useEffect(() => { if (tampil && tersembunyi(ke)) setKe(k => { const j = geser(k, 1); return j !== k ? j : geser(k, -1); }); }, [tampil]); // eslint-disable-line
+  useEffect(() => {
+    const k = e => { if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || sunting) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); setKe(i => geser(i, 1)); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setKe(i => geser(i, -1)); }
+      if (e.key === 'f' || e.key === 'F') layarPenuh(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [slides.length, tampil, sembunyi, sunting]); // eslint-disable-line
+  function layarPenuh() { const el = panggung.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.(); }
+
+  async function simpanTeks(k, isi) {
+    try { await api('/api/laporan-bulanan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'teks', bulan: data.bulan, project: data.project, k, teks: isi }) });
+      setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : 'Kalimat tersimpan'); }
+    catch (e) { toast(e.message); }
+  }
+  function klikSlide(e) {
+    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah }); } return; }
+    if (document.fullscreenElement && !e.target.closest('a')) setKe(i => geser(i, 1));
+  }
+  async function ubahSembunyi(id, jadi) {
+    setSembunyi(s => jadi ? [...s, id] : s.filter(x => x !== id));
+    try { const x = await api('/api/laporan-bulanan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'sembunyi', project: data.project, id, sembunyi: jadi }) }); setSembunyi(x.sembunyi || []); }
+    catch (e) { toast(e.message); }
+  }
+  const namaFile = () => `Laporan_Bulanan_${(data?.project || proj).replace(/\s+/g, '_')}_${data?.bulan || bulan}${data?.berjalan ? '_sd_' + data.sampai : ''}`;
+
+  // PDF dibuat dari gambar setiap slide yang tampil (sama dengan Presentasi Project & Rakor)
+  async function unduhPdf() {
+    if (pdfJalan) return;
+    const editSebelum = edit; setEdit(false); setPdfJalan('Menyiapkan slide…'); setCetak(true);
+    try {
+      await new Promise(r => setTimeout(r, 800));
+      if (document.fonts?.ready) await document.fonts.ready;
+      const [{ toJpeg }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
+      const hal = [...document.querySelectorAll('.rk-cetak .rk')];
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
+      for (let i = 0; i < hal.length; i++) {
+        setPdfJalan(`Membuat PDF ${i + 1}/${hal.length}…`);
+        const gbr = await toJpeg(hal[i], { quality: 0.9, pixelRatio: 1, width: W, height: H, backgroundColor: '#FAF7F0', cacheBust: false });
+        if (i) pdf.addPage([W, H], 'landscape');
+        pdf.addImage(gbr, 'JPEG', 0, 0, W, H, undefined, 'FAST');
+      }
+      pdf.save(namaFile() + '.pdf');
+      catatUnduh('Laporan Bulanan', `PDF slide ${namaFile()}`);
+      toast(`PDF ${hal.length} slide tersimpan`);
+    } catch (e) { toast('Gagal membuat PDF: ' + (e?.message || e)); }
+    finally { setCetak(false); setPdfJalan(''); setEdit(editSebelum); }
+  }
+  // Word = versi dokumen lengkap (semua transaksi & prospek), angka sama dengan slide
   function unduhWord() {
+    const html = htmlLaporan(data, { logoTag: logo.current, me: me || {} });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + html], { type: 'application/msword' }));
     a.download = namaFile() + '.doc'; document.body.appendChild(a); a.click(); a.remove();
     catatUnduh('Laporan Bulanan', `Word ${namaFile()}`); toast('Laporan Word terunduh');
   }
-  function unduhPdf() {
-    const w = window.open('', '_blank'); if (!w) return toast('Izinkan pop-up untuk membuat PDF, lalu coba lagi');
-    w.document.open();
-    w.document.write(tanpaHeaderCetak(html.replace('</head>', '<style>@page{size:A4 landscape;margin:12mm} body{padding:0}</style></head>'), { atas: '12mm', samping: '12mm' }));
-    w.document.close();
-    w.onload = () => { w.focus(); w.print(); }; setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 900);
-    catatUnduh('Laporan Bulanan', `PDF ${namaFile()}`); toast('Jendela cetak terbuka — pilih "Save as PDF" 📄');
-  }
-  async function simpanCatatan() {
-    setSimpan(true);
-    try { const x = await api('/api/laporan-bulanan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bulan: d?.bulan || bulan, project: d?.project || proj, teks: catatan }) });
-      setD(v => v ? { ...v, catatan: x.catatan } : v); toast('Catatan tersimpan — ikut masuk ke Word & PDF'); }
-    catch (e) { toast(e.message); } finally { setSimpan(false); }
-  }
 
-  return (
-    <>
-      <Toast />
-      <div className="page-head"><div><h1>Laporan Bulanan</h1>
-        <div className="sub">Kinerja sales & marketing per project + prospek yang bisa di-closing — bisa tutup buku bulan lalu atau bulan berjalan s.d. tanggal tertentu; unduh Word / PDF</div></div></div>
-
-      <div className="card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div className="field" style={{ minWidth: 190 }}><label>Project</label>
-          <select value={d?.project || proj} onChange={e => setProj(e.target.value)}>
-            {(d?.daftarProject || (proj ? [proj] : [])).map(p => <option key={p} value={p}>{p}</option>)}
-          </select></div>
-        <div className="field" style={{ minWidth: 170 }}><label>Bulan</label>
-          <select value={bulan} onChange={e => { setBulan(e.target.value); setSampai(''); }}>
-            {pilihanBulan().map(b => <option key={b} value={b}>{namaBulan(b)}{b === hariIni().slice(0, 7) ? ' (berjalan)' : ''}</option>)}
-          </select></div>
-        <div className="field" style={{ minWidth: 160 }}><label>Data s.d. tanggal</label>
-          <input type="date" value={sampai || maksTgl} min={bulan + '-01'} max={maksTgl} onChange={e => setSampai(e.target.value && e.target.value < maksTgl ? e.target.value : '')} /></div>
-        {d && <span className="hint" style={{ alignSelf: 'center' }}>{d.berjalan ? `Bulan berjalan · hari kerja ${d.hk.lewat}/${d.hk.total} · dibanding ${namaBulan(d.sebelum)} pada rentang hari yang sama` : 'Tutup buku satu bulan penuh'}</span>}
-        <span style={{ flex: 1 }} />
-        <button className="btn btn-ghost" disabled={!d || muat} onClick={unduhWord}>⬇ Word</button>
-        <button className="btn btn-primary" disabled={!d || muat} onClick={unduhPdf}>📄 PDF</button>
-      </div>
-
-      {d && <div className="card" style={{ marginTop: 12 }}>
-        <b>Catatan & rencana</b> <span className="hint">— {d.project} · {namaBulan(d.bulan)} · tampil sebagai bab 6 di laporan</span>
-        <textarea value={catatan} onChange={e => setCatatan(e.target.value)} rows={4} style={{ width: '100%', marginTop: 8 }}
-          placeholder="Contoh: fokus closing prospek Reserved sebelum tanggal 15; tambah budget di kanal dengan biaya/Booking terendah; evaluasi sales yang belum Booking 2 bulan…" />
-        <div style={{ display: 'flex', gap: 8, marginTop: 6 }}><button className="btn btn-primary" disabled={simpan || catatan === (d.catatan || '')} onClick={simpanCatatan}>{simpan ? 'Menyimpan…' : 'Simpan catatan'}</button>
-          <span className="hint" style={{ alignSelf: 'center' }}>{catatan !== (d.catatan || '') ? 'Belum disimpan' : ''}</span></div>
-      </div>}
-
-      <div className="rp-preview" style={{ marginTop: 12 }}>
-        <div className="rp-preview-bar"><b>🗓 {d ? `${d.project} · ${namaBulan(d.bulan)}` : 'Laporan'}</b><span className="hint">{muat ? 'Menyusun laporan…' : 'isi sama dengan file Word / PDF'}</span></div>
-        {html ? <iframe className="rp-preview-frame" title="Laporan Bulanan" srcDoc={html} style={{ opacity: muat ? 0.4 : 1 }} /> : <div className="loading">Menyusun laporan…</div>}
-      </div>
-    </>
-  );
+  if (!me) return <div className="loading">Memuat…</div>;
+  if (!boleh) return <div className="card"><h2>Laporan Bulanan</h2><p className="hint">Menu ini khusus akun Head of Sales &amp; Marketing.</p></div>;
+  const akhirBulan = (() => { const [y, m] = bulan.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); })();
+  const maksTgl = akhirBulan < hariIni() ? akhirBulan : hariIni();
+  const s = slides[ke];
+  return (<>
+    <Toast />
+    <style>{FONT + (data?.css || '')}</style>
+    <div className="page-head pz-head"><div><h1>Laporan Bulanan</h1>
+      <div className="sub">{data ? `${data.project} · ${namaBulan(data.bulan)} · ${data.berjalan ? `bulan berjalan s.d. ${tg(data.sampai)} (hari kerja ${data.hk.lewat}/${data.hk.total})` : 'tutup buku'} · dibanding ${namaBulan(data.sebelum)}${data.berjalan ? ' rentang hari yang sama' : ''}` : 'Angka otomatis dari data CRM'} · ← → pindah slide, F layar penuh</div></div>
+      <div className="pz-aksi">
+        <select value={data?.project || proj} onChange={e => setProj(e.target.value)} title="Project">
+          {(data?.daftarProject || (proj ? [proj] : [])).map(p => <option key={p} value={p}>{p}</option>)}</select>
+        <select value={bulan} onChange={e => { setBulan(e.target.value); setSampai(''); }} title="Bulan">
+          {pilihanBulan().map(b => <option key={b} value={b}>{namaBulan(b)}{b === hariIni().slice(0, 7) ? ' (berjalan)' : ''}</option>)}</select>
+        <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>s.d.
+          <input type="date" value={sampai || maksTgl} min={bulan + '-01'} max={maksTgl} onChange={e => setSampai(e.target.value && e.target.value < maksTgl ? e.target.value : '')} /></label>
+        <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
+        <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
+        <button className="sort-btn" disabled={!data} onClick={unduhWord}>⬇ Word</button>
+        <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
+        <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
+      </div></div>
+    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubahnya. Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {namaBulan(data?.bulan)}.</div>}
+    {!data ? <div className="loading">Menyusun slide dari data CRM…</div> : <div className="pz-wrap">
+      <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
+        <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>
+        <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
+      <div style={{ minWidth: 0 }}>
+        <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id + muat} s={s} diam={edit} edit={edit && !tampil} />}</div>
+          {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
+        </div>
+        <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
+        {s ? <div className="card" style={{ marginTop: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span className="hint" style={{ fontWeight: 700 }}>Catatan pembicara{s.catatanUbah ? ' · diubah' : ''}</span>
+          {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
+          <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
+      </div></div>}
+    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam />)}</div>}
+    {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
+      <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : 'Ubah kalimat'}</h3>
+      <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
+      <div className="hint">{sunting.catatan ? 'Catatan hanya tampil di layar Anda, tidak ikut di slide & PDF.' : 'Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis.'}</div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
+        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ Kembalikan teks otomatis</button>}
+        <button className="sort-btn" onClick={() => setSunting(null)}>Batal</button>
+        <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpanTeks(sunting.k, sunting.isi.trim() || null)}>Simpan</button></div></div></div>}
+  </>);
 }
