@@ -4,6 +4,7 @@ import { siapkanKpr, statusKpr, daftarBerkas } from '@/lib/kpr';
 import { imporPenjualan, SUMBER_PENJUALAN } from '@/lib/impor-penjualan';
 import { denganLog } from '@/lib/log';
 import { PROMO, PROGRAM_BIO, PROGRAM_PERMAI } from '@/lib/presentasi';
+import { batalDianulir } from '@/lib/batal-dianulir';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,6 +115,7 @@ export async function GET(req) {
   const grup = new Map();
   const segKe = {}; // kontrak baru setelah Batal di lead + unit yang sama (mis. ganti kontrak) = baris laporan tersendiri
   for (const t of trx) {
+    if (batalDianulir(t)) continue; // pembatalan yang dianulir sementara (lib/batal-dianulir)
     if (!lihatBaris(user, { project: t.project, sales: t.sales, created_by: t.lead_by })) continue;
     const k0 = t.lead_code + '|' + (t.unit || '');
     let k = k0 + '#' + (segKe[k0] || 0);
