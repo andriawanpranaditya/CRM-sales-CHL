@@ -755,7 +755,7 @@ function slideProyek(P, dari) {
                   : <div style={{ width: 118, height: 118, borderRadius: 10, background: '#EFE8D8', flex: '0 0 118px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 10, color: '#6B776F', padding: 6 }}>{a ? (a.meta ? 'gambar belum tersinkron' : 'Google Ads — tanpa gambar') : 'tanpa iklan berbayar'}</div>}
                 <div style={{ minWidth: 0, fontSize: 11.5, lineHeight: 1.35 }}>
                   <b style={{ fontSize: 13, wordBreak: 'break-word' }}>{c.nama}</b>
-                  <div className="pz-sub" style={{ fontSize: 10.5 }}>{c.platform || '-'} · biaya {rpK(c.spend)} · {c.lead} lead · {c.l2} berkualitas · {c.booking} Booking</div>
+                  <div className="pz-sub" style={{ fontSize: 10.5 }}>{c.platform || '-'}{c.riwayat ? ' · iklan sudah berhenti' : ''} · biaya {rpK(c.spend)} · {c.lead} lead · {c.l2} berkualitas · {c.booking} Booking</div>
                   {a && <div style={{ fontSize: 10.5, marginTop: 4 }}>{a.views3 ? `👁 ${angK(a.views3)} view · ` : ''}♥ {angK(a.reaksi)} · 💬 {angK(a.komentar)} · ↗ {angK(a.bagikan)} share · 🔖 {angK(a.simpan)}<br /><span className="pz-sub">{a.nama}</span></div>}
                 </div></div>
               <ul style={{ margin: '2px 0 0', paddingLeft: 15, fontSize: 10.8, lineHeight: 1.38 }}>{c.analisa.slice(0, 4).map((x, i) => <li key={i}>{x}</li>)}</ul>

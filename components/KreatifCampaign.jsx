@@ -28,7 +28,7 @@ export default function KreatifCampaign({ project, d1, d2 }) {
           {daftar.map(c => (
             <div key={c.nama} style={{ border: '1px solid var(--line, #E6DFD0)', borderRadius: 14, padding: 14, background: 'var(--card, #fff)' }}>
               <div style={{ fontWeight: 700, wordBreak: 'break-word' }}>{c.nama}</div>
-              <div className="hint" style={{ marginBottom: 8 }}>{c.platform || '-'} · biaya {rp(c.spend)} · <b>{c.lead} lead</b> · {c.l2} berkualitas · {c.booking} Booking{c.cpl ? ` · ${rp(c.cpl)}/lead` : ''}{c.impresi ? ` · CTR ${pct(c.klik, c.impresi)}` : ''}</div>
+              <div className="hint" style={{ marginBottom: 8 }}>{c.platform || '-'}{c.riwayat ? ` · iklan tayang ${c.tayangAwal} s.d. ${c.tayangAkhir}, sudah berhenti` : ''} · biaya {rp(c.spend)} · <b>{c.lead} lead</b> · {c.l2} berkualitas · {c.booking} Booking{c.cpl ? ` · ${rp(c.cpl)}/lead` : ''}{c.impresi ? ` · CTR ${pct(c.klik, c.impresi)}` : ''}</div>
               {c.iklan.length > 0 && <div style={{ display: 'flex', gap: 10, marginBottom: 10, overflowX: 'auto' }}>
                 {c.iklan.map(a => (
                   <div key={a.ad_id} style={{ width: 140, flex: '0 0 140px', fontSize: 11.5 }}>

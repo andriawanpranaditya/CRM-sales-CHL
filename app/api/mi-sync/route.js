@@ -268,19 +268,29 @@ async function tarikKreatif(sql) {
       return r.ok && buf.length < 250000 ? `data:${r.headers.get('content-type') || 'image/jpeg'};base64,` + buf.toString('base64') : null;
     } catch { return null; }
   };
-  for (let i = 0; i < daftar.length; i += 25) {
-    const ids = daftar.slice(i, i + 25).map(x => x.ad_id);
-    let iklan = {}, cr = {};
-    try { iklan = await graphT(`?ids=${ids.join(',')}&fields=creative,preview_shareable_link`, 15000); }
+  // Graph API v26+ tidak lagi menerima parameter ids= → pakai Graph Batch API (satu permintaan per iklan / creative, maks. 50 per panggilan)
+  const F_LENGKAP = 'thumbnail_url,image_url,title,body,object_type,call_to_action_type,instagram_permalink_url,effective_object_story_id';
+  for (let i = 0; i < daftar.length; i += 40) {
+    const ids = daftar.slice(i, i + 40).map(x => x.ad_id);
+    let hasilIklan = [];
+    try { hasilIklan = await graphBatch(ids.map(id => `${id}?fields=creative,preview_shareable_link`), 20000); }
     catch (e) { gagal = gagal || ('iklan: ' + e.message); continue; }
+    const iklan = Object.fromEntries(ids.map((id, k) => [id, hasilIklan[k] && !hasilIklan[k].__tolak ? hasilIklan[k] : null]));
+    if (!Object.values(iklan).some(Boolean)) { gagal = gagal || 'iklan: semua permintaan ditolak Meta (cek izin ads_read token)'; continue; }
     const crIds = [...new Set(ids.map(id => iklan[id]?.creative?.id).filter(Boolean))];
+    const cr = {};
     if (crIds.length) {
-      const F_LENGKAP = 'thumbnail_url,image_url,title,body,object_type,call_to_action_type,instagram_permalink_url,effective_object_story_id';
-      try { cr = await graphT(`?ids=${crIds.join(',')}&fields=${F_LENGKAP}&thumbnail_width=360&thumbnail_height=360`, 15000); }
-      catch (e) {
-        try { cr = await graphT(`?ids=${crIds.join(',')}&fields=thumbnail_url,image_url,title,body&thumbnail_width=360&thumbnail_height=360`, 15000); } // cadangan: kolom minimal
-        catch (e2) { gagal = gagal || ('creative: ' + e2.message); }
-      }
+      try {
+        let hc = await graphBatch(crIds.map(c => `${c}?fields=${F_LENGKAP}&thumbnail_width=360&thumbnail_height=360`), 20000);
+        // creative yang menolak kolom lengkap dicoba ulang dengan kolom minimal
+        const ulang = crIds.filter((c, k) => !hc[k] || hc[k].__tolak);
+        if (ulang.length) {
+          const hu = await graphBatch(ulang.map(c => `${c}?fields=thumbnail_url,image_url,title,body&thumbnail_width=360&thumbnail_height=360`), 20000).catch(() => []);
+          hc = hc.map((x, k) => { const j = ulang.indexOf(crIds[k]); return j >= 0 ? hu[j] : x; });
+        }
+        crIds.forEach((c, k) => { if (hc[k] && !hc[k].__tolak) cr[c] = hc[k]; });
+        if (!Object.keys(cr).length) gagal = gagal || 'creative: permintaan materi ditolak Meta';
+      } catch (e) { gagal = gagal || ('creative: ' + e.message); }
     }
     await Promise.all(ids.map(async id => {
       const a = iklan[id]; if (!a) return;
