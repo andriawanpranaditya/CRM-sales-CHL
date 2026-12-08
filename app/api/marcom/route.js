@@ -541,14 +541,16 @@ async function _PATCH(req) {
     const ids = (b.ids || []).map(Number).filter(Boolean);
     if (!ids.length) return Response.json({ error: 'Pilih minimal satu lead' }, { status: 400 });
     if (!b.campaign) return Response.json({ error: 'Pilih campaign tujuan' }, { status: 400 });
-    const ada = await sql`SELECT 1 FROM mi_campaigns WHERE nama = ${b.campaign}`;
+    const ada = await sql`SELECT project FROM mi_campaigns WHERE nama = ${b.campaign}`;
     if (!ada.length) return Response.json({ error: 'Campaign tidak terdaftar' }, { status: 400 });
+    const projCamp = ada[0].project || '';
     const tim = user.role === 'markom';
     const r = await sql`UPDATE leads l SET campaign = ${b.campaign},
         konten = CASE WHEN ${b.konten || ''} = '' THEN konten ELSE ${b.konten || ''} END, updated_at = now()
       WHERE id = ANY(${ids}::int[])
-        AND (NOT ${tim}::boolean OR EXISTS (SELECT 1 FROM users u WHERE u.username = l.created_by AND u.role = 'markom')) RETURNING id`;
-    return Response.json({ ok: true, jumlah: r.length });
+        AND (NOT ${tim}::boolean OR EXISTS (SELECT 1 FROM users u WHERE u.username = l.created_by AND u.role = 'markom'))
+        AND (${projCamp} = '' OR COALESCE(l.project, '') = '' OR l.project = ${projCamp}) RETURNING id`;
+    return Response.json({ ok: true, jumlah: r.length, dilewati: ids.length - r.length });
   }
   if (!b.id) return Response.json({ error: 'id wajib' }, { status: 400 });
   if (b.jenis === 'campaign') {

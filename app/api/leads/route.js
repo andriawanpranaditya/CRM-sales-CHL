@@ -28,6 +28,16 @@ async function petakanKodeWA(sql, kode) {
   return null;
 }
 
+// Campaign harus milik project lead yang sama (mencegah lead Bio ditandai campaign Permai, dan sebaliknya)
+async function cekCampaignProject(sql, campaign, project) {
+  if (!campaign || !project) return null;
+  try {
+    const c = (await sql`SELECT project FROM mi_campaigns WHERE lower(nama) = lower(${campaign}) LIMIT 1`)[0];
+    if (c && c.project && c.project !== project) return `Campaign "${campaign}" milik ${c.project}, sedangkan lead ini ${project} — pilih campaign ${project}`;
+  } catch {}
+  return null;
+}
+
 export async function GET(req) {
   const { user, err } = await requireUser(); if (err) return err;
   const sql = db();
@@ -81,6 +91,7 @@ async function _POST(req) {
   try { await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS gender text`; } catch {}
   await siapkanKontak(sql);
   if (b.kode_wa) { const pk = await petakanKodeWA(sql, b.kode_wa); if (pk) { if (!b.campaign) b.campaign = pk.campaign; if (!b.konten) b.konten = pk.konten; } }
+  { const salah = await cekCampaignProject(sql, b.campaign, b.project); if (salah) return Response.json({ error: salah }, { status: 400 }); }
   // 🛑 Anti-duplikat: satu nomor WA = satu lead (08xx / +62 / 62 dianggap sama)
   let waN = String(b.wa || '').replace(/[^0-9]/g, '');
   if (waN.startsWith('0')) waN = '62' + waN.slice(1); else if (waN.startsWith('8')) waN = '62' + waN;
@@ -180,6 +191,7 @@ async function _PATCH(req) {
   const m = { ...cur };
   for (const k of FIELDS) if (k in b) m[k] = b[k];
   if (b.kode_wa) { const pk = await petakanKodeWA(sql, b.kode_wa); if (pk) { if (!m.campaign) m.campaign = pk.campaign; if (!m.konten) m.konten = pk.konten; } }
+  if ((m.campaign || '') !== (cur.campaign || '') || (m.project || '') !== (cur.project || '')) { const salah = await cekCampaignProject(sql, m.campaign, m.project); if (salah) return Response.json({ error: salah }, { status: 400 }); }
   let operKe = null, otherBaru = null;
   if (b.other && ['manager', 'ceo'].includes(user.role)) {
     const { cekDataOther, simpanDok, daftarkanOther } = await import('@/lib/other-sales');

@@ -174,12 +174,12 @@ export default function MarcomPage() {
     // Cegah salah tandai lintas project (mis. lead Bio District ke campaign Permai)
     const cp = (camps.find(x => x.nama === tg.campaign) || {}).project;
     const beda = cp ? (tgRows || []).filter(r => tgPick[r.id] && r.project && r.project !== cp) : [];
-    if (beda.length && !confirm(`⚠️ ${beda.length} lead yang dicentang ber-project ${[...new Set(beda.map(r => r.project))].join(', ')}, sedangkan campaign "${tg.campaign}" milik ${cp}.\n\nTetap lanjutkan? (Batal untuk mengecek ulang)`)) return;
+    if (beda.length && !confirm(`⚠️ ${beda.length} lead yang dicentang ber-project ${[...new Set(beda.map(r => r.project))].join(', ')}, sedangkan campaign "${tg.campaign}" milik ${cp}.\n\nLead project lain akan DILEWATI (tidak ditandai). Lanjutkan untuk lead ${cp} saja?`)) return;
     if (!confirm(`Tandai ${ids.length} lead ke campaign "${tg.campaign}"${tg.konten ? ' dengan kreatif ' + tg.konten : ''}?`)) return;
     setBusy(true);
     try {
       const r = await api('/api/marcom', { method: 'PATCH', body: JSON.stringify({ jenis: 'tag', ids, campaign: tg.campaign, konten: tg.konten.trim() }) });
-      toast(r.jumlah + ' lead ditandai ✅');
+      toast(r.jumlah + ' lead ditandai ✅' + (r.dilewati ? ` · ${r.dilewati} dilewati (project lain)` : ''));
       await cariUntagged(); await muat();
     } catch (e) { toast(e.message); } finally { setBusy(false); }
   }

@@ -258,6 +258,11 @@ export default function FormPage() {
 
   // Akun satu project: project langsung terisi di form lead baru
   useEffect(() => { if ((set?.project || []).length === 1 && !lead.project && !editId) setLead(v => ({ ...v, project: set.project[0] })); }, [set, lead.project, editId]); // eslint-disable-line
+  // Project diganti → campaign milik project lain dikosongkan (campaign harus satu project dengan lead)
+  useEffect(() => {
+    const cp = lead.campaign && (camps || []).find(c => c.nama === lead.campaign);
+    if (cp && cp.project && lead.project && cp.project !== lead.project) setLead(v => ({ ...v, campaign: '' }));
+  }, [lead.project, camps]); // eslint-disable-line
 
   // Tautan langsung dari Beranda / lonceng: /form?tab=fu|l2s|trx|lead&lead=KODE — dijalankan sekali setelah data siap
   const tautanDiproses = useRef(false);
@@ -599,8 +604,8 @@ Lead sudah dikabari bahwa ${salesName || 'Anda'} akan menghubungi dari nomor ini
             <input {...fl('kode_wa')} placeholder="kosongkan bila tidak ada" style={{ textTransform: 'uppercase' }} />
             {(() => { const mm = /^([A-Z]{2,3})(\d+)-(\d+)$/.exec(String(lead.kode_wa || '').trim().toUpperCase().replace(/[()\s]/g, '')); const cp = mm && (camps || []).find(c => String(c.id) === mm[2]); return lead.kode_wa ? <span className="hint" style={{ color: mm ? 'var(--green)' : 'var(--red)' }}>{mm ? (cp ? '✓ Campaign: ' + cp.nama : '✓ Format benar — campaign diisi otomatis saat disimpan') : 'Format kode tidak dikenali (contoh: BD14-2)'}</span> : null; })()}</div>}
           {bolehCampaign && <div className="field"><label>Campaign <span className="hint">(analisa marcom)</span></label>
-            <select {...fl('campaign')}><option value="">— tanpa campaign —</option>
-              {camps.map(cp => <option key={cp.id} value={cp.nama}>{cp.nama}</option>)}
+            <select {...fl('campaign')}><option value="">{lead.project ? '— tanpa campaign —' : '— pilih project dulu —'}</option>
+              {camps.filter(cp => lead.project && (!cp.project || cp.project === lead.project)).map(cp => <option key={cp.id} value={cp.nama}>{cp.nama}</option>)}
               {lead.campaign && !camps.find(cp => cp.nama === lead.campaign) && <option value={lead.campaign}>{lead.campaign}</option>}
             </select></div>}
           {bolehCampaign && <div className="field"><label>Konten / Kreatif <span className="hint">(utm_content)</span></label>
