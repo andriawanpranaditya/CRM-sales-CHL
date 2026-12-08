@@ -21,6 +21,7 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const rp = n => { const v = Number(n) || 0; return !v ? 'Rp0' : v >= 1e9 ? 'Rp' + (v / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : v >= 1e6 ? 'Rp' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : 'Rp' + Math.round(v).toLocaleString('id-ID'); };
 const tg = t => t ? new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—';
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+const raporR = p => p >= 90 ? 'Sangat baik' : p >= 80 ? 'Baik' : p >= 60 ? 'Cukup' : 'Perlu perbaikan';
 
 function htmlLaporan(d, { logoTag = '', me = {} } = {}) {
   const r = d.ini.ringkas, s = d.lalu.ringkas, T = d.target || {};
@@ -67,16 +68,19 @@ ${d.projects.length > 1 ? `<h3>Per project</h3><table><tr><th>Project</th><th ${
 ${d.ini.perProject.map(p => `<tr><td><b>${esc(p.project)}</b></td><td ${c}>${p.lead}</td><td ${c}>${p.visitor}</td><td ${c}>${p.reserved}</td><td ${c}><b>${p.booking}</b></td><td ${n}>${rp(p.nilai)}</td></tr>`).join('')}</table>` : ''}
 
 <h2>2. KINERJA SALES</h2>
-<table><tr><th>Sales</th><th ${c}>Lead dibagi / dioper</th><th ${c}>Respon ≤ ${r.batasRespon || 5} mnt</th><th ${c}>Dialihkan</th><th ${c}>Lead mandiri</th><th ${c}>Follow up<br><span class="kecil">(dibalas)</span></th><th ${c}>Janji temu</th><th ${c}>Visitor</th><th ${c}>Reserved</th><th ${c}>Booking${T.booking ? '<br><span class="kecil">target ' + T.booking + '</span>' : ''}</th><th ${n}>Nilai</th></tr>
+<table><tr><th>Sales</th><th ${c}>Lead dibagi / dioper</th><th ${c}>Respon ≤ ${r.batasBagus || 10} mnt</th><th ${c}>Dialihkan</th><th ${c}>Lead mandiri</th><th ${c}>Follow up<br><span class="kecil">(dibalas)</span></th><th ${c}>Janji temu</th><th ${c}>Visitor</th><th ${c}>Reserved</th><th ${c}>Booking${T.booking ? '<br><span class="kecil">target ' + T.booking + '</span>' : ''}</th><th ${n}>Nilai</th></tr>
 ${ps.length ? ps.map(x => `<tr style="${warnaSales(x)}"><td><b>${esc(x.nama)}</b><br><span class="kecil muted">${esc(x.peran)}</span></td>
-<td ${c}>${x.leadTerima}</td><td ${c}>${x.responSelesai ? pct(x.responTepat, x.responSelesai) + ' <span class="kecil muted">(' + x.responTepat + '/' + x.responSelesai + ')</span>' : '—'}</td><td ${c}>${x.dialihkan}</td>
+<td ${c}>${x.leadTerima}</td><td ${c}>${x.responSelesai ? pct(x.responTepat, x.responSelesai) + ' <span class="kecil muted">(' + x.responTepat + '/' + x.responSelesai + ')</span><br><span class="kecil">' + raporR(x.responTepat / x.responSelesai * 100) + '</span>' : '—'}</td><td ${c}>${x.dialihkan}</td>
 <td ${c}>${x.akun ? x.leadMandiri + (T.lead && x.peran === 'Sales in-house' ? ' <span class="kecil muted">/' + T.lead + '</span>' : '') : '—'}</td>
 <td ${c}>${x.akun ? x.fu + ' <span class="kecil muted">(' + x.fuBalas + ')</span>' : '—'}</td><td ${c}>${x.janji}${T.janji && x.peran === 'Sales in-house' ? ' <span class="kecil muted">/' + T.janji + '</span>' : ''}</td>
 <td ${c}>${x.visitor}${T.kunjungan && x.peran === 'Sales in-house' ? ' <span class="kecil muted">/' + T.kunjungan + '</span>' : ''}</td><td ${c}>${x.reserved}</td><td ${c}><b>${x.booking}</b></td><td ${n}>${rp(x.nilai)}</td></tr>`).join('')
   : `<tr><td colspan="11" class="muted">Belum ada aktivitas sales di periode ini.</td></tr>`}
 <tr class="tot"><td>Total</td><td ${c}>${r.leadTerima}</td><td ${c}>${pct(r.responTepat, r.responSelesai)}</td><td ${c}>${r.dialihkan}</td><td ${c}>${tot('leadMandiri')}</td><td ${c}>${tot('fu')}</td><td ${c}>${tot('janji')}</td><td ${c}>${tot('visitor')}</td><td ${c}>${tot('reserved')}</td><td ${c}>${tot('booking')}</td><td ${n}>${rp(tot('nilai'))}</td></tr></table>
-<p class="kecil muted">Respon lead = data menu Distribusi Lead: lead yang dibagi otomatis / dioper Marcom wajib dihubungi (FU, WA, telepon, janji temu) dalam ${r.batasRespon || 5} menit jam kerja; lewat batas dialihkan ke sales lain. Persentase dari lead yang sudah direspon atau dialihkan. Angka "/x" = target bulanan di menu Target Sales. Penjualan agent dihitung ke koordinatornya (Bio → Esteem, Permai → LJH).</p>
-${r.drop ? `<p><b>Lead di-drop:</b> ${r.drop} lead — alasan yang dicatat sales: ${d.ini.alasanDrop.map(([a, k]) => esc(a) + ' (' + k + ')').join(', ')}.</p>` : ''}
+<p class="kecil muted">Respon lead = data menu Distribusi Lead (respon lewat FU, WA, telepon, janji temu dalam jam kerja). Rapor: direspon ≤ ${r.batasBagus || 10} menit = bagus (≥ 90% sangat baik · ≥ 80% baik · ≥ 60% cukup); target ideal ≤ ${r.batasRespon || 5} menit (${r.responIdeal || 0} lead). Lewat ${r.batasBagus || 10} menit lead dialihkan ke sales lain. Angka "/x" = target bulanan di menu Target Sales. Penjualan agent dihitung ke koordinatornya (Bio → Esteem, Permai → LJH).</p>
+${r.drop ? `<p><b>Lead di-drop:</b> ${r.drop} lead — ${d.ini.dropInfo.marcom} oleh Marcom (belum dioper), ${d.ini.dropInfo.sales} oleh sales.</p>
+<table style="width:auto;min-width:50%"><tr><th>Alasan drop</th><th ${c}>Marcom</th><th ${c}>Sales</th><th ${c}>Total</th></tr>
+${d.ini.alasanDrop.map(([a, k]) => { const m = (d.ini.dropInfo.perPosisi[0][1].find(x => x[0] === a) || [0, 0])[1], sl = (d.ini.dropInfo.perPosisi[1][1].find(x => x[0] === a) || [0, 0])[1]; return `<tr><td>${esc(a)}</td><td ${c}>${m}</td><td ${c}>${sl}</td><td ${c}><b>${k}</b></td></tr>`; }).join('')}</table>
+<p class="kecil muted">Satu lead dihitung sekali (drop terakhir di periode). Drop lama tanpa tanggal & alasan ("riwayat perkiraan") tidak dihitung. "Alasan lain" = alasan yang ditulis bebas di luar pilihan baku.</p>` : ''}
 
 <h2>3. KINERJA MARKETING</h2>
 <table><tr><th ${c}>Lead marketing</th><th ${c}>Berkualitas<br><span class="kecil">(Warm ke atas / datang)</span></th><th ${c}>Datang</th><th ${c}>Booking dari marketing</th><th ${n}>Biaya</th><th ${n}>Biaya / lead</th><th ${n}>Biaya / lead berkualitas</th><th ${n}>Biaya / Booking</th></tr>

@@ -301,7 +301,10 @@ async function _PATCH(req) {
     const lanjut = b.lanjut === 'drop' ? 'drop' : 'fu';
     await sql`UPDATE janjian SET status = 'Batal', batal_alasan = ${alasan}, lanjut = ${lanjut}, updated_at = now() WHERE id = ${j.id}`;
     await catatLog(sql, j.id, user, 'Batal', `alasan: ${alasan} · ${lanjut === 'drop' ? 'lead ditandai Drop' : 'lead tetap follow up'}`);
-    if (lanjut === 'drop') await sql`UPDATE leads SET status = 'Drop', next_fu = NULL, updated_at = now() WHERE lead_code = ${j.lead_code}`;
+    if (lanjut === 'drop') {
+      await sql`UPDATE leads SET status = 'Drop', next_fu = NULL, updated_at = now() WHERE lead_code = ${j.lead_code}`;
+      try { const { tandaiOleh } = await import('@/lib/db'); await tandaiOleh(sql, j.lead_code, user.username, 'Janji temu batal: ' + alasan); } catch {} // alasan drop tercatat di riwayat status
+    }
     await catatFU(sql, user, j.lead_code, `Janjian ${fmtTgl(lamaTgl)} ${j.jam} batal · alasan: ${alasan}` + (lanjut === 'drop' ? ' · lead Drop' : ''));
     return Response.json({ ok: true, lead_code: j.lead_code, nama: j.nama, aksi: 'Batal' });
   }
