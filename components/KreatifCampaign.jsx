@@ -18,12 +18,14 @@ export default function KreatifCampaign({ project, d1, d2 }) {
     return () => { batal = true; };
   }, [project, d1, d2]);
   const daftar = (k?.campaign || []).filter(c => c.spend > 0 || c.lead > 0);
-  const tanpaGambar = daftar.some(c => c.iklan.some(a => !a.thumb));
+  const tanpaGambar = daftar.some(c => c.iklan.some(a => a.meta && !a.thumb));
+  const salah = k?.salahTag || [];
   return (
     <div className="card" style={{ marginBottom: 12 }}>
       <h3 style={{ marginTop: 0 }}>Kreatif per campaign <span className="hint">— materi iklan, view, suka, komentar, share & analisa kenapa campaign menghasilkan lead ({k ? `${k.d1} s.d. ${k.d2}` : 'memuat…'})</span></h3>
       {err ? <div className="hint">{err}</div> : !k ? <div className="hint">Memuat kreatif iklan…</div> : !daftar.length ? <div className="hint">Belum ada campaign berbiaya atau ber-lead pada periode ini.</div> : <>
         {tanpaGambar && <div className="hint" style={{ marginBottom: 8 }}>Sebagian iklan belum punya gambar materi — gambar & interaksi diambil otomatis pada tarikan Meta Ads (rincian) berikutnya.</div>}
+        {salah.length > 0 && <div className="hint" style={{ marginBottom: 8, color: '#A9472F' }}>Lead bertanda campaign milik project lain (tidak dihitung di sini — perbaiki campaign di lead-nya): {salah.map(x => `${x.campaign} (${x.milik}) ${x.lead} lead: ${x.kode.join(', ')}`).join(' · ')}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: 12 }}>
           {daftar.map(c => (
             <div key={c.nama} style={{ border: '1px solid var(--line, #E6DFD0)', borderRadius: 14, padding: 14, background: 'var(--card, #fff)' }}>
