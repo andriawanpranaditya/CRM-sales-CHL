@@ -20,6 +20,7 @@ const P = {
   '/piutang': <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
   '/kontrol-proses': <><path d="M3 21h18M5 21V10M19 21V10M2 10l10-7 10 7" /><path d="M9 14h6" /></>,
   '/report': <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
+  '/laporan-bulanan': <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18" /><path d="M8 17v-3M12 17v-5M16 17v-2" /></>,
   '/kepatuhan-fu': <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></>,
   '/marcom': <><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>,
   '/digital': <><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.9.7-2.2-.1-3s-2.1-.8-2.9 0z" /><path d="M12 15l-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2z" /><path d="M9 12H4s.5-3 2-4c1.6-1 5 0 5 0M12 15v5s3-.5 4-2c1-1.600 0-5 0-5" /></>,

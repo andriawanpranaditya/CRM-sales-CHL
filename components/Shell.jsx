@@ -29,6 +29,7 @@ const MENUS = [
   { href: '/wa-inbox', ico: '💬', label: 'Inbox WhatsApp', roles: ['manager', 'markom'] }, // Marcom membalas dari nomor official; Manager untuk kontrol
   { href: '/collection', ico: '💰', label: 'Collection & KPR', roles: ['manager', 'ceo', 'collection'] },
   { href: '/kpr-proses', ico: '🏦', label: 'Proses KPR', roles: ['manager', 'ceo', 'sales', 'collection'] },
+  { href: '/laporan-bulanan', ico: '🗓', label: 'Laporan Bulanan', roles: ['manager'], khusus: 'presentasi' }, // kinerja sales & marketing per project + prospek closing — khusus akun Andriawan
   { href: '/report', ico: '▤', label: 'Report', roles: ['manager', 'ceo', 'markom', 'sales'] }, // Marcom: Leads ke Sales & Data Excel · Sales: Leads ke Sales (lead miliknya)
   { href: '/marcom', ico: '📊', label: 'Analisa Marcom', roles: ['manager', 'ceo', 'markom'] },
   { href: '/digital', ico: '🚀', label: 'Digital Marketing', roles: ['manager'], khusus: 'digital' }, // sementara khusus akun Andriawan
@@ -51,7 +52,7 @@ const GRUP = [
   ['Produk', ['/stock', '/price-list', '/kpr']],
   ['Collection & KPR', ['/collection', '/kpr-proses']],
   ['Marketing', ['/marcom', '/digital', '/wa-inbox', '/ai-asisten']],
-  ['Laporan', ['/report', '/presentasi', '/materi-rapat', '/dashboard']],
+  ['Laporan', ['/laporan-bulanan', '/report', '/presentasi', '/materi-rapat', '/dashboard']],
   ['Pengaturan', ['/settings', '/users', '/log']],
 ];
 // Menu yang tetap di luar kelompok (laptop) & 4 tombol bar bawah (HP) per peran
@@ -180,7 +181,7 @@ export default function Shell({ user, children }) {
 
   useEffect(() => {
     if (path.startsWith('/followup')) { router.replace('/leads'); return; }
-    if ((path.startsWith('/presentasi') || path.startsWith('/materi-rapat')) && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
+    if ((path.startsWith('/presentasi') || path.startsWith('/materi-rapat') || path.startsWith('/laporan-bulanan')) && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
     if (path.startsWith('/digital') && !bolehDigital(user)) { router.replace('/beranda'); return; }
     if (user.role === 'sales' && !path.startsWith('/beranda') && !path.startsWith('/report') && !path.startsWith('/janjian') && !path.startsWith('/form') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/leads') && !path.startsWith('/kegiatan') && !path.startsWith('/distribusi')) router.replace('/beranda');
     if (user.role === 'admin' && !path.startsWith('/dashboard') && !path.startsWith('/booking') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/kegiatan')) router.replace('/dashboard');
