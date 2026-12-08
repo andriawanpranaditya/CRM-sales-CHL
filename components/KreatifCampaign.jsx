@@ -29,7 +29,8 @@ export default function KreatifCampaign({ project, d1, d2 }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: 12 }}>
           {daftar.map(c => (
             <div key={c.nama} style={{ border: '1px solid var(--line, #E6DFD0)', borderRadius: 14, padding: 14, background: 'var(--card, #fff)' }}>
-              <div style={{ fontWeight: 700, wordBreak: 'break-word' }}>{c.nama}</div>
+              <div style={{ fontWeight: 700, wordBreak: 'break-word' }}>{c.nama} <span style={{ display: 'inline-block', marginLeft: 6, padding: '1px 9px', borderRadius: 999, fontSize: 11, fontWeight: 700, color: c.jenis === 'organik' ? '#0E2620' : '#fff', background: { lead: '#1E6B47', traffic: '#2F5D8A', awareness: '#7A4E9C', interaksi: '#C08A2B', offline: '#6B776F' }[c.jenis] || '#DDD5C2' }}>{(c.peran?.label || '').toUpperCase()}</span></div>
+              {c.peran && <div className="hint" style={{ marginBottom: 4 }}>Tujuan: <b>{c.peran.judul}</b> — diukur dari {c.peran.ukur}</div>}
               <div className="hint" style={{ marginBottom: 8 }}>{c.platform || '-'}{c.riwayat ? ` · iklan tayang ${c.tayangAwal} s.d. ${c.tayangAkhir}, sudah berhenti` : ''} · biaya {rp(c.spend)} · <b>{c.lead} lead</b> · {c.l2} berkualitas · {c.booking} Booking{c.cpl ? ` · ${rp(c.cpl)}/lead` : ''}{c.impresi ? ` · CTR ${pct(c.klik, c.impresi)}` : ''}</div>
               {c.iklan.length > 0 && <div style={{ display: 'flex', gap: 10, marginBottom: 10, overflowX: 'auto' }}>
                 {c.iklan.map(a => (
@@ -38,7 +39,7 @@ export default function KreatifCampaign({ project, d1, d2 }) {
                       : <div style={{ width: 140, height: 140, borderRadius: 10, background: 'var(--paper, #F5F2EA)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#8A8F86', fontSize: 11, padding: 8 }}>{a.meta ? 'gambar belum tersinkron' : 'Google Ads — tanpa gambar'}</div>}
                     <div style={{ fontWeight: 600, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.nama}>{a.nama}</div>
                     <div className="hint" style={{ fontSize: 11 }}>{a.views3 ? `👁 ${ang(a.views3)} · ` : ''}♥ {ang(a.reaksi)} · 💬 {ang(a.komentar)} · ↗ {ang(a.bagikan)} · 🔖 {ang(a.simpan)}</div>
-                    <div className="hint" style={{ fontSize: 11 }}>{ang(a.hasil)} hasil · {rp(a.spend)}</div>
+                    <div className="hint" style={{ fontSize: 11 }}>{c.jenis === 'lead' ? `${ang(a.hasil)} hasil` : `${ang(a.klik)} klik`} · {rp(a.spend)}</div>
                   </div>))}
               </div>}
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.45 }}>{c.analisa.map((x, i) => <li key={i}>{x}</li>)}</ul>
