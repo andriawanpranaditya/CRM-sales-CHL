@@ -1,4 +1,4 @@
-// Aplikasi Bio District: /bio (tanpa login) — produk, siteplan, simulasi cara bayar Instant Approval, promo hadiah, ajukan booking via WA sales
+// Bio Explorer: /bio (tanpa login) — produk, siteplan, simulasi cara bayar Instant Approval, promo hadiah, ajukan booking via WA sales
 // Isi halaman = public/bio/app.html (dibangun dari prototipe); di sini hanya ditambah pratinjau link (WhatsApp / media sosial).
 export const dynamic = 'force-dynamic';
 

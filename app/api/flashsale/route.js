@@ -6,7 +6,7 @@ import { hpValid, JENIS_JEJAK, skorJejak, bersihSrc, sumberTeks, AMBANG_PANAS, a
 
 export const dynamic = 'force-dynamic';
 
-// PUBLIK (tanpa login) — dipakai Aplikasi Bio District (/bio; link lama /flashsale diarahkan ke /bio)
+// PUBLIK (tanpa login) — dipakai Bio Explorer (/bio; link lama /flashsale diarahkan ke /bio)
 const tolak = (error, status = 400) => Response.json({ error }, { status });
 const SLOT_KUNJUNGAN = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];   // jam kunjungan: setiap hari 08.00–17.00
 const bentukPesan = p => ({ kode: p.kode, status: p.status, unit: p.unit, tipe: p.tipe, paket: p.paket, paketIsi: p.paket_isi, bayar: p.cara_bayar, simulasi: p.simulasi,
@@ -93,7 +93,7 @@ export async function POST(req) {
         const u = await sql`UPDATE flash_daftar SET panas_at = now() WHERE id = ${dj.id} AND panas_at IS NULL RETURNING id`;
         if (u.length) {
           try {
-            await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${' · 🔥 Lead panas di Aplikasi Bio (skor ' + sk.skor + '): ' + sk.ringkas}), updated_at = now() WHERE lead_code = ${dj.lead_code}`;
+            await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${' · 🔥 Lead panas di Bio Explorer (skor ' + sk.skor + '): ' + sk.ringkas}), updated_at = now() WHERE lead_code = ${dj.lead_code}`;
             const { kirimPush } = await import('@/lib/push');
             const tujuan = dj.pemilik ? { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${dj.pemilik})`).map(x => x.username) } : { role: 'manager' };
             await kirimPush(sql, tujuan, { judul: `🔥 Lead panas: ${dj.nama}`, isi: `${sk.ringkas} · skor ${sk.skor}`, url: '/leads?lead=' + encodeURIComponent(dj.lead_code), tag: 'bio-panas-' + dj.id });
@@ -131,7 +131,7 @@ export async function POST(req) {
   // ---- Daftar: konsumen masuk platform → lead CRM ----
   if (b.aksi === 'daftar') {
     const nama = bersih(b.nama, 100), email = bersih(b.email, 120).toLowerCase(), domisili = bersih(b.domisili, 200), wa = bersih(b.hp, 30), waN = normWA(wa);
-    // Aplikasi Bio: cukup nama + nomor WhatsApp (email & domisili opsional)
+    // Bio Explorer: cukup nama + nomor WhatsApp (email & domisili opsional)
     if (nama.length < 3) return tolak('Isi nama Anda.');
     if (!hpSah(waN)) return tolak(HP_SALAH);
     const vid = /^[a-z0-9]{12,32}$/.test(String(b.vid || '')) ? String(b.vid) : null, src = bersihSrc(b.src);
@@ -218,18 +218,18 @@ export async function POST(req) {
     const aktif = (await sql`SELECT count(*)::int AS n FROM janjian WHERE lead_code = ${lead.lead_code} AND status = 'Terjadwal' AND tgl >= ${kini.tgl}::date AND created_by = 'aplikasi-bio'`)[0]?.n || 0;
     if (aktif >= 3) return tolak('Anda sudah punya 3 jadwal aktif. Hubungi sales Anda untuk mengubah jadwal.', 429);
     const sales = lead.sales || d.pemilik || '';
-    const ket = ['Dijadwalkan konsumen dari Aplikasi Bio', unit ? 'unit ' + unit : '', bersih(b.cara, 80), catatan].filter(Boolean).join(' · ');
+    const ket = ['Dijadwalkan konsumen dari Bio Explorer', unit ? 'unit ' + unit : '', bersih(b.cara, 80), catatan].filter(Boolean).join(' · ');
     const r = await sql`INSERT INTO janjian (lead_code, project, sales, jenis, lokasi, tgl, jam, peserta, catatan, created_by)
       VALUES (${lead.lead_code}, ${lead.project || PROJECT}, ${sales}, ${jenis}, ${lokasi}, ${tgl}, ${jam}, ${d.nama || ''}, ${ket}, 'aplikasi-bio') RETURNING id`;
     const hariTgl = `${namaHari(tgl)} ${Number(tgl.slice(8, 10))}/${Number(tgl.slice(5, 7))}`;
-    await sql`INSERT INTO janjian_log (janjian_id, oleh, aksi, isi) VALUES (${r[0].id}, 'Konsumen (Aplikasi Bio)', 'Dibuat', ${`${jenis} · ${lokasi} · ${hariTgl} ${jam}`})`.catch(() => {});
+    await sql`INSERT INTO janjian_log (janjian_id, oleh, aksi, isi) VALUES (${r[0].id}, 'Konsumen (Bio Explorer)', 'Dibuat', ${`${jenis} · ${lokasi} · ${hariTgl} ${jam}`})`.catch(() => {});
     if (NAIK_KE_APPOINTMENT.includes(lead.status)) await sql`UPDATE leads SET status = 'Appointment', updated_at = now() WHERE lead_code = ${lead.lead_code}`.catch(() => {});
     await sql`INSERT INTO followups (lead_code, tgl, detail, objection, next_action, next_tgl, wa_pesan, created_by)
-      VALUES (${lead.lead_code}, ${kini.tgl}, ${`Konsumen menjadwalkan ${jenis.toLowerCase()} dari Aplikasi Bio: ${hariTgl} pukul ${jam} · ${lokasi}${unit ? ' · ' + unit : ''}`}, '', '', null, '', 'aplikasi-bio')`.catch(e => console.error('fu kunjungan', e));
+      VALUES (${lead.lead_code}, ${kini.tgl}, ${`Konsumen menjadwalkan ${jenis.toLowerCase()} dari Bio Explorer: ${hariTgl} pukul ${jam} · ${lokasi}${unit ? ' · ' + unit : ''}`}, '', '', null, '', 'aplikasi-bio')`.catch(e => console.error('fu kunjungan', e));
     try {
       const { kirimPush } = await import('@/lib/push');
       const tujuan = sales ? { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${sales})`).map(x => x.username) } : { role: 'manager' };
-      await kirimPush(sql, tujuan, { judul: '📅 Jadwal kunjungan dari Aplikasi Bio', isi: `${d.nama} · ${jenis} · ${hariTgl} ${jam}${unit ? ' · ' + unit : ''}`, url: '/janjian', tag: 'bio-jj-' + r[0].id });
+      await kirimPush(sql, tujuan, { judul: '📅 Jadwal kunjungan dari Bio Explorer', isi: `${d.nama} · ${jenis} · ${hariTgl} ${jam}${unit ? ' · ' + unit : ''}`, url: '/janjian', tag: 'bio-jj-' + r[0].id });
     } catch (e) { console.error('push kunjungan', e); }
     return Response.json({ ok: true, id: r[0].id });
   }
@@ -250,7 +250,7 @@ export async function POST(req) {
       try {
         const k = await kontakChat(sql, { daftar: d }), { kirimPush } = await import('@/lib/push');
         const hari = hariIni().split('-').reverse().join('/');
-        if (d.lead_code) await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${` · Ajukan booking via Aplikasi Bio ${hari}: ${unit}, ${cara}, Rp${harga.toLocaleString('id-ID')}${hadiah ? ', hadiah ' + hadiah : ''} (${kode})`}), updated_at = now() WHERE lead_code = ${d.lead_code}`.catch(() => {});
+        if (d.lead_code) await sql`UPDATE leads SET catatan = TRIM(BOTH ' ·' FROM COALESCE(catatan, '') || ${` · Ajukan booking via Bio Explorer ${hari}: ${unit}, ${cara}, Rp${harga.toLocaleString('id-ID')}${hadiah ? ', hadiah ' + hadiah : ''} (${kode})`}), updated_at = now() WHERE lead_code = ${d.lead_code}`.catch(() => {});
         const tujuan = k.jenis === 'resmi' || !d.pemilik ? { role: 'manager' } : { usernames: (await sql`SELECT username FROM users WHERE active = true AND lower(name) = lower(${d.pemilik})`).map(x => x.username) };
         await kirimPush(sql, tujuan, { judul: '🏡 Pengajuan booking Bio District', isi: `${d.nama} · ${d.wa} · ${unit} · ${cara}`, url: '/flashsale-kelola', tag: 'bio-' + kode });
       } catch (e) { console.error('ajukan', e); }

@@ -1,4 +1,4 @@
-// Link lama Flash Sale (/flashsale?ref=…&ag=…) → Aplikasi Bio District (/bio), kode sales/agent ikut terbawa
+// Link lama Flash Sale (/flashsale?ref=…&ag=…) → Bio Explorer (/bio), kode sales/agent ikut terbawa
 export const dynamic = 'force-dynamic';
 
 export async function GET(req) {

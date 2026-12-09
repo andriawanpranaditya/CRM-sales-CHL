@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bio District Serpong · Private Resort Living</title>
-<meta name="description" content="Aplikasi Bio District Serpong: tipe rumah, siteplan, simulasi cara bayar KPR dan cicilan langsung ke developer s.d. 60x tanpa DP, serta hadiah langsung.">
+<title>Bio Explorer · Bio District Serpong</title>
+<meta name="description" content="Bio Explorer — jelajahi Bio District Serpong: tipe rumah, siteplan, simulasi cara bayar KPR dan cicilan langsung ke developer s.d. 60x tanpa DP, serta hadiah langsung.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.png">
 <!--OG-->
@@ -53,6 +53,8 @@ header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:11px;paddi
 .fbrand{display:flex;align-items:center;gap:10px}
 .fbrand img{height:30px;width:auto}
 .brand span{font-size:10px;letter-spacing:.42em;color:var(--gold);margin-top:3px}
+.brand .bxname{font-size:12px;font-weight:700;letter-spacing:.06em;line-height:1;color:var(--gold);border:1px solid currentColor;border-radius:999px;padding:6px 10px;margin:0;white-space:nowrap}
+@media(max-width:640px){.brand .bxname{display:none}}
 .search{flex:1;min-width:0;position:relative}
 .search input{width:100%;border:1px solid var(--cream-2);border-radius:999px;padding:10px 16px;background:#fff;color:var(--ink);font-size:14px}
 .orders-btn{flex:none;background:var(--sale);border:1px solid var(--sale);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
@@ -611,7 +613,7 @@ footer a{color:var(--sale)}
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#beranda" aria-label="Bio District oleh Cipta Harmoni Lestari, ke beranda"><img class="chl" src="/flashsale/assets/logo-chl.png" width="200" height="206" alt="Cipta Harmoni Lestari"><span class="sep" aria-hidden="true"></span><img src="/flashsale/assets/logo-bio-putih.png" width="421" height="252" alt="BIO District"></a>
+    <a class="brand" href="#beranda" aria-label="Bio Explorer — Bio District oleh Cipta Harmoni Lestari, ke beranda"><img class="chl" src="/flashsale/assets/logo-chl.png" width="200" height="206" alt="Cipta Harmoni Lestari"><span class="sep" aria-hidden="true"></span><img src="/flashsale/assets/logo-bio-putih.png" width="421" height="252" alt="BIO District"><b class="bxname">Bio Explorer</b></a>
     <div class="search"><input id="q" type="search" placeholder="Cari tipe rumah, mis. Tipe B atau corner" aria-label="Cari produk"></div>
     <button type="button" class="orders-btn" id="ordersBtn">Pengajuan saya<b id="ordersN">0</b></button>
   </div>
@@ -972,7 +974,7 @@ function openKunjungan(){
       jejak('kunjungan', p ? p.id : '', c ? c.s.unit : ''); px('kunjungan', p); kirimJejak();
       await call({aksi: 'kunjungan', token: state.user.token, jenis, tgl, jam, catatan: $('#kjCat').value, unit: c ? c.s.unit : '', cara: c ? SKEMA[c.k].lbl : ''});
       const lbl = (H.find(x => x[0] === tgl) || ['', tgl])[1], jn = jenis === 'video' ? 'video call' : 'kunjungan ke show unit Bio District';
-      const msg = `Halo ${k.nama}, saya ${state.user.nama} sudah menjadwalkan ${jn} lewat Aplikasi Bio: ${lbl} pukul ${jam}${c ? `.\nUnit: ${c.s.unit || p.name} · ${SKEMA[c.k].lbl}` : ''}. Mohon konfirmasinya.`;
+      const msg = `Halo ${k.nama}, saya ${state.user.nama} sudah menjadwalkan ${jn} lewat Bio Explorer: ${lbl} pukul ${jam}${c ? `.\nUnit: ${c.s.unit || p.name} · ${SKEMA[c.k].lbl}` : ''}. Mohon konfirmasinya.`;
       dlgBody.innerHTML = `<h2>Jadwal terkirim</h2><p style="margin:0">${jenis === 'video' ? 'Video call' : 'Kunjungan ke show unit'} <b>${esc(lbl)} pukul ${jam}</b> sudah tercatat. ${k.nama === 'Bio District' ? 'Tim Bio District' : esc(k.nama)} akan mengonfirmasi lewat WhatsApp.</p>
         <a class="cta wa" style="margin-top:0" href="${chatLink(msg)}" target="_blank" rel="noopener" data-chatlog>Kabari ${k.nama === 'Bio District' ? 'tim Bio District' : esc(k.nama)} di WhatsApp</a>
         <button type="button" class="ghost" data-close>Tutup</button>`;
@@ -1064,7 +1066,7 @@ function statusHTML(){
   const st = state.statusBeli; if (!st) return '';
   const trx = st.trx || [], ada = j => trx.filter(x => x.jenis === j).slice(-1)[0], batal = trx.length && trx[trx.length - 1].jenis === 'Batal';
   const jj = st.janjian, kpr = st.kpr || {}, res = ada('Reserved'), bok = ada('Booking') || ada('Closing');
-  const L = [['Terdaftar di Aplikasi Bio', st.daftar], ['Pengajuan booking dikirim', st.ajukan],
+  const L = [['Terdaftar di Bio Explorer', st.daftar], ['Pengajuan booking dikirim', st.ajukan],
     [jj ? (jj.status === 'Datang' ? 'Sudah berkunjung' : jj.status === 'Terjadwal' ? 'Kunjungan / video call terjadwal' : 'Kunjungan ' + String(jj.status || '').toLowerCase()) : 'Kunjungan ke show unit', jj ? jj.tgl : null, jj && jj.status === 'Terjadwal' ? 'pukul ' + jj.jam : ''],
     ['UTJ diterima · unit direservasi', res ? res.tgl : bok ? bok.tgl : null, (res || bok) ? (res || bok).unit : ''], ['Booking', bok ? bok.tgl : null],
     ['Akad kredit', kpr.akad || null, !kpr.akad && kpr.rencana ? 'rencana ' + tglPendek(kpr.rencana) : '']];
@@ -1876,7 +1878,7 @@ function verifHTML(){
 /* ---------- agent di bawah lead agent: buat link sendiri ---------- */
 function agentHTML(){
   const ri = state.refInfo, ok = ri && ri.ok && ri.leadAgent;
-  return `<section class="flash"><div class="wrap"><div class="ttl"><div class="eyebrow">Aplikasi Bio District · untuk agent</div>
+  return `<section class="flash"><div class="wrap"><div class="ttl"><div class="eyebrow">Bio Explorer · untuk agent</div>
       <h1>Buat link Anda sendiri</h1><p>Isi nama, kantor, dan nomor WhatsApp Anda, lalu bagikan link yang muncul ke konsumen. Konsumen yang mendaftar lewat link itu tercatat atas nama Anda${ok ? ' di bawah ' + esc(ri.nama) : ''}, dan tombol Tanya di aplikasi langsung tersambung ke WhatsApp Anda.</p></div></div></section>
     <div class="wrap">${ok ? `<form class="panel gate stack" id="agentForm" novalidate>
       <div class="field"><label for="aNama">Nama agent</label><input id="aNama" autocomplete="name" required></div>
