@@ -125,6 +125,8 @@ export default function LeadsPage() {
   // Tautan dari Beranda: /leads?lead=LEAD-0123 → tampilkan lead itu saja & buka riwayatnya
   const [fKode, setFKode] = useState('');
   useEffect(() => { const k = new URLSearchParams(window.location.search).get('lead'); if (k) setFKode(k); }, []);
+  // Hasil pencarian lead (🔍 di bar atas) saat sudah berada di halaman ini
+  useEffect(() => { const f = e => { setKodeDibuka(''); setFKode(e.detail || ''); }; window.addEventListener('buka-lead', f); return () => window.removeEventListener('buka-lead', f); }, []);
   const [fAsal, setFAsal] = useState('');
   // Filter sumber lead: 'S:<sumber>' atau 'W:<walk in tahu dari>' (sub-pilihan Walk In)
   const [fSumber, setFSumber] = useState('');
@@ -202,7 +204,8 @@ export default function LeadsPage() {
   const jamFU = t => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const rows = useMemo(() => {
     if (!leads) return [];
-    let r = leads.filter(l =>
+    // Lead yang dibuka dari Beranda / pencarian tampil apa pun filter yang sedang aktif
+    let r = fKode ? leads.filter(l => l.lead_code === fKode) : leads.filter(l =>
       (!proj || l.project === proj) &&
       (!fSales || l.sales === fSales) &&
       (!fStatus || l.status === fStatus) &&
@@ -354,7 +357,7 @@ export default function LeadsPage() {
       {alih && <AlihkanLead key={alih.dari} dari={alih.dari} proj={proj} leads={leads} set={set} salesList={set?.sales || []}
         nonaktif={filterSales.isNon(alih.dari)} onTutup={() => setAlih(null)}
         onSelesai={async () => { setAlih(null); setLeads(await api('/api/leads')); }} />}
-      {fKode && <div className="lead-fokus">Menampilkan {fKode} dari Beranda — riwayat oper &amp; follow up terbuka di bawah.
+      {fKode && <div className="lead-fokus">Menampilkan {fKode} — riwayat oper &amp; follow up terbuka di bawah.
         <button className="sort-btn" onClick={() => { setFKode(''); window.history.replaceState(null, '', '/leads'); }}>Tampilkan semua lead</button></div>}
       <div className="tbl-wrap tbl-compact tbl-leads"><table>
         <thead><tr><th className="c-lead">ID / Tgl</th><th className="c-nama">Nama / WA</th><th className="c-src">Sumber</th><th className="c-proj">Project / Tipe / Budget</th>

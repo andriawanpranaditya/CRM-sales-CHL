@@ -1,5 +1,6 @@
 'use client';
 import { bolehPresentasi } from '@/lib/presentasi';
+import CariLead, { TombolCariLead } from './CariLead';
 import { bolehDigital } from '@/lib/digital-akses';
 import Link from 'next/link';
 import ReminderBell from '@/components/ReminderBell';
@@ -252,6 +253,7 @@ export default function Shell({ user, children }) {
         <div className="m-logo">CRM<span> SALES</span></div>
         <img src="/logo.png" alt="" />
         <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <TombolCariLead />
           <button className="theme-btn" onClick={() => pilihTema(tema === 'dark' ? 'light' : 'dark')}
             aria-label={tema === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'} title={tema === 'dark' ? 'Mode terang' : 'Mode gelap'}>
             {tema === 'dark' ? <IkonMatahari /> : <IkonBulan />}</button>
@@ -295,11 +297,13 @@ export default function Shell({ user, children }) {
       <main className="main">
         {/* Laptop: tombol tema & lonceng melayang di kanan atas pita judul, sejajar tepi kanan konten */}
         <div className="atas-kanan">
+          <TombolCariLead />
           <button className="theme-btn" onClick={() => pilihTema(tema === 'dark' ? 'light' : 'dark')}
             aria-label={tema === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'} title={tema === 'dark' ? 'Mode terang' : 'Mode gelap'}>
             {tema === 'dark' ? <IkonMatahari /> : <IkonBulan />}</button>
           <ReminderBell user={user} />
         </div>
+        <CariLead bisaBuka={menus.some(m => m.href === '/leads')} />
         <BusyIndicator />
         <PushNotif user={user} />
         <LeadMasuk user={user} />
