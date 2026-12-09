@@ -10,7 +10,8 @@ export async function GET() {
   const sql = db();
   const rows = await sql`SELECT key, items FROM settings`;
   const out = { ...DEFAULT_SETTINGS };
-  rows.forEach(r => { out[r.key] = r.items; });
+  // Simpanan hitung target tahunan & target unit hanya untuk Laporan Bulanan / Rakor (akun Head of S&M) — tidak dikirim ke semua akun
+  rows.forEach(r => { if (/^tl_dasar_/.test(r.key) || r.key === 'target_tahunan') return; out[r.key] = r.items; });
   let sales;
   try { sales = await sql`SELECT name, projects FROM users WHERE role = 'sales' AND active = true ORDER BY name`; }
   catch { sales = await sql`SELECT name FROM users WHERE role = 'sales' AND active = true ORDER BY name`; }

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { judulTarget, catatanTarget, fmtTL } from '@/lib/target-lead';
 import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -23,6 +24,25 @@ const rp = n => { const v = Number(n) || 0; return !v ? 'Rp0' : v >= 1e9 ? 'Rp' 
 const tg = t => t ? new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—';
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
 const raporR = p => p >= 90 ? 'Sangat baik' : p >= 80 ? 'Baik' : p >= 60 ? 'Cukup' : 'Perlu perbaikan';
+
+// Bagian target lead tahunan untuk versi Word
+function htmlTargetDoc(TL) {
+  if (!TL || !TL.cukup) return '';
+  const { ang, des, pc, rp: rpT } = fmtTL, a = TL.tahunan, n = 'style="text-align:right"';
+  const tahap = [['Lead masuk', 'lead'], ['Lead berkualitas', 'l2'], ['Visitor', 'visitor'], ['Reserved / Booking masuk', 'deal'], ['Booking bersih', 'booking']];
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `<h2>6. TARGET ${TL.tahun} &amp; RENCANA AKSI</h2>
+<div class="box"><b>${esc(judulTarget(TL))}.</b> ${esc(catatanTarget(TL))}</div>
+<table><tr><th>Tahap</th><th ${n}>Rata-rata ${TL.tahunDasar}/bln</th><th ${n}>Kebutuhan ${TL.tahun}/bln</th><th ${n}>Per tahun</th></tr>
+${tahap.map(([l, k]) => `<tr><td>${l}</td><td ${n}>${des(TL.rataDasar[k], 1)}</td><td ${n}><b>${des(a[k] / 12, 1)}</b></td><td ${n}>${ang(a[k])}</td></tr>`).join('')}</table>
+<p class="muted kecil">Konversi ${TL.tahunDasar}: lead → berkualitas ${pc(TL.rasio.l2)} · lead → visitor ${pc(TL.rasio.visit, 1)} · visitor → Reserved/Booking ${pc(TL.rasio.deal)} · transaksi → booking bersih ${pc(TL.rasio.bersih)}.</p>
+<table class="kecil"><tr><th>Target ${TL.tahun}</th>${BL.map(b => `<th ${n}>${b}</th>`).join('')}</tr>
+${tahap.map(([l, k]) => `<tr><td>${l}</td>${TL.perBulan[k].map(v => `<td ${n}>${ang(v)}</td>`).join('')}</tr>`).join('')}</table>
+${TL.kanal.baris.length ? `<h3>Rencana lead per kanal marketing</h3><table class="kecil"><tr><th>Kanal</th><th ${n}>Lead ${TL.tahunDasar}</th><th ${n}>Berkualitas</th><th ${n}>Datang</th><th ${n}>Biaya/visitor</th><th ${n}>Lead/bln ${TL.tahun}</th><th ${n}>Budget/bln</th></tr>
+${TL.kanal.baris.map(b => `<tr><td>${esc(b.kanal)}</td><td ${n}>${ang(b.dasar.lead)}</td><td ${n}>${pc(b.q)}</td><td ${n}>${pc(b.rv)}</td><td ${n}>${b.cpv ? rpT(b.cpv) : '—'}</td><td ${n}>${b.lead ? ang(b.lead / 12) : '—'}</td><td ${n}>${b.biaya ? rpT(b.biaya / 12) : '—'}</td></tr>`).join('')}</table>` : ''}
+<h3>Rencana aksi</h3>
+${[['Marketing', TL.aksi.marketing], ['Promosi', TL.aksi.promosi], ['Sales', TL.aksi.sales]].map(([h, xs]) => `<p><b>${h}</b></p><ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}`;
+}
 
 function htmlLaporan(d, { logoTag = '', me = {} } = {}) {
   const r = d.ini.ringkas, s = d.lalu.ringkas, T = d.target || {};
@@ -119,7 +139,8 @@ ${P.daftar.length ? P.daftar.map((p, i) => `<tr style="background:${KW[p.kategor
 <td class="kecil">${p.update ? esc(p.update) + ' <span class="muted">(' + tg(p.tglUpdate) + ')</span>' : '<span class="muted">Belum ada catatan FU sales</span>'}</td>
 <td class="kecil">${p.langkah.map(x => '• ' + esc(x)).join('<br>')}</td></tr>`).join('') : `<tr><td colspan="7" class="muted">Belum ada prospek aktif yang memenuhi kriteria.</td></tr>`}</table>
 
-${d.catatan ? `<h2>6. CATATAN &amp; RENCANA</h2><div class="box" style="white-space:pre-wrap">${esc(d.catatan)}</div>` : ''}
+${htmlTargetDoc(d.targetLead)}
+${d.catatan ? `<h2>7. CATATAN &amp; RENCANA</h2><div class="box" style="white-space:pre-wrap">${esc(d.catatan)}</div>` : ''}
 <p class="muted kecil" style="margin-top:22px">Laporan ini disusun otomatis oleh CRM Sales CHL dari data lead, follow up, janji temu, transaksi, dan konektor marketing — copyright &copy; 2026 by Andriawanp.</p>
 </body></html>`;
 }
@@ -146,6 +167,14 @@ export default function LaporanBulananPage() {
   const [sampai, setSampai] = useState(''); // kosong = otomatis (akhir bulan / hari ini)
   const [proj, setProj] = useState('');
   const [data, setData] = useState(null);
+  const segarRef = useRef(false); // ↻ Perbarui angka: hitung ulang juga dasar target tahunan (biasanya disimpan per hari)
+  async function aturTarget() {
+    const T = data?.targetLead; if (!T) return toast('Target lead belum tersedia untuk laporan ini');
+    const v = window.prompt(`Target penjualan ${T.tahun} — ${data.project} (unit booking bersih setahun).\nKosongkan untuk kembali ke usulan otomatis.`, String(T.target));
+    if (v == null) return;
+    try { await api('/api/laporan-bulanan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'target', tahun: T.tahun, project: data.project, unit: v.trim() }) });
+      toast('Target tersimpan — menghitung ulang…'); setMuat(x => x + 1); } catch (e) { toast(e.message); }
+  }
   const [ke, setKe] = useState(0);
   const [sembunyi, setSembunyi] = useState([]);
   const [tampil, setTampil] = useState(false);
@@ -171,8 +200,8 @@ export default function LaporanBulananPage() {
     const ganti = kunciLalu.current !== kunciMuat; kunciLalu.current = kunciMuat;
     if (ganti) { setData(null); setKe(0); }
     let batal = false;
-    api(`/api/laporan-bulanan?bulan=${bulan}&project=${encodeURIComponent(proj)}&sampai=${sampai}`)
-      .then(x => { if (batal) return; setData(x); setSembunyi(x.sembunyi || []); if (!proj) setProj(x.project); setKe(k => Math.min(k, (x.slides || []).length - 1)); })
+    api(`/api/laporan-bulanan?bulan=${bulan}&project=${encodeURIComponent(proj)}&sampai=${sampai}${segarRef.current ? '&segar=1' : ''}`)
+      .then(x => { segarRef.current = false; if (batal) return; setData(x); setSembunyi(x.sembunyi || []); if (!proj) setProj(x.project); setKe(k => Math.min(k, (x.slides || []).length - 1)); })
       .catch(e => toast(e.message));
     return () => { batal = true; };
   }, [boleh, kunciMuat, muat]); // eslint-disable-line
@@ -261,7 +290,8 @@ export default function LaporanBulananPage() {
           {pilihanBulan().map(b => <option key={b} value={b}>{namaBulan(b)}{b === hariIni().slice(0, 7) ? ' (berjalan)' : ''}</option>)}</select>
         <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>s.d.
           <input type="date" value={sampai || maksTgl} min={bulan + '-01'} max={maksTgl} onChange={e => setSampai(e.target.value && e.target.value < maksTgl ? e.target.value : '')} /></label>
-        <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
+        <button className="sort-btn" disabled={!data} onClick={() => { segarRef.current = true; setMuat(x => x + 1); }}>↻ Perbarui angka</button>
+        <button className="sort-btn" disabled={!data?.targetLead} onClick={aturTarget} title="Target penjualan setahun — dasar hitung kebutuhan lead, visitor & transaksi">🎯 Target {data?.targetLead ? `${data.targetLead.tahun}: ${data.targetLead.target} unit` : ''}</button>
         <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
         <button className="sort-btn" disabled={!data} onClick={unduhWord}>⬇ Word</button>
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>

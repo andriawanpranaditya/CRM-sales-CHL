@@ -2,6 +2,7 @@ import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { susunLaporan } from '@/lib/laporan-bulanan';
+import { simpanTargetTahunan } from '@/lib/target-lead';
 import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { RAKOR_2026 } from '@/lib/rakor-2026';
@@ -16,6 +17,7 @@ export const maxDuration = 60;
 //      -> data laporan + { css, slides:[{id, judul, bagian, html, catatan, catatanUbah}], sembunyi, teks }
 // POST { aksi:'teks', bulan, project, k, teks }       -> kalimat / catatan pembicara yang diedit (per bulan + project; kosong = kembali otomatis)
 // POST { aksi:'sembunyi', project, id, sembunyi }     -> sembunyikan slide saat presentasi & PDF (per project, berlaku untuk semua bulan)
+// POST { aksi:'target', tahun, project, unit }         -> target penjualan setahun (unit bersih) dasar hitung target lead; unit kosong = kembali ke usulan otomatis
 async function daftarProject(sql, user) {
   const r = await sql`SELECT items FROM settings WHERE key = 'project'`.catch(() => []);
   const semua = Array.isArray(r[0]?.items) && r[0].items.length ? r[0].items : DEFAULT_SETTINGS.project;
@@ -45,7 +47,7 @@ export async function GET(req) {
   if (!boleh.length) return Response.json({ error: 'Belum ada project' }, { status: 400 });
   const pj = boleh.includes(q.get('project')) ? q.get('project') : boleh[0];
   try {
-    const lap = await susunLaporan(sql, { bulan: q.get('bulan'), sampai: q.get('sampai'), projects: [pj] });
+    const lap = await susunLaporan(sql, { bulan: q.get('bulan'), sampai: q.get('sampai'), projects: [pj], segar: q.get('segar') === '1' });
     const d = { ...lap, project: pj };
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const teks = semuaTeks[kunciLap(lap.bulan, pj)] || {};
@@ -67,6 +69,12 @@ export async function POST(req) {
   const sql = db();
   const b = await req.json().catch(() => ({}));
   if (!b.project || String(b.project).length > 80) return Response.json({ error: 'Project wajib' }, { status: 400 });
+  if (b.aksi === 'target' && /^\d{4}$/.test(String(b.tahun || '')) && b.project && String(b.project).length <= 60) {
+    const unit = b.unit === '' || b.unit == null ? null : Number(b.unit);
+    if (unit != null && (!Number.isFinite(unit) || unit < 0)) return Response.json({ error: 'Target unit tidak valid' }, { status: 400 });
+    const semua = await simpanTargetTahunan(sql, b.tahun, String(b.project), unit);
+    return Response.json({ ok: true, target: semua });
+  }
   if (b.aksi === 'sembunyi' && b.id && String(b.id).length <= 100) {
     const semua = { ...(await ambil(sql, 'lapbul_sembunyi', {})) };
     const daftar = new Set(Array.isArray(semua[b.project]) ? semua[b.project] : []);

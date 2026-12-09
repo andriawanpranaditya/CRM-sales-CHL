@@ -10,6 +10,9 @@ import { GET as getLaporan } from '@/app/api/laporan-penjualan/route';
 import { GET as getPresentasi } from '@/app/api/presentasi/route';
 import { GET as getSettings } from '@/app/api/settings/route';
 import { GET as getStock } from '@/app/api/stock/route';
+import { susunTargetLead } from '@/lib/laporan-bulanan';
+import { ambilTargetTahunan } from '@/lib/target-lead';
+import { SLIDES_TARGET_LEAD, sisipSetelah, nomoriUlang, isiTargetLeadRakor } from '@/lib/rakor-target-lead';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -61,17 +64,29 @@ export async function GET(req) {
       json(getPresentasi(u(`/api/presentasi?project=${encodeURIComponent('PERMAI INDAH')}&dari=${th}-01-01`))),
       json(getSettings()), json(getStock()).catch(() => ({})),
     ]);
+    // Target tahun depan: yang diatur manual (Laporan Bulanan · 🎯 Target) dipakai di slide target & target lead
+    const thT = String(Number(th) + 1), tSimpan = (await ambilTargetTahunan(sql))?.[thT] || {};
     V = hitungRakor({ lpBio, lpPm, prBio, prPm, hariIni: hari, tipeUnit: tipeBio,
+      targetBase: { bio: tSimpan['BIO DISTRICT'], pm: tSimpan['PERMAI INDAH'] },
       unitsBio: (st.units?.['BIO DISTRICT'] || []).length || 63, unitsPm: (st.units?.['PERMAI INDAH'] || []).length || 156,
       holdBio: Object.keys(sk.hold?.['BIO DISTRICT'] || {}).length, mulaiPromo: PROMO['BIO DISTRICT']?.mulaiGrandRewards || `${th}-09-01` });
+    // Target lead per bulan (dasar konversi CRM tahun ini) — memakai target realistis yang sama dengan slide target
+    try {
+      const [tlB, tlP] = await Promise.all([
+        susunTargetLead(sql, { project: 'BIO DISTRICT', tahunLaporan: thT, targetUnit: Number(V['tg.baseBio']) || null }),
+        susunTargetLead(sql, { project: 'PERMAI INDAH', tahunLaporan: thT, targetUnit: Number(V['tg.basePm']) || null }),
+      ]);
+      isiTargetLeadRakor(V, tlB, tlP);
+    } catch (e) { console.error('rakor target lead', e); }
   } catch (e) {
     console.error('presentasi rakor', e);
     return Response.json({ error: 'Gagal menghitung angka dari CRM: ' + (e?.message || e) }, { status: 500 });
   }
   const teks = await ambil(sql, 'rakor_teks_' + f, {});
   const sembunyi = await ambil(sql, 'rakor_sembunyi_' + f, []);
-  const slides = isi.slides.map(s => {
-    const html = isiTemplate(s.html, V, teks);
+  const sumber = V['tl.th'] ? sisipSetelah(isi.slides, 'target', SLIDES_TARGET_LEAD) : isi.slides;
+  const slides = sumber.map((s, i) => {
+    const html = nomoriUlang(isiTemplate(s.html, V, teks), i + 1);
     const kc = s.id + '.catatan';
     return { id: s.id, bagian: s.bagian, judul: s.bagian && /^(Cover|0\d)/.test(s.judul) ? s.judul : (judulDari(html) || s.judul), html,
       catatan: teks[kc] ?? String(s.catatan || '').replace(/\{\{([\w.]+)\}\}/g, (m0, k) => (V[k] ?? m0)), catatanUbah: teks[kc] != null };
