@@ -5,6 +5,7 @@ import { imporPenjualan, SUMBER_PENJUALAN } from '@/lib/impor-penjualan';
 import { denganLog } from '@/lib/log';
 import { PROMO, PROGRAM_BIO, PROGRAM_PERMAI } from '@/lib/presentasi';
 import { batalDianulir } from '@/lib/batal-dianulir';
+import { urutKejadian } from '@/lib/urut-kejadian';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,14 +105,15 @@ export async function GET(req) {
   await siapkanKolomPenjualan(sql);
   await siapkanKpr(sql);
 
-  const trx = await sql`SELECT t.id, t.lead_code, t.jenis, t.tgl::text AS tgl, t.nilai, t.nilai_jual, t.catatan, t.unit, t.cicilan, t.created_at,
+  let trx = await sql`SELECT t.id, t.lead_code, t.jenis, t.tgl::text AS tgl, t.nilai, t.nilai_jual, t.catatan, t.unit, t.cicilan, t.created_at,
       t.no_kontrak, t.skema, t.harga_cash, t.dana_dibayar, t.dana_hangus, t.dana_refund, t.batal_refund, t.ganti_kontrak,
       COALESCE(NULLIF(t.project, ''), l.project, '') AS project, COALESCE(NULLIF(t.bayar, ''), l.bayar, '') AS bayar,
       l.nama, l.tipe, l.sales, l.sumber, l.walkin_info, l.campaign, l.created_by AS lead_by
     FROM transactions t JOIN leads l ON l.lead_code = t.lead_code
     WHERE (${pj}::text IS NULL OR COALESCE(NULLIF(t.project, ''), l.project, '') = ${pj}) AND (${sales}::text IS NULL OR l.sales = ${sales})
     ORDER BY t.lead_code, t.tgl, CASE WHEN t.jenis = 'Batal' THEN 0 ELSE 1 END, t.id`;
-  // Gabungkan per konsumen + unit
+  // Gabungkan per konsumen + unit (urutan hari yang sama: lib/urut-kejadian)
+  trx = urutKejadian(trx).sort((a, b) => a.lead_code.localeCompare(b.lead_code) || String(a.tgl).localeCompare(String(b.tgl)) || 0);
   const grup = new Map();
   const segKe = {}; // kontrak baru setelah Batal di lead + unit yang sama (mis. ganti kontrak) = baris laporan tersendiri
   for (const t of trx) {
