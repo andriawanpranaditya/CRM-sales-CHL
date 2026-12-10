@@ -1,7 +1,7 @@
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
-import { susunLaporan } from '@/lib/laporan-bulanan';
+import { aturUlangProspek, susunLaporan } from '@/lib/laporan-bulanan';
 import { simpanTargetTahunan } from '@/lib/target-lead';
 import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -61,20 +61,21 @@ export async function GET(req) {
     }
     if (!sampai) { const [y, m] = dari.split('-').map(Number); sampai = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
     const lap = await susunLaporan(sql, { dari, sampai, projects: [pj], segar: q.get('segar') === '1', mode: 'sales' });
-    const d = { ...lap, project: pj };
+    let d = { ...lap, project: pj };
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const pt = periodeTeks(lap);
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
     const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
     // Daftar prospek: baris yang dihapus & jumlah baris tambahan per prospek (dari editan "prospek@…~<kode lead>")
-    const prospekAtur = { hapus: [], tambah: {} }, prospekDihapus = [];
+    const prospekAtur = { hapus: [], tambah: {} }, prospekDihapus = [], barisManual = [];
     Object.entries(teks).forEach(([k, v]) => {
       const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)(#tambah)?$/.exec(k); if (!m) return;
       if (!m[2] && v === '[[hapus]]') { prospekAtur.hapus.push(m[1]); const p = (lap.prospek?.daftar || []).find(x => String(x.lead_code || '').replace(/[^\w-]+/g, '_') === m[1]);
         prospekDihapus.push({ k, nama: p?.nama || m[1], sales: p?.sales || '' }); }
-      if (m[2]) { try { const x = JSON.parse(v); if (Array.isArray(x)) prospekAtur.tambah[m[1]] = (prospekAtur.tambah[m[1]] || 0) + x.length; } catch {} }
+      if (m[2]) { try { const x = JSON.parse(v); if (Array.isArray(x)) { prospekAtur.tambah[m[1]] = (prospekAtur.tambah[m[1]] || 0) + x.length; barisManual.push(...x.filter(Array.isArray)); } } catch {} }
     });
-    d.prospekAtur = prospekAtur;
+    // Slide ringkasan prospek, proyeksi & sorotan ikut daftar yang sudah diedit (hapus / tambah baris)
+    d = { ...aturUlangProspek(d, { hapus: prospekAtur.hapus, tambahan: barisManual }), prospekAtur };
     const slides = susunSlide(d).map(s => {
       const kc = s.id + '.catatan';
       return { ...s, html: isiTemplate(kunciOtomatis(s.html, s.id), {}, teks), catatan: catatanDari(teks[kc], s.catatan), catatanUbah: teks[kc] != null };
