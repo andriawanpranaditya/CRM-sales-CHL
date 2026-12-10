@@ -1,6 +1,7 @@
 'use client';
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH } from '@/components/UbahBebas';
+import { pasSlideNanti } from '@/components/pasSlide';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtDate } from '@/components/util';
 import { bolehPresentasi, PROMO, TARIF, biayaAiPerBalasan, PROGRAM_BIO, PROGRAM_PERMAI, PEMBANDING_BIO, pmt } from '@/lib/presentasi';
@@ -180,7 +181,7 @@ const EdCtx = createContext({ teks: {}, edit: false, buka: () => {} });
 // Dipasang ulang (key berubah) setiap editan / data / mode edit berubah, jadi DOM selalu mulai dari versi asli.
 function Bungkus({ id, teks, edit, children }) {
   const ref = useRef(null);
-  useLayoutEffect(() => { terapkanUbah(ref.current, id, teks); }, []); // eslint-disable-line
+  useLayoutEffect(() => { terapkanUbah(ref.current, id, teks); pasSlideNanti(ref.current); }, []); // eslint-disable-line
   return <div ref={ref} className={'pz-akar' + (edit ? ' pz-edit-on' : '')} style={{ width: '100%', height: '100%' }}>{children}</div>;
 }
 const HAPUS = '[[hapus]]'; // penanda kalimat yang dihapus dari slide
@@ -705,8 +706,11 @@ function slideProyek(P, dari, sampai = hariIni()) {
       else if (!bB) { const q = {}; BL0.forEach(b => { const k = b.bulan.slice(0, 4) + '-Q' + Math.ceil(Number(b.bulan.slice(5, 7)) / 3); (q[k] = q[k] || []).push(b); });
         BL = Object.values(q).map(a => a.length > 1 ? gabungB(a, `${BLN[Number(a[0].bulan.slice(5, 7)) - 1]} – ${namaB(a[a.length - 1].bulan)}`) : a[0]); }
     }
+    // Masih lebih dari 8 baris (biaya tercatat sejak awal tahun): bulan-bulan lama digabung satu baris, 7 bulan terakhir tetap rinci
+    if (BL.length > 8) { const lama = BL.slice(0, BL.length - 7);
+      BL = [{ ...gabungB(lama, `${BLN[Number(lama[0].bulan.slice(5, 7)) - 1]} – ${namaB(lama[lama.length - 1].bulan)}`), biaya: lama.reduce((a, b) => a + (b.biaya || 0), 0) }, ...BL.slice(-7)]; }
     const rapat = BL.length > 6;
-    const cpqlB = BL.filter(b => b.l2 && b.biaya).map(b => ({ b, v: b.biaya / b.l2 })).sort((x, y) => x.v - y.v);
+    const cpqlB = BL.filter(b => !b.label && b.l2 && b.biaya).map(b => ({ b, v: b.biaya / b.l2 })).sort((x, y) => x.v - y.v);
     out.push({ judul: 'Marketing: biaya & hasil', isi: L(BAB, '7.2', <>
       <h2><T k={KT('mkt.judul1b')}>{`Sejak ${sejak}: ${TT.lead} lead marketing, ${TT.l2} berkualitas & ${TT.booking} Booking (${rpM(TT.nilai)})` + (bB ? ` — biaya sejak ${sejakBiaya} ${rpM(TT.biaya)}, ${(rasio * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% dari nilai Booking` : '')}</T></h2>
       <div className="pz-k4">

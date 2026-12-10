@@ -252,20 +252,20 @@ th.num{text-align:right}
   .form-tabs button{flex:1;padding:10px 6px;font-size:12px}
   .set-grid{grid-template-columns:1fr}
 
-  /* Tabel → kartu */
-  .tbl-wrap{overflow:visible;background:none;border:none;border-radius:0}
-  table{min-width:0;border-collapse:separate;border-spacing:0}
-  table,tbody{display:block;width:100%}
-  thead{display:none}
-  tr{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
-  tbody tr:hover{background:var(--card)}
-  td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line);text-align:right}
-  td:last-child{border-bottom:none}
-  td.num{white-space:normal}
-  td::before{content:attr(data-label);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);text-align:left;flex:0 0 auto}
-  td:not([data-label])::before{content:none}
-  td:not([data-label]){justify-content:flex-start;text-align:left}
-  td:empty{display:none}
+  /* Tabel → kartu (kecuali tabel di dalam slide presentasi/report: .rk & .pz-akar tetap tabel biasa) */
+  .tbl-wrap:where(:not(.rk *, .pz-akar *)){overflow:visible;background:none;border:none;border-radius:0}
+  table:where(:not(.rk *, .pz-akar *)){min-width:0;border-collapse:separate;border-spacing:0}
+  table:where(:not(.rk *, .pz-akar *)),tbody:where(:not(.rk *, .pz-akar *)){display:block;width:100%}
+  thead:where(:not(.rk *, .pz-akar *)){display:none}
+  tr:where(:not(.rk *, .pz-akar *)){display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  tbody tr:hover:where(:not(.rk *, .pz-akar *)){background:var(--card)}
+  td:where(:not(.rk *, .pz-akar *)){display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line);text-align:right}
+  td:last-child:where(:not(.rk *, .pz-akar *)){border-bottom:none}
+  td.num:where(:not(.rk *, .pz-akar *)){white-space:normal}
+  td:where(:not(.rk *, .pz-akar *))::before{content:attr(data-label);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);text-align:left;flex:0 0 auto}
+  td:not([data-label]):where(:not(.rk *, .pz-akar *))::before{content:none}
+  td:not([data-label]):where(:not(.rk *, .pz-akar *)){justify-content:flex-start;text-align:left}
+  td:empty:where(:not(.rk *, .pz-akar *)){display:none}
   .toast{width:calc(100% - 32px);text-align:center;bottom:calc(96px + env(safe-area-inset-bottom,0))}
 }
 @media(max-width:380px){.kpis{grid-template-columns:1fr 1fr}.nav a{min-width:68px}}
@@ -981,7 +981,7 @@ button:not(:disabled):active,.sort-btn:active,.btn:active{transform:scale(.97)}
 .pz-kp-tb td{padding:4px;vertical-align:top;border-bottom:1px solid var(--line,#E6DFD0)}.pz-kp-tb input,.pz-kp-tb textarea,.pz-kp-tb select{width:100%;min-width:90px;font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line,#DDD5C2);border-radius:8px;box-sizing:border-box;background:var(--card,#fff);color:inherit}
 .pz-kp-tb textarea{min-width:170px;resize:vertical}.kp-tipe{white-space:nowrap}.kp-tipe label{margin-right:6px;font-size:12px}.kp-tipe input{width:auto;min-width:0;margin-right:2px}
 .pz-kp-aksi{display:flex;gap:8px;align-items:center;margin-top:10px}
-.pz-tb.pz-rapat td{padding:7px 9px!important;font-size:12px!important;white-space:nowrap;line-height:1.2}.pz-tb.pz-rapat th{font-size:10.5px}
+.pz-tb.pz-rapat td{padding:7px 9px!important;font-size:12px!important;white-space:nowrap;line-height:1.2;overflow:hidden;text-overflow:ellipsis}.pz-tb.pz-rapat th{font-size:10.5px}
 /* Kotak ID Lead yang bisa diketik (Form Input) */
 .pilih-lead{position:relative}.pilih-lead input{width:100%;padding-right:30px}
 .pl-hapus{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;line-height:1;color:var(--muted,#8A9A93);cursor:pointer;padding:2px 6px}

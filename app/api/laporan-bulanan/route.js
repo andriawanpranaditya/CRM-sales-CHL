@@ -1,7 +1,7 @@
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
-import { aturUlangProspek, susunLaporan } from '@/lib/laporan-bulanan';
+import { aturUlangProspek, susunLaporan, terapkanKelolaProspek, cekLeadSales } from '@/lib/laporan-bulanan';
 import { simpanTargetTahunan } from '@/lib/target-lead';
 import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -18,6 +18,7 @@ export const maxDuration = 60;
 //      selain itu → periode sepanjang itu tepat sebelumnya). Cara lama ?bulan=YYYY-MM&sampai= tetap diterima.
 //      -> data laporan + { css, slides:[{id, judul, bagian, html, catatan, catatanUbah}], sembunyi, teks, periodeTeks }
 // POST { aksi:'teks', periode, project, k, teks }     -> kalimat / catatan pembicara yang diedit (per periode + project; kosong = kembali otomatis)
+// POST { aksi:'prospek', periode, project, ubah, baru } -> panel Kelola prospek: kolom prospek yang diubah & prospek tambahan (per periode + project)
 //      periode = 'YYYY-MM' (satu bulan) atau 'YYYY-MM-DD~YYYY-MM-DD' (rentang)
 // POST { aksi:'sembunyi', project, id, sembunyi }     -> sembunyikan slide saat presentasi & PDF (per project, berlaku untuk semua bulan)
 // POST { aksi:'target', tahun, project, unit }         -> target penjualan setahun (unit bersih) dasar hitung target lead; unit kosong = kembali ke usulan otomatis
@@ -60,22 +61,37 @@ export async function GET(req) {
       dari = Number(kini.slice(8, 10)) <= 5 ? (m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`) : kini.slice(0, 8) + '01';
     }
     if (!sampai) { const [y, m] = dari.split('-').map(Number); sampai = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
-    const lap = await susunLaporan(sql, { dari, sampai, projects: [pj], segar: q.get('segar') === '1', mode: 'sales' });
-    let d = { ...lap, project: pj };
+    const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const [lap, cekLead] = await Promise.all([
+      susunLaporan(sql, { dari, sampai, projects: [pj], segar: q.get('segar') === '1', mode: 'sales' }),
+      cekLeadSales(sql, [pj], hariIni).catch(e => { console.error('cek lead sales', e); return null; }),
+    ]);
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const pt = periodeTeks(lap);
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
+    // Panel "Kelola prospek": ubahan kolom & prospek tambahan untuk periode + project ini
+    const kelolaSimpan = (await ambil(sql, 'lapbul_prospek', {}))[kunciLap(pt, pj)] || {};
+    let d = terapkanKelolaProspek({ ...lap, project: pj }, kelolaSimpan);
     const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
     // Daftar prospek: baris yang dihapus & jumlah baris tambahan per prospek (dari editan "prospek@…~<kode lead>")
     const prospekAtur = { hapus: [], tambah: {} }, prospekDihapus = [], barisManual = [];
     Object.entries(teks).forEach(([k, v]) => {
       const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)(#tambah)?$/.exec(k); if (!m) return;
-      if (!m[2] && v === '[[hapus]]') { prospekAtur.hapus.push(m[1]); const p = (lap.prospek?.daftar || []).find(x => String(x.lead_code || '').replace(/[^\w-]+/g, '_') === m[1]);
+      if (!m[2] && v === '[[hapus]]') { prospekAtur.hapus.push(m[1]); const p = (d.prospek?.daftar || []).find(x => String(x.lead_code || '').replace(/[^\w-]+/g, '_') === m[1]);
         prospekDihapus.push({ k, nama: p?.nama || m[1], sales: p?.sales || '' }); }
       if (m[2]) { try { const x = JSON.parse(v); if (Array.isArray(x)) { prospekAtur.tambah[m[1]] = (prospekAtur.tambah[m[1]] || 0) + x.length; barisManual.push(...x.filter(Array.isArray)); } } catch {} }
     });
+    // Data panel Kelola prospek: semua prospek (termasuk yang dihapus dari slide) + nilai otomatisnya untuk tombol "kembalikan"
+    const idP = p => String(p.lead_code || '').replace(/[^\w-]+/g, '_'), hapusSet = new Set(prospekAtur.hapus);
+    const asli = new Map((lap.prospek?.daftar || []).map(p => [p.lead_code, p]));
+    const urutSlide = [...(d.prospek?.daftar || []).filter(p => p.kategori !== 'Perlu didorong'), ...(d.prospek?.daftar || []).filter(p => p.kategori === 'Perlu didorong')]
+      .filter(p => !hapusSet.has(idP(p))).slice(0, 12).map(p => p.lead_code);
+    const kolom = p => ({ nama: p.nama || '', sales: p.sales || '', skor: p.skor ?? '', status: p.status || '', unit: p.unit || '', catatan: p.catatan || '', langkah: (p.langkah || []).join('\n') });
+    const prospekKelola = (d.prospek?.daftar || []).map(p => ({ id: p.lead_code, idSlide: idP(p), baru: !!p.baru, kategori: p.kategori, keterangan: p.baru ? p.tipe : [p.tipe, p.bayar].filter(Boolean).join(' · '),
+      nilai: p.baru ? (kelolaSimpan.baru || []).find(x => String(x.id) === p.lead_code) || kolom(p) : kolom(p), auto: p.baru ? null : kolom(asli.get(p.lead_code) || p),
+      dihapus: hapusSet.has(idP(p)), diSlide: urutSlide.includes(p.lead_code), kHapus: `prospek@~${idP(p)}` }));
     // Slide ringkasan prospek, proyeksi & sorotan ikut daftar yang sudah diedit (hapus / tambah baris)
-    d = { ...aturUlangProspek(d, { hapus: prospekAtur.hapus, tambahan: barisManual }), prospekAtur };
+    d = { ...aturUlangProspek(d, { hapus: prospekAtur.hapus, tambahan: barisManual }), prospekAtur, prospekKelola, cekLead };
     const slides = susunSlide(d).map(s => {
       const kc = s.id + '.catatan';
       return { ...s, html: isiTemplate(kunciOtomatis(s.html, s.id), {}, teks), catatan: catatanDari(teks[kc], s.catatan), catatanUbah: teks[kc] != null };
@@ -108,6 +124,32 @@ export async function POST(req) {
     return Response.json({ ok: true, sembunyi: semua[b.project] });
   }
   const per = String(b.periode || b.bulan || '');
+  if (b.aksi === 'prospek' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per)) {
+    const teksPendek = (v, n) => v == null ? undefined : String(v).slice(0, n);
+    const ubah = {};
+    Object.entries(b.ubah && typeof b.ubah === 'object' ? b.ubah : {}).slice(0, 80).forEach(([id, u]) => {
+      if (!/^[\w-]{1,40}$/.test(id) || !u || typeof u !== 'object') return;
+      const x = {}; ['nama', 'sales', 'status', 'unit', 'catatan'].forEach(f => { const v = teksPendek(u[f], 200); if (v !== undefined) x[f] = v; });
+      if (u.skor !== undefined && u.skor !== '' && Number.isFinite(Number(u.skor))) x.skor = Math.max(0, Math.min(100, Math.round(Number(u.skor))));
+      if (u.langkah !== undefined) x.langkah = teksPendek(u.langkah, 600);
+      if (Object.keys(x).length) ubah[id] = x;
+    });
+    const baru = (Array.isArray(b.baru) ? b.baru : []).slice(0, 30).filter(x => x && String(x.nama || '').trim()).map((x, i) => ({
+      id: /^M[\w-]{1,30}$/.test(String(x.id || '')) ? String(x.id) : 'M' + Date.now().toString(36) + i,
+      nama: teksPendek(x.nama, 120), sales: teksPendek(x.sales || '', 80), skor: Number.isFinite(Number(x.skor)) && x.skor !== '' ? Math.max(0, Math.min(100, Math.round(Number(x.skor)))) : 30,
+      status: teksPendek(x.status || 'Prospek', 40), unit: teksPendek(x.unit || '', 60), keterangan: teksPendek(x.keterangan || '', 120),
+      nilai: Math.max(0, Number(x.nilai) || 0), catatan: teksPendek(x.catatan || '', 200), langkah: teksPendek(x.langkah || '', 600) }));
+    const kl = kunciLap(per, b.project);
+    const semua = { ...(await ambil(sql, 'lapbul_prospek', {})) };
+    if (Object.keys(ubah).length || baru.length) semua[kl] = { ubah, baru }; else delete semua[kl];
+    await simpan(sql, 'lapbul_prospek', semua);
+    // Editan langsung di sel slide untuk prospek yang diubah lewat panel dilepas, supaya slide mengikuti isi panel
+    const semuaTeks = { ...(await ambil(sql, 'lapbul_teks', {})) }, tk = { ...(semuaTeks[kl] || {}) };
+    let lepas = 0;
+    Object.keys(tk).forEach(k => { const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)\./.exec(k); if (m && ubah[m[1]]) { delete tk[k]; lepas++; } });
+    if (lepas) { if (Object.keys(tk).length) semuaTeks[kl] = tk; else delete semuaTeks[kl]; await simpan(sql, 'lapbul_teks', semuaTeks); }
+    return Response.json({ ok: true, ubah, baru });
+  }
   if (b.aksi === 'teks' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.k && /^([\w-]+\.(\d+|catatan)|[\w-]{1,80}@(\d{1,3}|~[\w-]{1,40})(\.(\d{1,3}|~[\w-]{1,40})){0,24}(#(tambah|kolbaru|kol\d{1,2}))?)$/.test(String(b.k))) {
     const semua = { ...(await ambil(sql, 'lapbul_teks', {})) };
     const kl = kunciLap(per, b.project);

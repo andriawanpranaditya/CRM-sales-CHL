@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 function olah(root) {
   root.querySelectorAll('table').forEach(t => {
-    if (t.closest('.rl-kartu, .pz-panggung, .pz-cetak, .no-kartu')) return;
+    if (t.closest('.rl-kartu, .pz-panggung, .pz-cetak, .rk-cetak, .rk, .pz-akar, .no-kartu')) return; // tabel di dalam slide tetap tabel
     t.classList.add('mb-kartu');
     // Judul kolom: gabungan semua baris judul (mis. "Harga Jual · 15 th") — menghitung rowspan & colspan
     const th = [];

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelUbah, terapkanUbah, pilihElemen, alamatLamaKeBaru, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
+import { pasSlideNanti } from '@/components/pasSlide';
 import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -62,8 +63,80 @@ function Slide({ s, diam, edit, teks, migrasi }) {
   const ref = useRef(null);
   useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html;
     const lama = migrasi ? alamatLamaKeBaru(el, s.id, teks) : []; // editan lama (alamat urutan baris prospek) → alamat kode lead
-    terapkanUbah(el, s.id, teks); if (lama.length) migrasi(lama); }, [s.html, s.id, teks]); // eslint-disable-line
+    terapkanUbah(el, s.id, teks); pasSlideNanti(el); if (lama.length) migrasi(lama); }, [s.html, s.id, teks]); // eslint-disable-line
   return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
+}
+
+// ===== Kelola prospek (Report Sales) — seperti di Presentasi Project: ubah kolom, tambah, hapus; slide & ringkasan ikut =====
+const KOLOM_P = ['nama', 'sales', 'skor', 'status', 'unit', 'catatan', 'langkah'];
+const prospekBaru = () => ({ id: 'M' + Date.now().toString(36), baru: true, nama: '', sales: '', skor: 50, status: 'Prospek', unit: '', keterangan: '', nilai: '', catatan: '', langkah: '' });
+export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
+  const awal = () => (data.prospekKelola || []).map(p => p.baru ? { ...p.nilai, id: p.id, baru: true, kategori: p.kategori, diSlide: p.diSlide }
+    : { ...p.nilai, id: p.id, auto: p.auto, keterangan: p.keterangan, kategori: p.kategori, dihapus: p.dihapus, diSlide: p.diSlide, kHapus: p.kHapus });
+  const [rows, setRows] = useState(awal);
+  const [ubah, setUbah] = useState(false);
+  const [jalan, setJalan] = useState(false);
+  useEffect(() => { setRows(awal()); setUbah(false); }, [data]); // eslint-disable-line
+  const set = (i, k, v) => { setRows(r => r.map((x, j) => j === i ? { ...x, [k]: v } : x)); setUbah(true); };
+  const beda = x => x.auto && KOLOM_P.some(k => String(x[k] ?? '') !== String(x.auto[k] ?? ''));
+  async function simpan() {
+    const kirimUbah = {};
+    rows.filter(x => !x.baru && x.auto).forEach(x => { const u = {}; KOLOM_P.forEach(k => { if (String(x[k] ?? '') !== String(x.auto[k] ?? '')) u[k] = x[k]; }); if (Object.keys(u).length) kirimUbah[x.id] = u; });
+    const baru = rows.filter(x => x.baru && String(x.nama || '').trim()).map(({ id, nama, sales, skor, status, unit, keterangan, nilai, catatan, langkah }) => ({ id, nama, sales, skor, status, unit, keterangan, nilai, catatan, langkah }));
+    setJalan(true);
+    try { await api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'prospek', periode: data.periodeTeks, project: data.project, ubah: kirimUbah, baru }) });
+      toast('Prospek tersimpan — slide & ringkasan diperbarui'); setUbah(false); onSimpan(); }
+    catch (e) { toast(e.message); } finally { setJalan(false); }
+  }
+  const tampil = rows.filter(x => !x.dihapus).length, diSlide = rows.filter(x => x.diSlide).length;
+  return (<details className="card pz-cek pz-kp" style={{ marginTop: 12 }}><summary><b>✎ Kelola prospek — {data.project}</b> <span className="hint">({tampil} prospek{rows.length - tampil ? ` · ${rows.length - tampil} dihapus` : ''} · {diSlide} tampil di slide · ubah kolom, tambah, atau hapus; slide prospek, ringkasan & proyeksi ikut berubah · tersimpan untuk periode ini)</span></summary>
+    <div className="hint" style={{ margin: '8px 0' }}>Kolom yang tidak diubah tetap otomatis dari CRM (bergaris emas = sudah diubah). Skor menentukan kategori: ≥ 65 siap closing, 45–64 prospek kuat, &lt; 45 perlu didorong. Langkah closing: satu baris per langkah (maks. 3). Slide menampilkan 12 prospek teratas.</div>
+    <div className="tbl-wrap"><table className="pz-kp-tb"><thead><tr><th>#</th><th>Nama prospek</th><th>Sales / agent</th><th style={{ width: 62 }}>Skor</th><th>Posisi / status</th><th>Unit</th><th>Keterangan posisi</th><th>Langkah closing</th><th style={{ width: 92 }}>Di slide</th><th style={{ width: 92 }}></th></tr></thead>
+      <tbody>{rows.map((x, i) => { const ub = k => x.auto && String(x[k] ?? '') !== String(x.auto[k] ?? '') ? { outline: '2px solid #C9A24A' } : undefined;
+        return <tr key={x.id} style={x.dihapus ? { opacity: .45 } : undefined}>
+        <td>{i + 1}</td>
+        <td><input value={x.nama || ''} style={ub('nama')} onChange={e => set(i, 'nama', e.target.value)} placeholder="Nama" />
+          {x.baru ? <input value={x.keterangan || ''} onChange={e => set(i, 'keterangan', e.target.value)} placeholder="Tipe / cara bayar" style={{ marginTop: 4 }} /> : <div className="hint" style={{ fontSize: 11 }}>{x.id}{x.keterangan ? ' · ' + x.keterangan : ''}</div>}</td>
+        <td><input value={x.sales || ''} style={ub('sales')} onChange={e => set(i, 'sales', e.target.value)} placeholder="Sales / agent" /></td>
+        <td><input type="number" min={0} max={100} value={x.skor ?? ''} style={ub('skor')} onChange={e => set(i, 'skor', e.target.value)} /><div className="hint" style={{ fontSize: 10.5 }}>{x.kategori || ''}</div></td>
+        <td><input value={x.status || ''} style={ub('status')} onChange={e => set(i, 'status', e.target.value)} placeholder="Hot / Site Visit / Reserved" list="kp-status" /></td>
+        <td><input value={x.unit || ''} style={ub('unit')} onChange={e => set(i, 'unit', e.target.value)} placeholder="mis. Bio Ave 3 no.05" />
+          {x.baru && <input type="number" min={0} value={x.nilai || ''} onChange={e => set(i, 'nilai', e.target.value)} placeholder="Nilai (Rp)" title="Potensi nilai untuk ringkasan & proyeksi" style={{ marginTop: 4 }} />}</td>
+        <td><textarea rows={2} value={x.catatan || ''} style={ub('catatan')} onChange={e => set(i, 'catatan', e.target.value)} placeholder={x.baru ? 'mis. sudah visit, tunggu SLIK' : 'kosong = otomatis (datang / janji / balas)'} /></td>
+        <td><textarea rows={3} value={x.langkah || ''} style={ub('langkah')} onChange={e => set(i, 'langkah', e.target.value)} placeholder="Langkah closing" /></td>
+        <td className="hint" style={{ fontSize: 11 }}>{x.dihapus ? 'dihapus' : x.diSlide ? '✓ tampil' : x.baru && ubah ? 'simpan dulu' : 'di luar 12 teratas'}</td>
+        <td style={{ whiteSpace: 'nowrap' }}>
+          {x.baru ? <button className="sort-btn" title="Hapus prospek tambahan" onClick={() => { setRows(r => r.filter((_, j) => j !== i)); setUbah(true); }}>🗑</button>
+            : <button className="sort-btn" disabled={ubah || jalan} title={ubah ? 'Simpan perubahan dulu' : x.dihapus ? 'Tampilkan lagi di slide' : 'Hapus dari slide & ringkasan'} onClick={() => simpanTeks(x.kHapus, x.dihapus ? null : HAPUS)}>{x.dihapus ? '↺' : '🗑'}</button>}
+          {beda(x) && <button className="sort-btn" title="Kembalikan semua kolom ke otomatis" onClick={() => { setRows(r => r.map((y, j) => j === i ? { ...y, ...y.auto } : y)); setUbah(true); }}>↺</button>}</td></tr>; })}
+        {!rows.length && <tr><td colSpan={10} className="hint" style={{ textAlign: 'center', padding: 14 }}>Belum ada prospek otomatis di periode ini — tambahkan manual bila ada.</td></tr>}</tbody></table></div>
+    <datalist id="kp-status">{['Reserved', 'Hot', 'Site Visit', 'Appointment', 'Warm', 'Negosiasi', 'Diskusi keluarga', 'Proses KPR'].map(x => <option key={x} value={x} />)}</datalist>
+    <div className="pz-kp-aksi"><button className="sort-btn" onClick={() => { setRows(r => [...r, prospekBaru()]); setUbah(true); }}>＋ Tambah prospek</button>
+      <span style={{ flex: 1 }} />
+      {ubah && <button className="sort-btn" onClick={() => { setRows(awal()); setUbah(false); }}>Batal</button>}
+      <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!ubah || jalan} onClick={simpan}>{jalan ? 'Menyimpan…' : 'Simpan prospek'}</button></div></details>);
+}
+
+// ===== Lead yang perlu dicek (tidak tampil di slide): belum di-follow up & belum di-update =====
+const tglPendek = t => t ? new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '—';
+export function CekLeadLap({ cek, project }) {
+  if (!cek) return null;
+  const perSales = arr => Object.entries(arr.reduce((m, x) => (m[x.sales] = (m[x.sales] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
+  const Ringkas = ({ arr }) => arr.length ? <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>{perSales(arr).map(([s, n]) => <span key={s} className="badge" style={{ fontSize: 12, background: "var(--detail-bg, #F3EEE3)", color: "inherit" }}>{s}: <b>{n}</b></span>)}</div> : null;
+  const tautan = l => <a href={'/leads?lead=' + encodeURIComponent(l.lead_code)} target="_blank" rel="noopener">{l.lead_code}</a>;
+  return (<>
+    <details className="card pz-cek" style={{ marginTop: 12 }}><summary><b>{project}: {cek.nBelumFu ?? cek.belumFu.length} lead belum di-follow up sales</b> <span className="hint">(untuk dicek, tidak tampil di slide) · lead aktif ≥ 2 hari di tangan sales tanpa catatan FU, janji temu, maupun transaksi · per {tglPendek(cek.per)}</span></summary>
+      <Ringkas arr={cek.belumFu} />
+      {cek.belumFu.length ? <div className="tbl-wrap tbl-compact"><table><thead><tr><th>Lead</th><th>Nama</th><th>Masuk</th><th>Umur</th><th>Sumber</th><th>Sales</th><th>Status</th><th>Diinput oleh</th></tr></thead>
+        <tbody>{cek.belumFu.map(l => <tr key={l.lead_code}><td>{tautan(l)}</td><td>{l.nama}</td><td>{tglPendek(l.tgl)}</td><td>{l.umur} hari</td><td>{l.sumber || '—'}</td><td>{l.sales}</td><td>{l.status || '—'}</td><td>{l.oleh || 'Sales'}</td></tr>)}</tbody></table></div>
+        : <p className="hint">Semua lead aktif sudah pernah di-follow up. 👍</p>}</details>
+    <details className="card pz-cek" style={{ marginTop: 12 }}><summary><b>{project}: {cek.nBelumUpdate ?? cek.belumUpdate.length} prospek belum di-update &gt; 7 hari</b> <span className="hint">(untuk dicek, tidak tampil di slide) · status Warm, Hot, Appointment, Site Visit, Reserved yang update terakhir sales-nya lebih dari 7 hari · &gt; 14 hari sudah keluar dari daftar prospek</span></summary>
+      <Ringkas arr={cek.belumUpdate} />
+      {cek.belumUpdate.length ? <div className="tbl-wrap tbl-compact"><table><thead><tr><th>Lead</th><th>Nama</th><th>Sales</th><th>Status</th><th>Update terakhir</th><th>Lewat</th><th>Isi update terakhir</th></tr></thead>
+        <tbody>{cek.belumUpdate.map(l => <tr key={l.lead_code}><td>{tautan(l)}</td><td>{l.nama}</td><td>{l.sales}</td><td>{l.status}</td><td>{tglPendek(l.terakhir)}</td>
+          <td style={l.hari > 14 ? { color: '#A9472F', fontWeight: 700 } : undefined}>{l.hari} hari</td><td style={{ maxWidth: 360 }}>{l.update}</td></tr>)}</tbody></table></div>
+        : <p className="hint">Semua prospek ter-update dalam 7 hari terakhir. 👍</p>}</details>
+  </>);
 }
 
 // jenis: 'sales' | 'marketing' · apiUrl · judul · dokumen(data, {logoTag, me}) → HTML Word · adaTarget (tombol 🎯 Target)
@@ -249,6 +322,8 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
           <span className="hint" style={{ fontWeight: 700 }}>Catatan pembicara{s.catatanUbah ? ' · diubah' : ''}</span>
           {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
           <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
+        {jenis === 'sales' && data.prospekKelola && <KelolaProspekLap data={data} apiUrl={apiUrl} simpanTeks={simpanTeks} onSimpan={() => setMuat(x => x + 1)} />}
+        {jenis === 'sales' && <CekLeadLap cek={data.cekLead} project={data.project} />}
       </div></div>}
     {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} />)}</div>}
     {pilih && <PanelUbah key={pilih.el ? 'p' : ''} pilih={pilih} teks={data?.teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}

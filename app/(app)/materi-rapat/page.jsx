@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
+import { pasSlideNanti } from '@/components/pasSlide';
 import Toast, { toast } from '@/components/Toast';
 import { api } from '@/components/util';
 import { MATERI, bolehMateri } from '@/lib/materi-rapat';
@@ -26,7 +27,7 @@ const hariIni = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 
 // Isi slide dipasang lewat ref supaya editan "bagian mana pun" (alamat posisi) bisa diterapkan setiap kali slide dirender
 function Slide({ s, diam, edit, teks }) {
   const ref = useRef(null);
-  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); }, [s.html, s.id, teks]);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); pasSlideNanti(el); }, [s.html, s.id, teks]);
   return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
 }
 
