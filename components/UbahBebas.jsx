@@ -69,7 +69,9 @@ export function terapkanUbah(root, slideId, teks) {
     const el = cari(root, jalur); if (!el) return;
     if (v === HAPUS) { el.setAttribute('data-hapus', '1'); el.setAttribute('data-ubah', '1'); return; }
     if (el.getAttribute('data-asli') == null) el.setAttribute('data-asli', el.textContent);
-    el.textContent = v; el.setAttribute('data-ubah', '1');
+    if (el instanceof SVGElement) el.textContent = v; // tulisan grafik
+    else el.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); // baris baru tetap baris baru
+    el.setAttribute('data-ubah', '1');
   });
   milik.filter(x => /^kol\d+$/.test(x.akhir) && x.v === HAPUS).forEach(({ jalur, akhir }) => {
     const tb = cari(root, jalur); if (!tb) return; const n = Number(akhir.slice(3));
@@ -109,6 +111,10 @@ export function terapkanUbah(root, slideId, teks) {
 }
 const INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'BR', 'SMALL', 'SUP', 'SUB', 'U', 'A', 'tspan', 'TSPAN']);
 const bisaTeks = el => !!el && [...el.querySelectorAll('*')].every(x => INLINE.has(x.tagName)) && (el.textContent || '').trim().length > 0;
+// Bisa diketik ulang: semua bagian berisi tulisan (termasuk sel yang berisi nama + keterangan di bawahnya), kecuali
+// wadah besar (tabel, baris, grafik utuh, gambar, daftar poin, kartu berisi tabel/grafik)
+const WADAH = new Set(['TABLE', 'TBODY', 'THEAD', 'TR', 'SECTION', 'UL', 'OL', 'IMG', 'svg', 'SVG', 'rect', 'path', 'line', 'circle', 'g']);
+const bisaDiketik = el => !!el && !WADAH.has(el.tagName) && !el.querySelector('table,svg,img,ul,ol,section') && (el.textContent || '').trim().length > 0 && (el.textContent || '').length <= 2000;
 // Elemen yang dipilih saat diklik: tulisan kecil di dalam kalimat (b, span…) → kalimat/sel utuhnya; kalimat ber-data-k diutamakan;
 // apa pun di dalam baris tambahan → baris tambahan itu
 export function pilihElemen(target, root) {
@@ -152,7 +158,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   const kunci = el?.dataset?.k || (alamat(pilih.root, el) ? kunciDari(alamat(pilih.root, el)) : null);
   const diubah = !!kunci && teks?.[kunci] != null;
   const dihapus = !!el?.hasAttribute?.('data-hapus') && !el?.hasAttribute?.('data-hapus-kol');
-  const teksOk = !tambahan && (!!el?.dataset?.k || bisaTeks(el));
+  const teksOk = !tambahan && (!!el?.dataset?.k || bisaDiketik(el));
   const tag = el?.tagName;
   const tabel = el?.closest?.('table');
   const alamatTabel = tabel && pilih.root.contains(tabel) ? alamat(pilih.root, tabel) : null;
@@ -161,7 +167,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   const kunciKol = sel && alamatTabel && noKol >= 0 ? `${kunciDari(alamatTabel)}#kol${noKol}` : null;
   const kolDihapus = !!kunciKol && teks?.[kunciKol] === HAPUS;
   useEffect(() => {
-    setIsi((el?.dataset?.k ? el.innerText : el?.textContent || '').trim()); setBaris(null);
+    setIsi(String((el instanceof SVGElement ? el.textContent : el?.innerText) || '').trim()); setBaris(null);
     el?.classList?.add('rk-pilih');
     return () => el?.classList?.remove('rk-pilih');
   }, [el]);
@@ -226,7 +232,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
     <div className="hint">{kolDihapus ? 'Kolom ini tidak tampil di slide, presentasi & PDF.' : dihapus ? 'Tidak tampil di slide, presentasi & PDF. Kembalikan untuk menampilkan lagi.'
       : tag === 'TR' || tambahan ? 'Baris tabel: hapus, atau tambah baris baru di bawahnya (isi diketik manual).'
       : sel ? 'Sel tabel: ubah isinya, hapus / tambah kolom, atau ⬆ Bagian lebih besar untuk memilih satu baris utuh (hapus / tambah baris).'
-      : 'Klik "Bagian lebih besar" untuk memilih kartu, baris, tabel, atau grafik utuh. Hapus = tidak tampil di slide, presentasi & PDF (bisa dikembalikan di mode edit). Angka yang Anda ketik tidak lagi ikut berubah otomatis.'}</div>
+      : 'Ketik ulang isinya (Enter = baris baru). Dikosongkan lalu Simpan = tulisan dihapus. Klik "Bagian lebih besar" untuk memilih kartu, baris, tabel, atau grafik utuh. Hapus = tidak tampil di slide, presentasi & PDF (bisa dikembalikan di mode edit). Angka yang Anda ketik tidak lagi ikut berubah otomatis.'}</div>
     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
       {bisaNaik && !kolDihapus && <button className="sort-btn" style={{ marginRight: 'auto' }} onClick={() => setEl(el.parentElement)}>⬆ Bagian lebih besar</button>}
       {kolDihapus && <button className="sort-btn" onClick={() => simpan(kunciKol, null)}>↺ Tampilkan kolom lagi</button>}
@@ -239,7 +245,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
       {!tambahan && !dihapus && !kolDihapus && kunci && <button className="sort-btn" style={{ color: 'var(--red, #A9472F)' }} onClick={() => simpan(kunci, HAPUS)}>🗑 Hapus {namaBagian(el)}</button>}
       {!tambahan && diubah && !kolDihapus && <button className="sort-btn" onClick={() => simpan(kunci, null)}>↺ {dihapus ? 'Tampilkan lagi' : 'Kembalikan otomatis'}</button>}
       <button className="sort-btn" onClick={tutup}>Batal</button>
-      {teksOk && !dihapus && !kolDihapus && kunci && <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpan(kunci, isi.trim() || null)}>Simpan</button>}
+      {teksOk && !dihapus && !kolDihapus && kunci && <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpan(kunci, isi.trim() ? isi : HAPUS)}>Simpan</button>}
     </div></div></div>);
 }
 
