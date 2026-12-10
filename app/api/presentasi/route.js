@@ -61,8 +61,11 @@ export async function GET(req) {
   const pj = q.get('project');
   if (!pj) return Response.json({ error: 'project wajib' }, { status: 400 });
   const today = hariIniWIB();
-  const dari = /^\d{4}-\d{2}-\d{2}$/.test(q.get('dari') || '') ? q.get('dari') : today.slice(0, 4) + '-01-01';
-  const awalTahun = today.slice(0, 4) + '-01-01';
+  const okTgl = t => /^\d{4}-\d{2}-\d{2}$/.test(t || '');
+  // Periode: dari–sampai (bawaan 1 Januari tahun ini s.d. hari ini); sampai tidak melewati hari ini
+  const sampai = okTgl(q.get('sampai')) && q.get('sampai') < today ? q.get('sampai') : today;
+  let dari = okTgl(q.get('dari')) ? q.get('dari') : today.slice(0, 4) + '-01-01'; if (dari > sampai) dari = sampai;
+  const awalTahun = dari < today.slice(0, 4) + '-01-01' ? dari : today.slice(0, 4) + '-01-01';
   await siapkanJanjian(sql);
 
   try { await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS usia text`; await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS domisili text`; } catch {}
@@ -72,7 +75,7 @@ export async function GET(req) {
     WHERE l.project = ${pj} AND COALESCE(l.tgl, l.created_at::date) >= ${awalTahun}::date
       AND COALESCE(l.sumber, '') NOT ILIKE 'import%'`; // lead hasil impor buku penjualan / Report Detail bukan lead pemasaran
   const tglLead = l => l.tgl || tglStr(l.created_at);
-  const periode = leads.filter(l => tglLead(l) >= dari && tglLead(l) <= today);
+  const periode = leads.filter(l => tglLead(l) >= dari && tglLead(l) <= sampai);
   const codes = periode.map(l => l.lead_code);
   const [fu7, fuAda, dropLog, bookAktif, sentuhLain, trxLead, janjiLead] = codes.length ? await Promise.all([
     sql`SELECT DISTINCT f.lead_code FROM followups f LEFT JOIN users u ON u.username = f.created_by
@@ -101,7 +104,7 @@ export async function GET(req) {
   const warmPlus = ['Warm', 'Hot', 'Appointment', 'Site Visit', 'Reserved', 'Booking', 'Closing'];
   const alasan = {}; dropLog.forEach(d => { const a = String(d.alasan || 'Tanpa alasan').replace(/\s+/g, ' ').trim(); alasan[a] = (alasan[a] || 0) + 1; });
   const lead = {
-    dari, sampai: today, masuk: periode.length, marcom: marcom.length, dioper: dioper.length,
+    dari, sampai, masuk: periode.length, marcom: marcom.length, dioper: dioper.length,
     marcomBelumOper: marcom.filter(l => !l.sales && l.status === 'New').length,
     aktif: aktif.length, aktifFu7: aktif.filter(l => set7.has(l.lead_code)).length,
     belumFu: belumFuList.length, belumFuList,
@@ -115,12 +118,12 @@ export async function GET(req) {
     perSumber: Object.entries(periode.reduce((a, l) => { const k = l.sumber || 'Lainnya'; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]),
     kualitasSumber: Object.values(periode.reduce((a, l) => { const k = l.sumber || 'Lainnya'; const o = a[k] || (a[k] = { sumber: k, lead: 0, warm: 0, booking: 0, trx: 0, drop: 0 });
       o.lead++; if (warmPlus.includes(l.status)) o.warm++; if (setBook.has(l.lead_code)) o.booking++; if (setTrx.has(l.lead_code)) o.trx++; if (['Drop', 'Lost'].includes(l.status)) o.drop++; return a; }, {})).sort((a, b) => b.lead - a.lead),
-    perBulan: Object.entries(leads.reduce((a, l) => { const m = tglLead(l).slice(0, 7); a[m] = (a[m] || 0) + 1; return a; }, {})).sort(),
+    perBulan: Object.entries(leads.filter(l => tglLead(l) <= sampai).reduce((a, l) => { const m = tglLead(l).slice(0, 7); a[m] = (a[m] || 0) + 1; return a; }, {})).sort(),
   };
   // Visitor (aturan sama dengan menu Janjian & Visitor)
   let visitor = { total: 0, walkin: 0, janji: 0, tanpaJanji: 0, trx: 0, agent: 0, offline: 0, perInfo: [] };
   try {
-    const vis = (await hitungVisitor(sql, { dari, sampai: today, pp: [pj] })).filter(v => v.hitung);
+    const vis = (await hitungVisitor(sql, { dari, sampai, pp: [pj] })).filter(v => v.hitung);
     const info = {};
     vis.forEach(v => {
       if (v.kategori === 'walkin') { visitor.walkin++; const k = String(v.walkin_info || 'tidak diisi').trim() || 'tidak diisi'; info[k] = (info[k] || 0) + 1; }
@@ -140,7 +143,7 @@ export async function GET(req) {
     kp.forEach(k => { kprBaru[k.lead_code] = { catatan: String(k.catatan || '').trim(), log: k.log ? String(k.log.isi || '').trim() : '', logTgl: k.log ? tglStr(new Date(k.log.waktu)) : '', update: tglStr(k.updated_at) }; });
   } catch (e) { console.error('kpr presentasi', e); }
   // Pergerakan per bulan (periode laporan): lead masuk, janji temu dibuat, visitor, Reserved & Booking dari lead periode ini
-  const bulanList = []; { let m = dari.slice(0, 7); while (m <= today.slice(0, 7)) { bulanList.push(m); const [y, mo] = m.split('-').map(Number); m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; } }
+  const bulanList = []; { let m = dari.slice(0, 7); while (m <= sampai.slice(0, 7)) { bulanList.push(m); const [y, mo] = m.split('-').map(Number); m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; } }
   const visRows = visitor._rows || [];
   // Setiap lead periode dihitung sekali di bulan pertama tahapnya — jumlah per bulan = angka tahapan (funnel), jadi selalu sinkron
   const pertama = (list, tglOf) => { const o = {}; list.forEach(x => { const t = tglOf(x); if (t && (!o[x.lead_code] || t < o[x.lead_code])) o[x.lead_code] = t; }); return o; };
@@ -195,9 +198,9 @@ export async function GET(req) {
   delete visitor._rows;
   // Sisi marketing (iklan, kanal, campaign, konten, website, serah terima ke sales) — periode mengikuti 'sejak' presentasi (default 1 Jan)
   let marketing = null;
-  try { marketing = await ringkasMarketing(sql, pj, dari); } catch (e) { console.error('presentasi marketing', e); }
+  try { marketing = await ringkasMarketing(sql, pj, dari, sampai); } catch (e) { console.error('presentasi marketing', e); }
   // Kreatif per campaign (materi iklan, view, suka, share + analisa) — periode sama dengan sisi marketing
   let kreatif = null;
-  try { kreatif = await analisaCampaign(sql, { projects: [pj], dari, sampai: today, maks: 3 }); } catch (e) { console.error('presentasi kreatif', e); }
-  return Response.json({ project: pj, today, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan, marketing, kreatif });
+  try { kreatif = await analisaCampaign(sql, { projects: [pj], dari, sampai, maks: 3 }); } catch (e) { console.error('presentasi kreatif', e); }
+  return Response.json({ project: pj, today, dari, sampai, lead, visitor: { ...visitor, jadi: visitorJadi }, kprBaru, pergerakan, funnel, jadi, prospekBulan, marketing, kreatif });
 }

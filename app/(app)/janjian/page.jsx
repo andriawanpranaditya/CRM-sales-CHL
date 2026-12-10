@@ -245,14 +245,14 @@ export default function JanjianPage() {
         </div>)}
 
       <div className="fu-toolbar">
-        {[['visitor', 'Daily visitor'], ['janji', 'Janji temu'], ['update', 'Perlu update'], ['riwayat', 'Riwayat & update'], ...(lihatSemua ? [['persales', 'Per sales']] : []), ['rekap', 'Rekap bulan ini']].map(([k, l]) => (
+        {[['visitor', 'Daily visitor'], ['janji', 'Janji temu'], ['update', 'Perlu update'], ['riwayat', 'Riwayat & update'], ...(lihatSemua ? [['persales', 'Per sales']] : []), ['rekap', 'Rekap visitor']].map(([k, l]) => (
           <button key={k} className={'sort-btn tab-utama' + (filter === k ? ' active' : '')} onClick={() => setFilter(k)} style={k === 'update' && jml.update ? { color: filter === k ? undefined : 'var(--red)' } : undefined}>
             {l}{jml[k] != null ? ` (${jml[k]})` : ''}</button>))}
         {lihatSemua && <select className="sort-filter" value={fSales} onChange={e => setFSales(e.target.value)}><option value="">Semua sales</option>{salesList.map(s => <option key={s}>{s}</option>)}</select>}
       </div>
 
       {filter === 'visitor' && <TabVisitor me={me} fSales={fSales} />}
-      {filter === 'rekap' && <TabRekap mode={filter} fSales={fSales} />}
+      {filter === 'rekap' && <TabRekap mode={filter} fSales={fSales} me={me} />}
       {filter === 'riwayat' && <TabRiwayat me={me} fSales={fSales} />}
       {filter === 'persales' && lihatSemua && <TabPerSales fSales={fSales} />}
       {['visitor', 'rekap', 'riwayat', 'persales'].includes(filter) ? null : !d ? <div className="loading">Memuat…</div> : !grup.length ? <p className="hint">Tidak ada janjian di kelompok ini.</p> : grup.map(([k, list]) => (
@@ -345,7 +345,7 @@ function TabVisitor({ me, fSales }) {
           <div className="field full"><label>Lead</label><select value={catat.lead_code} onChange={e => setCatat({ ...catat, lead_code: e.target.value })}>
             <option value="">{pilihan.length || me?.role === 'sales' ? '— pilih lead —' : 'Memuat lead…'}</option>
             {pilihan.map(l => <option key={l.lead_code} value={l.lead_code}>{l.lead_code} — {l.nama}{l.sales && me?.role !== 'sales' ? ' · ' + l.sales : ''} ({l.status})</option>)}</select>
-            <span className="hint">Lead baru Walk In tidak perlu dicatat di sini — sudah otomatis masuk dari Form Input.</span></div>
+            <span className="hint">Walk In yang diinput di Form Input — lead baru maupun nomor yang sudah terdaftar — otomatis tercatat, tidak perlu dicatat di sini.</span></div>
           <div className="field"><label>Jam datang</label><input type="time" value={catat.jam_datang} onChange={e => setCatat({ ...catat, jam_datang: e.target.value })} /></div>
           <div className="field"><label>Unit dilihat</label><input value={catat.unit_dilihat} onChange={e => setCatat({ ...catat, unit_dilihat: e.target.value })} placeholder="mis. Tipe B hoek" /></div>
           <div className="field full"><label>Catatan</label><input value={catat.catatan} onChange={e => setCatat({ ...catat, catatan: e.target.value })} placeholder="hasil kunjungan" /></div>
@@ -381,11 +381,49 @@ function TabVisitor({ me, fSales }) {
   </>);
 }
 
-// ===== Tab Update terbaru & Rekap bulan ini =====
-function TabRekap({ mode, fSales }) {
+// ===== Tab Rekap visitor per periode (+ mode Update terbaru) =====
+const geserT = (t, n) => new Date(Date.parse(t + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const akhirBln = b => { const [y, m] = b.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+const mundurBln = (b, n) => { let [y, m] = b.split('-').map(Number); m -= n; while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
+const hariIniWIB = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+function periodeCepat(k) {
+  const kini = hariIniWIB(), b = kini.slice(0, 7), senin = geserT(kini, -((new Date(kini + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  if (k === 'bulan-ini') return [b + '-01', kini];
+  if (k === 'bulan-lalu') { const l = mundurBln(b, 1); return [l + '-01', akhirBln(l)]; }
+  if (k === 'minggu-ini') return [senin, kini];
+  if (k === 'minggu-lalu') return [geserT(senin, -7), geserT(senin, -1)];
+  if (k === '30-hari') return [geserT(kini, -29), kini];
+  if (k === '90-hari') return [geserT(kini, -89), kini];
+  if (k === 'tahun-ini') return [b.slice(0, 4) + '-01-01', kini];
+  if (/^bln:/.test(k)) { const x = k.slice(4), a = akhirBln(x); return [x + '-01', a > kini ? kini : a]; }
+  return null;
+}
+const PILIH_PER = [['bulan-ini', 'Bulan ini'], ['bulan-lalu', 'Bulan lalu'], ['minggu-ini', 'Minggu ini'], ['minggu-lalu', 'Minggu lalu'], ['30-hari', '30 hari terakhir'], ['90-hari', '90 hari terakhir'], ['tahun-ini', 'Tahun ini']];
+const PROYEK_JJ = [['BIO DISTRICT', 'Bio District'], ['PERMAI INDAH', 'Permai Indah']];
+const labelKat = k => k === 'janji' ? 'Janji temu' : k === 'walkin' ? 'Walk in' : k === 'tanpa' ? 'Tanpa janji' : 'Resv/Book';
+const tglPanjangR = t => t ? `${Number(t.slice(8, 10))} ${BULAN[Number(t.slice(5, 7)) - 1]} ${t.slice(0, 4)}` : '';
+
+function TabRekap({ mode, fSales, me }) {
   const [d, setD] = useState(null);
-  useEffect(() => { api('/api/janjian?rekap=1').then(setD).catch(e => toast(e.message)); }, []);
-  if (!d) return <div className="loading">Memuat…</div>;
+  const [pilih, setPilih] = useState('bulan-ini');
+  const [per, setPer] = useState(() => periodeCepat('bulan-ini'));
+  const [proj, setProj] = useState('');
+  const [fKat, setFKat] = useState('');
+  useEffect(() => { setD(null); api(`/api/janjian?rekap=1&dari=${per[0]}&sampai=${per[1]}${proj ? '&project=' + encodeURIComponent(proj) : ''}`).then(setD).catch(e => toast(e.message)); }, [per[0], per[1], proj]); // eslint-disable-line
+  const kini = hariIniWIB();
+  const ubahTgl = (i, v) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return; const x = [...per]; x[i] = v > kini ? kini : v; if (x[0] > x[1]) { if (i === 0) x[1] = x[0]; else x[0] = x[1]; } setPer(x); setPilih('rentang'); };
+  const projBoleh = PROYEK_JJ.filter(([p]) => !me?.projects || me.projects.includes(p));
+  const kontrol = (<div className="card" style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+    <b style={{ marginRight: 4 }}>Periode</b>
+    <select className="sort-filter" value={pilih} onChange={e => { const k = e.target.value; setPilih(k); const p = periodeCepat(k); if (p) setPer(p); }}>
+      {PILIH_PER.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      <optgroup label="Per bulan">{Array.from({ length: 12 }, (_, i) => mundurBln(kini.slice(0, 7), i)).map(b => <option key={b} value={'bln:' + b}>{NAMA_BLN[Number(b.slice(5, 7)) - 1]} {b.slice(0, 4)}</option>)}</optgroup>
+      <option value="rentang">Rentang tanggal…</option></select>
+    <input type="date" value={per[0]} max={kini} onChange={e => ubahTgl(0, e.target.value)} /> s.d. <input type="date" value={per[1]} min={per[0]} max={kini} onChange={e => ubahTgl(1, e.target.value)} />
+    {projBoleh.length > 1 && <select className="sort-filter" value={proj} onChange={e => setProj(e.target.value)}><option value="">Semua project</option>{projBoleh.map(([p, n]) => <option key={p} value={p}>{n}</option>)}</select>}
+    {d && mode !== 'terbaru' && <button className="sort-btn" style={{ marginLeft: 'auto' }} onClick={() => unduhCsv(d, fSales, fKat)}>⬇ Excel (CSV)</button>}
+  </div>);
+  if (!d) return <div className="jj-rekap">{kontrol}<div className="loading" style={{ gridColumn: '1 / -1' }}>Memuat…</div></div>;
   const terbaru = d.terbaru.filter(x => !fSales || x.sales === fSales);
   if (mode === 'terbaru') return (
     <div className="card">
@@ -401,38 +439,75 @@ function TabRekap({ mode, fSales }) {
           <td data-label="Catatan / alasan">{x.isi || '—'}</td></tr>))}</tbody></table></div>
         : <p className="hint">Belum ada hasil janji temu 7 hari terakhir.</p>}
     </div>);
+  // Semua angka dihitung dari daftar visitor yang sama (ikut filter sales) — total, tren, asal, sumber & per sales selalu sinkron
+  const vlS = (d.visitorList || []).filter(v => !fSales || v.sales === fSales);
+  const vl = vlS.filter(v => !fKat || v.kategori === fKat);
+  const kat = k => vlS.filter(v => v.kategori === k).length;
+  const total = vlS.length, lalu = fSales ? (d.visitorLaluPerSales?.[fSales] || 0) : d.visitorLalu.total;
+  const unik = new Set(vlS.map(v => v.lead_code)).size;
+  const satuan = d.satuan;
+  const kunciW = t => satuan === 'hari' ? t : satuan === 'bulan' ? t.slice(0, 7) : geserT(t, -((new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const tren = d.tren.map(x => ({ ...x, n: vlS.filter(v => kunciW(v.tgl) === x.k).length }));
+  const maksT = Math.max(1, ...tren.map(x => x.n));
+  const labT = k => satuan === 'hari' ? `${hariDari(k).slice(0, 3)} ${Number(k.slice(8, 10))}` : satuan === 'bulan' ? BULAN[Number(k.slice(5, 7)) - 1] : `${Number(k.slice(8, 10))}/${Number(k.slice(5, 7))}`;
+  const grup = f => { const o = {}; vlS.forEach(v => { const k = f(v) || 'Tidak diisi'; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const perSumber = grup(v => /walk/i.test(v.sumber || '') ? 'Walk in' + (v.walkin_info ? ' · ' + v.walkin_info : '') : v.sumber);
+  const perProj = grup(v => v.project);
   const ps = d.perSales.filter(x => !fSales || x.sales === fSales);
-  const maks = Math.max(1, ...d.depan.map(x => x.n));
-  const vis = d.visitor;
+  const ubahPct = lalu ? Math.round((total - lalu) / lalu * 100) : null;
+  const hariN = d.hari || 1;
   return (<div className="jj-rekap">
-    <div className="card">
-      <h3 style={{ marginTop: 0 }}>Janji temu bulan ini</h3>
-      <div className="bd-chips"><span>Total <b>{d.bulan.n}</b></span><span>Datang <b>{d.bulan.datang}{d.bulan.n ? ` (${Math.round(d.bulan.datang / d.bulan.n * 100)}%)` : ''}</b></span><span>Reschedule <b>{d.bulan.resch}</b></span><span>Batal <b>{d.bulan.batal}</b></span></div>
-      <p className="hint" style={{ margin: '8px 0' }}>Visitor bulan ini: <b>{vis.total}</b> (janji temu {vis.janji} · walk in {vis.walkin} · tanpa janji {vis.tanpa} · Reserved/Booking {vis.trx}{vis.agent ? ` · termasuk ${vis.agent} kunjungan agent` : ''})</p>
-      <div className="jj-bar">{d.depan.map(x => (<div key={x.tgl}><i style={{ height: Math.round(x.n / maks * 100) + '%', background: ['Sabtu', 'Minggu'].includes(x.hari) ? 'var(--gold)' : 'var(--side-active-bg)' }} /><span>{x.hari.slice(0, 3)} {x.n}</span></div>))}</div>
-      <span className="hint">Janji temu terjadwal 7 hari ke depan · akhir pekan ditandai emas</span>
+    {kontrol}
+    <div className="card" style={{ gridColumn: '1 / -1' }}>
+      <div className="bd-head"><h3 style={{ margin: 0 }}>Visitor {tglPanjangR(d.dari)} – {tglPanjangR(d.sampai)}{fSales ? ' · ' + fSales : ''}</h3>
+        <span className="hint">dibanding {tglPanjangR(d.dariLalu)} – {tglPanjangR(d.sampaiLalu)}</span></div>
+      <div className="bd-chips" style={{ marginTop: 6 }}>
+        <span>Total visitor <b>{total}</b> {ubahPct != null ? <span style={{ color: ubahPct >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{ubahPct >= 0 ? '▲' : '▼'} {Math.abs(ubahPct)}% vs {lalu}</span> : lalu === 0 && total ? <span className="hint">(sebelumnya 0)</span> : null}</span>
+        <span>Orang berbeda <b>{unik}</b></span>
+        <span>Rata-rata <b>{(total / hariN).toLocaleString('id-ID', { maximumFractionDigits: 1 })}</b>/hari</span>
+        {[['janji', 'Janji temu'], ['walkin', 'Walk in'], ['tanpa', 'Tanpa janji'], ['trx', 'Resv/Book']].map(([k, l]) => <button key={k} className={'sort-btn' + (fKat === k ? ' active' : '')} style={{ padding: '2px 10px' }} onClick={() => setFKat(x => x === k ? '' : k)} title="Saring rincian">{l} <b>{kat(k)}</b></button>)}
+      </div>
+      <div className={'jj-bar' + (tren.length > 14 ? ' jj-bar-bln' : '')} style={{ height: 140, marginTop: 10 }}>{tren.map(x => (<div key={x.k}><b style={{ fontSize: 11, color: 'var(--text)' }}>{x.n || ''}</b><i style={{ height: Math.round(x.n / maksT * 100) + '%', background: satuan === 'hari' && ['Sabtu', 'Minggu'].includes(hariDari(x.k)) ? 'var(--gold)' : 'var(--side-active-bg)' }} /><span>{tren.length > 20 && satuan === 'hari' ? Number(x.k.slice(8, 10)) : labT(x.k)}</span></div>))}</div>
+      <span className="hint">Visitor per {satuan === 'minggu' ? 'minggu (mulai Senin)' : satuan}{satuan === 'hari' ? ' · akhir pekan ditandai emas' : ''} · satu orang dihitung sekali per hari.</span>
     </div>
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>Per sales bulan ini</h3>
-      {ps.length ? <div className="bd-tbl"><table><thead><tr><th>Sales</th><th className="num" title="Janji temu bulan ini">Janji</th><th className="num">Datang</th><th className="num">Resch.</th><th className="num">Batal</th><th className="num" title="Lead baru Walk In">Walk in</th><th className="num" title="Datang tanpa janji">Tanpa janji</th><th className="num" title="Reserved / Booking">Resv/Book</th><th className="num" title="Datang + Walk in + Tanpa janji + Reserved/Booking">Visitor</th></tr></thead>
+      <h3 style={{ marginTop: 0 }}>Per sales</h3>
+      {ps.length ? <div className="bd-tbl"><table><thead><tr><th>Sales</th><th className="num" title="Janji temu yang jadwalnya di periode ini">Janji</th><th className="num">Datang</th><th className="num">Resch.</th><th className="num">Batal</th><th className="num" title="Lead baru Walk In">Walk in</th><th className="num" title="Datang tanpa janji">Tanpa janji</th><th className="num" title="Datang saat Reserved/Booking">Resv/Book</th><th className="num">Visitor</th></tr></thead>
         <tbody>{ps.map(x => <tr key={x.sales}><td>{x.sales}</td><td className="num">{x.janji}</td><td className="num">{x.datang}</td><td className="num">{x.resch}</td><td className="num">{x.batal}</td><td className="num">{x.walkin}</td><td className="num">{x.tanpa}</td><td className="num">{x.trx}</td><td className="num"><b>{x.visitor}</b></td></tr>)}</tbody></table></div>
-        : <p className="hint">Belum ada data bulan ini.</p>}
-      <p className="hint">Visitor = janji temu yang datang + lead baru Walk In + datang tanpa janji + konsumen Reserved/Booking; satu orang dihitung sekali per hari.</p>
-      {d.alasanBatal.length > 0 && <p className="hint" style={{ marginTop: 8 }}>Alasan batal terbaru: {d.alasanBatal.map(a => `${a.nama} (${a.sales}): ${a.alasan}`).join(' · ')}</p>}
+        : <p className="hint">Belum ada data di periode ini.</p>}
+      <div className="bd-chips" style={{ marginTop: 4 }}><span>Janji temu <b>{d.bulan.n}</b></span><span>Datang <b>{d.bulan.datang}{d.bulan.n ? ` (${Math.round(d.bulan.datang / d.bulan.n * 100)}%)` : ''}</b></span><span>Reschedule <b>{d.bulan.resch}</b></span><span>Batal <b>{d.bulan.batal}</b></span></div>
+      {d.alasanBatal.length > 0 && <p className="hint" style={{ marginTop: 4 }}>Alasan batal terbaru: {d.alasanBatal.map(a => `${a.nama} (${a.sales}): ${a.alasan}`).join(' · ')}</p>}
+    </div>
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Asal lead visitor</h3>
+      {perSumber.length ? <div className="bd-tbl"><table><thead><tr><th>Sumber lead</th><th className="num">Visitor</th><th className="num">%</th></tr></thead>
+        <tbody>{perSumber.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num"><b>{n}</b></td><td className="num">{Math.round(n / (total || 1) * 100)}%</td></tr>)}</tbody></table></div> : <p className="hint">Belum ada visitor.</p>}
+      {perProj.length > 1 && <p className="hint">Per project: {perProj.map(([k, n]) => `${k} ${n}`).join(' · ')}</p>}
+      <span className="hint">Janji temu terjadwal 7 hari ke depan: {d.depan.map(x => `${x.hari.slice(0, 3)} ${x.n}`).join(' · ')}</span>
     </div>
     <div className="card" style={{ gridColumn: '1 / -1' }}>
-      <h3 style={{ marginTop: 0 }}>Rincian visitor bulan ini</h3>
-      {(() => { const vl = (d.visitorList || []).filter(v => !fSales || v.sales === fSales); return vl.length ? <div className="tbl-wrap tbl-compact jj-vtbl"><table>
+      <div className="bd-head"><h3 style={{ margin: 0 }}>Rincian visitor{fKat ? ' · ' + labelKat(fKat) : ''} ({vl.length})</h3>{fKat && <button className="sort-btn" onClick={() => setFKat('')}>Tampilkan semua</button>}</div>
+      {vl.length ? <div className="tbl-wrap tbl-compact jj-vtbl"><table>
         <thead><tr><th>Tanggal · jam</th><th>Visitor</th><th>Sales</th><th>Asal kedatangan</th><th>Catatan / hasil</th></tr></thead>
         <tbody>{vl.map(v => (<tr key={v.tgl + v.lead_code}>
           <td data-label="Tanggal"><b>{tglPendek(v.tgl)}</b><span className="sub2">{jamTitik(v.jam) || '—'}</span></td>
           <td data-label="Visitor"><Link href={'/leads?lead=' + encodeURIComponent(v.lead_code)} className="jj-nama">{v.nama || v.lead_code}</Link><span className="sub2">{v.lead_code} · {v.project}</span></td>
           <td data-label="Sales">{v.sales || '—'}</td>
-          <td data-label="Asal"><span className={'kp-pill sm ' + (v.kategori === 'janji' ? 'kp-ok' : v.kategori === 'trx' ? 'kp-done' : 'kp-wait')} style={{ whiteSpace: 'nowrap' }}>{v.kategori === 'janji' ? 'Janji temu' : v.kategori === 'walkin' ? 'Walk in' : v.kategori === 'tanpa' ? 'Tanpa janji' : 'Resv/Book'}</span> <span className="hint">{v.asal}</span></td>
+          <td data-label="Asal"><span className={'kp-pill sm ' + (v.kategori === 'janji' ? 'kp-ok' : v.kategori === 'trx' ? 'kp-done' : 'kp-wait')} style={{ whiteSpace: 'nowrap' }}>{labelKat(v.kategori)}</span> <span className="sub2">{v.asal}</span></td>
           <td data-label="Catatan">{v.catatan || '—'}</td></tr>))}</tbody></table></div>
-        : <p className="hint">Belum ada visitor bulan ini.</p>; })()}
+        : <p className="hint">Belum ada visitor di periode ini.</p>}
     </div>
   </div>);
+}
+// Unduh rincian visitor (CSV, terbuka di Excel)
+function unduhCsv(d, fSales, fKat) {
+  const vl = (d.visitorList || []).filter(v => (!fSales || v.sales === fSales) && (!fKat || v.kategori === fKat)).slice().sort((a, b) => a.tgl.localeCompare(b.tgl) || String(a.jam || '').localeCompare(String(b.jam || '')));
+  const q = x => '"' + String(x ?? '').replace(/"/g, '""') + '"';
+  const baris = [['Tanggal', 'Jam', 'Kode lead', 'Nama', 'Project', 'Sales', 'Asal kedatangan', 'Rincian asal', 'Sumber lead', 'Walk in tahu dari', 'Catatan / hasil'].map(q).join(';'),
+    ...vl.map(v => [v.tgl, v.jam, v.lead_code, v.nama, v.project, v.sales, labelKat(v.kategori), v.asal, v.sumber, v.walkin_info, v.catatan].map(q).join(';'))];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + baris.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `Rekap_Visitor_${d.dari}_sd_${d.sampai}${fSales ? '_' + fSales.replace(/\s+/g, '_') : ''}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
 
 // ===== Tab Riwayat & update: semua janji temu + visitor per bulan, lengkap dengan status & riwayat perubahannya =====

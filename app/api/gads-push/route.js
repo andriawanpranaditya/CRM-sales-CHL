@@ -125,9 +125,49 @@ export async function POST(req) {
         meta_info = ${'Google: ' + [...new Set(h.ket)].slice(0, 3).join(' / ')} WHERE nama = ${crm}`;
     }
 
+    // Versi 2 script: rincian kata kunci, lokasi, pangsa tayang pencarian, jaringan (untuk Report Marketing)
+    let nRinci = 0;
+    const rinci = Array.isArray(b?.rinci) ? b.rinci : null;
+    if (rinci) {
+      try {
+        await sql`CREATE TABLE IF NOT EXISTS mi_gads_rinci (tgl date NOT NULL, akun text NOT NULL, campaign text NOT NULL, jenis text NOT NULL, kunci text NOT NULL,
+          impresi integer DEFAULT 0, klik integer DEFAULT 0, biaya numeric DEFAULT 0, konversi numeric DEFAULT 0,
+          is_ numeric, top numeric, abs_top numeric, hilang_budget numeric, PRIMARY KEY (tgl, akun, campaign, jenis, kunci))`;
+        const ak = akunId.replace(/-/g, '');
+        await sql`DELETE FROM mi_gads_rinci WHERE akun = ${ak} AND tgl >= ${dari}::date AND tgl <= ${sampai}::date`;
+        // Gabungkan baris kembar (mis. kata kunci sama di dua ad group)
+        const G = new Map();
+        for (const r of rinci) {
+          if (!r?.tgl || !r?.campaign || !['kata', 'lokasi', 'share', 'jaringan'].includes(r.jenis)) continue;
+          const camp = peta.get(String(r.campaign).toLowerCase()) || String(r.campaign);
+          const k = [String(r.tgl).slice(0, 10), camp, r.jenis, String(r.kunci || '-').slice(0, 200)].join('\u0001');
+          const x = G.get(k) || { tgl: String(r.tgl).slice(0, 10), camp, jenis: r.jenis, kunci: String(r.kunci || '-').slice(0, 200), im: 0, kl: 0, by: 0, kv: 0, is: null, top: null, abs: null, hb: null };
+          x.im += Number(r.impresi) || 0; x.kl += Number(r.klik) || 0; x.by += Number(r.biaya) || 0; x.kv += Number(r.konversi) || 0;
+          const n = v => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+          if (r.jenis === 'share') { x.is = n(r.is); x.top = n(r.top); x.abs = n(r.abs_top); x.hb = n(r.hilang_budget); }
+          G.set(k, x);
+        }
+        const D = [...G.values()];
+        for (let i = 0; i < D.length; i += 500) {
+          const p = D.slice(i, i + 500);
+          await sql`INSERT INTO mi_gads_rinci (tgl, akun, campaign, jenis, kunci, impresi, klik, biaya, konversi, is_, top, abs_top, hilang_budget)
+            SELECT x.t, ${ak}, x.c, x.j, x.k, x.im, x.kl, x.by, x.kv, x.i1, x.i2, x.i3, x.i4
+            FROM unnest(${p.map(x => x.tgl)}::date[], ${p.map(x => x.camp)}::text[], ${p.map(x => x.jenis)}::text[], ${p.map(x => x.kunci)}::text[],
+                        ${p.map(x => Math.round(x.im))}::int[], ${p.map(x => Math.round(x.kl))}::int[], ${p.map(x => Math.round(x.by * 100) / 100)}::numeric[], ${p.map(x => Math.round(x.kv * 100) / 100)}::numeric[],
+                        ${p.map(x => x.is)}::numeric[], ${p.map(x => x.top)}::numeric[], ${p.map(x => x.abs)}::numeric[], ${p.map(x => x.hb)}::numeric[])
+              AS x(t, c, j, k, im, kl, by, kv, i1, i2, i3, i4)
+            ON CONFLICT (tgl, akun, campaign, jenis, kunci) DO UPDATE SET impresi = EXCLUDED.impresi, klik = EXCLUDED.klik, biaya = EXCLUDED.biaya,
+              konversi = EXCLUDED.konversi, is_ = EXCLUDED.is_, top = EXCLUDED.top, abs_top = EXCLUDED.abs_top, hilang_budget = EXCLUDED.hilang_budget`;
+        }
+        nRinci = D.length;
+      } catch (e) { console.error('gads rinci', e); }
+    }
+
     const totalSpend = data.reduce((a, x) => a + x[4], 0);
     const pesan = `${dari} s.d. ${sampai} · akun ${akunNama || akunId} · ${new Set(data.map(x => x[2])).size} campaign · spend ${rp(totalSpend)}`
-      + (baru ? ` · ${baru} campaign baru terdaftar` : '');
+      + (baru ? ` · ${baru} campaign baru terdaftar` : '')
+      + (rinci ? ` · rincian ${nRinci} baris (kata kunci/lokasi/pangsa tayang)` : ' · script versi lama (tanpa kata kunci & lokasi)')
+      + (Array.isArray(b?.galat) && b.galat.length ? ` · dilewati: ${b.galat.join('; ').slice(0, 200)}` : '');
     await catat('sukses', data.length, pesan);
     return Response.json({ ok: true, pesan });
   } catch (e) {

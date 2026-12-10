@@ -11,11 +11,14 @@ import { isiTemplate } from '@/lib/rakor-data';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-// ===== Laporan Bulanan Sales & Marketing — KHUSUS akun Head of Sales & Marketing (Andriawan), dicek di menu, halaman & API =====
+// ===== Report Sales (dulu Laporan Bulanan) — KHUSUS akun Head of Sales & Marketing (Andriawan), dicek di menu, halaman & API =====
 // Bentuk slide, sistemnya sama dengan Presentasi Project & Presentasi Rakor. Laporan selalu per project (Bio District dan Permai Indah tidak digabung).
-// GET  ?bulan=YYYY-MM&project=NAMA&sampai=YYYY-MM-DD   (sampai = tanggal potong bila dipresentasikan sebelum bulan berakhir)
-//      -> data laporan + { css, slides:[{id, judul, bagian, html, catatan, catatanUbah}], sembunyi, teks }
-// POST { aksi:'teks', bulan, project, k, teks }       -> kalimat / catatan pembicara yang diedit (per bulan + project; kosong = kembali otomatis)
+// Isi: sales, transaksi, prospek, target — bagian marketing pindah ke Report Marketing (/api/report-marketing).
+// GET  ?project=NAMA&dari=YYYY-MM-DD&sampai=YYYY-MM-DD   (periode bebas; satu bulan → dibanding bulan lalu rentang hari sama,
+//      selain itu → periode sepanjang itu tepat sebelumnya). Cara lama ?bulan=YYYY-MM&sampai= tetap diterima.
+//      -> data laporan + { css, slides:[{id, judul, bagian, html, catatan, catatanUbah}], sembunyi, teks, periodeTeks }
+// POST { aksi:'teks', periode, project, k, teks }     -> kalimat / catatan pembicara yang diedit (per periode + project; kosong = kembali otomatis)
+//      periode = 'YYYY-MM' (satu bulan) atau 'YYYY-MM-DD~YYYY-MM-DD' (rentang)
 // POST { aksi:'sembunyi', project, id, sembunyi }     -> sembunyikan slide saat presentasi & PDF (per project, berlaku untuk semua bulan)
 // POST { aksi:'target', tahun, project, unit }         -> target penjualan setahun (unit bersih) dasar hitung target lead; unit kosong = kembali ke usulan otomatis
 async function daftarProject(sql, user) {
@@ -32,10 +35,12 @@ async function simpan(sql, key, nilai) {
   const v = JSON.stringify(nilai);
   await sql`INSERT INTO settings (key, items) VALUES (${key}, ${v}) ON CONFLICT (key) DO UPDATE SET items = ${v}`;
 }
-const kunciLap = (bulan, project) => `${bulan}|${project}`;
+const kunciLap = (periode, project) => `${periode}|${project}`;
+// Kunci editan: satu bulan tetap 'YYYY-MM' (editan lama Laporan Bulanan tetap terpakai), rentang lain 'dari~sampai'
+const periodeTeks = lap => lap.jenis === 'rentang' ? `${lap.dari}~${lap.sampai}` : lap.bulan;
 async function cekAkses() {
   const { user, err } = await requireUser(['manager']); if (err) return { err };
-  if (!bolehPresentasi(user)) return { err: Response.json({ error: 'Laporan Bulanan khusus akun Head of Sales & Marketing' }, { status: 403 }) };
+  if (!bolehPresentasi(user)) return { err: Response.json({ error: 'Report Sales khusus akun Head of Sales & Marketing' }, { status: 403 }) };
   return { user };
 }
 
@@ -47,19 +52,28 @@ export async function GET(req) {
   if (!boleh.length) return Response.json({ error: 'Belum ada project' }, { status: 400 });
   const pj = boleh.includes(q.get('project')) ? q.get('project') : boleh[0];
   try {
-    const lap = await susunLaporan(sql, { bulan: q.get('bulan'), sampai: q.get('sampai'), projects: [pj], segar: q.get('segar') === '1' });
+    const tgl = t => /^\d{4}-\d{2}-\d{2}$/.test(t || '') ? t : null;
+    let dari = tgl(q.get('dari')), sampai = tgl(q.get('sampai'));
+    if (!dari && /^\d{4}-\d{2}$/.test(q.get('bulan') || '')) dari = q.get('bulan') + '-01'; // tautan lama ?bulan=
+    if (!dari) { // bawaan: tgl 1–5 → bulan lalu (tutup buku), selebihnya bulan berjalan
+      const kini = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), [y, m] = kini.split('-').map(Number);
+      dari = Number(kini.slice(8, 10)) <= 5 ? (m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`) : kini.slice(0, 8) + '01';
+    }
+    if (!sampai) { const [y, m] = dari.split('-').map(Number); sampai = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+    const lap = await susunLaporan(sql, { dari, sampai, projects: [pj], segar: q.get('segar') === '1', mode: 'sales' });
     const d = { ...lap, project: pj };
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
-    const teks = semuaTeks[kunciLap(lap.bulan, pj)] || {};
+    const pt = periodeTeks(lap);
+    const teks = semuaTeks[kunciLap(pt, pj)] || {};
     const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
     const slides = susunSlide(d).map(s => {
       const kc = s.id + '.catatan';
       return { ...s, html: isiTemplate(s.html, {}, teks), catatan: teks[kc] ?? s.catatan, catatanUbah: teks[kc] != null };
     });
-    catat(sql, { user, aksi: 'Akses', modul: 'Laporan Bulanan', detail: `${pj} ${lap.bulan}${lap.berjalan ? ' s.d. ' + lap.sampai : ''}`, req }).catch(() => {});
-    return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks }, { headers: { 'Cache-Control': 'private, no-store' } });
+    catat(sql, { user, aksi: 'Akses', modul: 'Report Sales', detail: `${pj} ${lap.dari} s.d. ${lap.sampai}`, req }).catch(() => {});
+    return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks, periodeTeks: pt }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
-    console.error('laporan bulanan', e);
+    console.error('report sales', e);
     return Response.json({ error: 'Gagal menyusun laporan: ' + (e.message || e) }, { status: 500 });
   }
 }
@@ -83,9 +97,10 @@ export async function POST(req) {
     await simpan(sql, 'lapbul_sembunyi', semua);
     return Response.json({ ok: true, sembunyi: semua[b.project] });
   }
-  if (b.aksi === 'teks' && /^\d{4}-\d{2}$/.test(b.bulan || '') && b.k && /^[\w-]+\.(\d+|catatan)$/.test(String(b.k))) {
+  const per = String(b.periode || b.bulan || '');
+  if (b.aksi === 'teks' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.k && /^[\w-]+\.(\d+|catatan)$/.test(String(b.k))) {
     const semua = { ...(await ambil(sql, 'lapbul_teks', {})) };
-    const kl = kunciLap(b.bulan, b.project);
+    const kl = kunciLap(per, b.project);
     const isi = { ...(semua[kl] || {}) };
     if (b.teks == null || !String(b.teks).trim()) delete isi[b.k]; else isi[b.k] = String(b.teks).slice(0, 4000);
     if (Object.keys(isi).length) semua[kl] = isi; else delete semua[kl];

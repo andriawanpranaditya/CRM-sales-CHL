@@ -7,6 +7,9 @@
  *
  * Yang dikirim: performa harian 30 hari terakhir per campaign & ad group (spend, impresi, klik, konversi)
  * + status campaign. CRM mendaftarkan campaign baru sendiri (⚡) dengan project sesuai nama akun Google Ads.
+ * Versi 2 (Des 2026) — untuk Report Marketing: kata kunci, lokasi klik (kota), pangsa tayang pencarian
+ * (impression share, posisi atas, hilang karena budget) dan biaya per jaringan (Search / Display / YouTube).
+ * Bagian versi 2 dibungkus pengaman: bila salah satu gagal, data utama tetap terkirim.
  */
 
 // 1) Alamat CRM — samakan dengan alamat yang dipakai membuka CRM di browser
@@ -48,9 +51,50 @@ function main() {
     if (!punyaAdGroup[String(p.campaign.id)]) rows.push(baris(p, '', ''));
   }
 
+  // ---- Versi 2: rincian untuk Report Marketing ----
+  var rinci = [], galat = [];
+  // Kata kunci (Search) per hari
+  coba('kata kunci', function () {
+    var it = AdsApp.search('SELECT segments.date, campaign.name, ad_group_criterion.keyword.text, metrics.impressions, metrics.clicks, ' +
+      'metrics.cost_micros, metrics.conversions FROM keyword_view WHERE ' + rentang + ' AND metrics.impressions > 0');
+    while (it.hasNext()) { var r = it.next();
+      rinci.push(rb(r, 'kata', r.adGroupCriterion.keyword.text)); }
+  });
+  // Lokasi (kota) per hari
+  coba('lokasi', function () {
+    var kota = [], it = AdsApp.search('SELECT segments.date, campaign.name, segments.geo_target_city, metrics.impressions, metrics.clicks, ' +
+      'metrics.cost_micros, metrics.conversions FROM geographic_view WHERE ' + rentang + ' AND metrics.impressions > 0');
+    while (it.hasNext()) { var r = it.next(); var g = r.segments.geoTargetCity || ''; if (!g) continue; kota.push([r, g]); }
+    var nama = {}, unik = {};
+    kota.forEach(function (x) { unik[x[1]] = true; });
+    var daftar = Object.keys(unik);
+    for (var i = 0; i < daftar.length; i += 200) {
+      var it2 = AdsApp.search("SELECT geo_target_constant.resource_name, geo_target_constant.name FROM geo_target_constant WHERE geo_target_constant.resource_name IN ('" +
+        daftar.slice(i, i + 200).join("','") + "')");
+      while (it2.hasNext()) { var g2 = it2.next(); nama[g2.geoTargetConstant.resourceName] = g2.geoTargetConstant.name; }
+    }
+    kota.forEach(function (x) { rinci.push(rb(x[0], 'lokasi', nama[x[1]] || x[1])); });
+  });
+  // Pangsa tayang pencarian per campaign per hari (hanya campaign Search)
+  coba('pangsa tayang', function () {
+    var it = AdsApp.search('SELECT segments.date, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, ' +
+      'metrics.search_impression_share, metrics.search_top_impression_share, metrics.search_absolute_top_impression_share, ' +
+      'metrics.search_budget_lost_impression_share FROM campaign WHERE ' + rentang + " AND campaign.advertising_channel_type = 'SEARCH' AND metrics.impressions > 0");
+    while (it.hasNext()) { var r = it.next(), m = r.metrics, b = rb(r, 'share', '-');
+      b.is = angka(m.searchImpressionShare); b.top = angka(m.searchTopImpressionShare); b.abs_top = angka(m.searchAbsoluteTopImpressionShare);
+      b.hilang_budget = angka(m.searchBudgetLostImpressionShare); rinci.push(b); }
+  });
+  // Biaya per jaringan (Search, Display, YouTube, mitra pencarian)
+  coba('jaringan', function () {
+    var it = AdsApp.search('SELECT segments.date, campaign.name, segments.ad_network_type, metrics.impressions, metrics.clicks, metrics.cost_micros, ' +
+      'metrics.conversions FROM campaign WHERE ' + rentang + ' AND metrics.impressions > 0');
+    while (it.hasNext()) { var r = it.next(); rinci.push(rb(r, 'jaringan', String(r.segments.adNetworkType || '-'))); }
+  });
+  function coba(nama, f) { try { f(); } catch (e) { galat.push(nama + ': ' + e); Logger.log('Lewati ' + nama + ' — ' + e); } }
+
   var kiriman = {
     akun: { id: akun.getCustomerId(), nama: akun.getName() },
-    dari: dari, sampai: sampai, campaigns: campaigns, rows: rows
+    dari: dari, sampai: sampai, campaigns: campaigns, rows: rows, rinci: rinci, versi: 2, galat: galat
   };
   var res = UrlFetchApp.fetch(CRM_URL, {
     method: 'post', contentType: 'application/json', headers: { 'x-crm-key': KUNCI },
@@ -70,4 +114,21 @@ function baris(r, adgroupId, adgroup) {
     klik: Number(r.metrics.clicks || 0),
     hasil: Math.round(Number(r.metrics.conversions || 0))
   };
+}
+
+// Baris rincian (kata kunci / lokasi / pangsa tayang / jaringan)
+function rb(r, jenis, kunci) {
+  return {
+    tgl: r.segments.date, campaign: r.campaign.name, jenis: jenis, kunci: String(kunci || '-').slice(0, 200),
+    impresi: Number(r.metrics.impressions || 0), klik: Number(r.metrics.clicks || 0),
+    biaya: Number(r.metrics.costMicros || 0) / 1e6, konversi: Number(r.metrics.conversions || 0)
+  };
+}
+// Pangsa tayang dari Google bisa berupa angka 0–1 atau teks "< 10%"
+function angka(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return v;
+  var s = String(v).replace('%', '').replace('<', '').replace('>', '').trim();
+  var n = Number(s); if (isNaN(n)) return null;
+  return n > 1 ? n / 100 : n;
 }

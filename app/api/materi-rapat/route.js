@@ -11,7 +11,7 @@ import { GET as getPresentasi } from '@/app/api/presentasi/route';
 import { GET as getSettings } from '@/app/api/settings/route';
 import { GET as getStock } from '@/app/api/stock/route';
 import { susunTargetLead } from '@/lib/laporan-bulanan';
-import { ambilTargetTahunan } from '@/lib/target-lead';
+import { ambilTargetTahunan, simpanTargetTahunan } from '@/lib/target-lead';
 import { SLIDES_TARGET_LEAD, sisipSetelah, nomoriUlang, isiTargetLeadRakor } from '@/lib/rakor-target-lead';
 
 export const dynamic = 'force-dynamic';
@@ -55,7 +55,7 @@ export async function GET(req) {
   if (!m || !isi) return Response.json({ error: 'Materi tidak ditemukan' }, { status: 404 });
   const sql = db(), hari = hariIniWIB(), asal = new URL(req.url).origin, th = hari.slice(0, 4);
   const u = p => new Request(asal + p, { headers: req.headers });
-  let V;
+  let V, targetInfo = null;
   try {
     const [lpBio, lpPm, prBio, prPm, st, sk] = await Promise.all([
       json(getLaporan(u(`/api/laporan-penjualan?project=${encodeURIComponent('BIO DISTRICT')}&d1=2000-01-01&d2=${hari}`))),
@@ -65,6 +65,7 @@ export async function GET(req) {
       json(getSettings()), json(getStock()).catch(() => ({})),
     ]);
     // Target tahun depan: yang diatur manual (Laporan Bulanan · 🎯 Target) dipakai di slide target & target lead
+    // Target tahun depan: diatur di Presentasi Rakor · 🎯 Target (dipakai juga Report Marketing untuk target bulanan)
     const thT = String(Number(th) + 1), tSimpan = (await ambilTargetTahunan(sql))?.[thT] || {};
     V = hitungRakor({ lpBio, lpPm, prBio, prPm, hariIni: hari, tipeUnit: tipeBio,
       targetBase: { bio: tSimpan['BIO DISTRICT'], pm: tSimpan['PERMAI INDAH'] },
@@ -77,6 +78,7 @@ export async function GET(req) {
         susunTargetLead(sql, { project: 'PERMAI INDAH', tahunLaporan: thT, targetUnit: Number(V['tg.basePm']) || null }),
       ]);
       isiTargetLeadRakor(V, tlB, tlP);
+      targetInfo = { tahun: thT, bio: Number(V['tg.baseBio']) || 0, pm: Number(V['tg.basePm']) || 0, manual: { bio: tSimpan['BIO DISTRICT'] != null, pm: tSimpan['PERMAI INDAH'] != null } };
     } catch (e) { console.error('rakor target lead', e); }
   } catch (e) {
     console.error('presentasi rakor', e);
@@ -92,13 +94,20 @@ export async function GET(req) {
       catatan: teks[kc] ?? String(s.catatan || '').replace(/\{\{([\w.]+)\}\}/g, (m0, k) => (V[k] ?? m0)), catatanUbah: teks[kc] != null };
   });
   catat(sql, { user, aksi: 'Akses', modul: 'Presentasi Rakor', detail: m.judul, req }).catch(() => {});
-  return Response.json({ css: isi.css, slides, sembunyi: Array.isArray(sembunyi) ? sembunyi : [], teks, per: V.perPanjang },
+  return Response.json({ css: isi.css, slides, sembunyi: Array.isArray(sembunyi) ? sembunyi : [], teks, per: V.perPanjang, target: targetInfo },
     { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(req) {
   const { err } = await cekAkses(); if (err) return err;
   const b = await req.json().catch(() => ({}));
+  // 🎯 Target penjualan tahun depan per project (unit Booking bersih) — kosong = kembali ke usulan otomatis
+  if (b.aksi === 'target' && /^\d{4}$/.test(String(b.tahun || '')) && ['BIO DISTRICT', 'PERMAI INDAH'].includes(b.project)) {
+    const unit = b.unit === '' || b.unit == null ? null : Number(b.unit);
+    if (unit != null && (!Number.isFinite(unit) || unit < 0)) return Response.json({ error: 'Target unit tidak valid' }, { status: 400 });
+    const semua = await simpanTargetTahunan(db(), b.tahun, b.project, unit);
+    return Response.json({ ok: true, target: semua });
+  }
   if (!ISI[b.f]) return Response.json({ error: 'Materi tidak ditemukan' }, { status: 404 });
   const sql = db();
   if (b.aksi === 'sembunyi' && b.id && String(b.id).length <= 100) {

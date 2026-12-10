@@ -2,7 +2,7 @@ import { db, siapkanStatusLog, tandaiOleh } from '@/lib/db';
 import { bolehDigital } from '@/lib/digital-akses';
 import { requireUser, lihatBaris, bolehProyek, pesanProyek } from '@/lib/auth';
 import { denganLog } from '@/lib/log';
-import { sinkronJanjianLead } from '@/lib/janjian';
+import { sinkronJanjianLead, catatWalkin } from '@/lib/janjian';
 import { siapkanFuWajib, mulaiJadwalBaru } from '@/lib/fuwajib-db';
 import { siapkanKontak, bersihKontak, normWA } from '@/lib/kontak';
 
@@ -104,6 +104,18 @@ async function _POST(req) {
       ORDER BY l.id LIMIT 1`;
     if (dup.length) {
       const d = dup[0];
+      // Walk in dari konsumen yang sudah terdaftar (project sama): tidak dibuat lead baru — kedatangannya langsung dicatat ke lead lama
+      // di daily visitor (sales tidak perlu input ulang lewat menu Janjian & Visitor)
+      if (/walk/i.test(b.sumber || '') && (!d.project || !b.project || d.project === b.project)) {
+        const ket = ['Walk in (lead lama datang langsung)', b.walkin_info ? 'tahu dari ' + b.walkin_info : '', user.role === 'sales' && d.sales !== user.name ? 'dilayani ' + user.name : '', b.catatan || ''].filter(Boolean).join(' · ');
+        const w = await catatWalkin(sql, { leadCode: d.lead_code, tgl: b.tgl, oleh: user.username, catatan: ket });
+        if (w?.baru) {
+          try { await sql`INSERT INTO followups (lead_code, tgl, detail, objection, next_action, next_tgl, wa_pesan, created_by)
+            VALUES (${d.lead_code}, ${w.tgl}, ${'Konsumen datang langsung (walk in) — dicatat dari Form Input' + (b.catatan ? ' · ' + String(b.catatan).slice(0, 300) : '')}, '', '', null, '', ${user.username})`; } catch (e) { console.error('fu walkin lama', e); }
+        }
+        return Response.json({ ok: true, visitorLama: true, lead_code: d.lead_code, nama: d.nama, sales: d.sales || '', sudahTercatat: !w?.baru,
+          pesan: `${d.nama} sudah terdaftar sebagai ${d.lead_code} (PIC: ${d.sales || 'belum ada'}) — tidak dibuat lead baru. Kedatangan ${w?.baru ? 'dicatat' : 'sudah tercatat'} di daily visitor${w?.baru ? ' dan status lead jadi Site Visit' : ''}.` });
+      }
       const asal = d.pembuat_role === 'markom' ? ' (dari Marcom ' + d.pembuat + ')' : '';
       return Response.json({
         error: `Nomor WA ini sudah terdaftar sebagai ${d.lead_code} — ${d.nama}, PIC: ${d.sales || 'belum ada'}${asal}. Gunakan lead tersebut, jangan input ulang.`,
@@ -159,7 +171,13 @@ async function _POST(req) {
       else if (user.role !== 'sales') await d.catatOperManual(sql, code, sales);
     }
   } catch (e) { console.error('distribusi lead', e); }
-  return Response.json({ ok: true, id, lead_code: code, dibagi: dibagi || undefined });
+  // Walk in baru → langsung tercatat di daily visitor (Janjian & Visitor) pada tanggal lead
+  let visitor = false;
+  if (/walk/i.test(b.sumber || '')) {
+    try { const w = await catatWalkin(sql, { leadCode: code, tgl: b.tgl, oleh: user.username, catatan: ['Walk in baru — otomatis dari Form Input', wInfo ? 'tahu dari ' + wInfo : ''].filter(Boolean).join(' · ') }); visitor = !!w; }
+    catch (e) { console.error('walkin visitor', e); }
+  }
+  return Response.json({ ok: true, id, lead_code: code, dibagi: dibagi || undefined, visitor: visitor || undefined });
 }
 
 async function _PATCH(req) {

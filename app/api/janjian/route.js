@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { periodeLaporan } from '@/lib/periode-laporan';
 import { requireUser, lihatBaris, pesanProyek } from '@/lib/auth';
 import { denganLog } from '@/lib/log';
 import { siapkanJanjian, lokasiJanjian, perluUpdate, sekarangWIB, namaHari, JENIS_JANJIAN, HASIL_VISIT, LOKASI_DEFAULT,
@@ -148,36 +149,53 @@ export async function GET(req) {
     return Response.json({ dari, sampai, now, perSales: daftar });
   }
 
-  // ===== Rekap bulan ini + update janji temu terbaru =====
+  // ===== Rekap visitor per periode (bawaan: bulan ini s.d. hari ini) + update janji temu terbaru =====
+  // ?rekap=1&dari=YYYY-MM-DD&sampai=YYYY-MM-DD[&project=] — pembanding = periode sebelumnya (bulan lalu rentang hari sama / panjang hari sama)
   if (q.get('rekap')) {
-    const awal = now.tgl.slice(0, 8) + '01';
-    const [jb, vis, upd] = await Promise.all([
+    const P0 = periodeLaporan(tglOk(q.get('dari')) ? q.get('dari') : now.tgl.slice(0, 8) + '01', tglOk(q.get('sampai')) ? q.get('sampai') : now.tgl);
+    const awal = P0.dari, akhir = P0.sampai;
+    const [jb, vis, upd, visLalu, jDepan] = await Promise.all([
       sql`SELECT j.id, j.sales, j.status, j.reschedule_n, j.batal_alasan, j.tgl::text AS tgl, j.jenis, l.nama, j.project, l.created_by AS lead_by
         FROM janjian j LEFT JOIN leads l ON l.lead_code = j.lead_code
-        WHERE j.tgl >= ${awal}::date AND j.tgl <= ${geser(now.tgl, 7)}::date AND j.jenis <> ${JENIS_TANPA_JANJI}
+        WHERE j.tgl >= ${awal}::date AND j.tgl <= ${akhir}::date AND j.jenis <> ${JENIS_TANPA_JANJI}
           AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[])) AND (${salesSaya}::text IS NULL OR j.sales = ${salesSaya})`,
-      hitungVisitor(sql, { dari: awal, sampai: now.tgl, pp, sales: salesSaya, now }),
+      hitungVisitor(sql, { dari: awal, sampai: akhir, pp, sales: salesSaya, now }),
       sql`SELECT x.waktu, x.oleh, x.aksi, x.isi, j.lead_code, j.sales, j.jenis, j.lokasi, j.project, j.tgl::text AS tgl, j.jam, l.nama, l.created_by AS lead_by
         FROM janjian_log x JOIN janjian j ON j.id = x.janjian_id LEFT JOIN leads l ON l.lead_code = j.lead_code
         WHERE x.aksi IN ('Datang', 'Batal', 'Reschedule') AND x.waktu > now() - interval '7 days'
           AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[])) AND (${salesSaya}::text IS NULL OR j.sales = ${salesSaya})
         ORDER BY x.waktu DESC LIMIT 50`,
+      hitungVisitor(sql, { dari: P0.dariLalu, sampai: P0.sampaiLalu, pp, sales: salesSaya, now }),
+      sql`SELECT j.tgl::text AS tgl, j.sales, j.project, l.created_by AS lead_by FROM janjian j LEFT JOIN leads l ON l.lead_code = j.lead_code
+        WHERE j.status = 'Terjadwal' AND j.tgl > ${now.tgl}::date AND j.tgl <= ${geser(now.tgl, 7)}::date AND j.jenis <> ${JENIS_TANPA_JANJI}
+          AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[])) AND (${salesSaya}::text IS NULL OR j.sales = ${salesSaya})`,
     ]);
     const ok = x => lihatBaris(user, { project: x.project, sales: x.sales, created_by: x.lead_by });
     const bulan = jb.filter(ok).filter(j => j.tgl <= now.tgl), visitor = vis.filter(ok).filter(v => v.hitung);
+    // Pengelompokan visitor: per hari / minggu / bulan (mengikuti panjang periode), per asal, per sumber lead, per project
+    const satuan = P0.hari <= 35 ? 'hari' : P0.hari <= 190 ? 'minggu' : 'bulan';
+    const kunciW = t => satuan === 'hari' ? t : satuan === 'bulan' ? t.slice(0, 7) : geser(t, -((new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7));
+    const tren = []; { let t = awal; const ada = new Set(); while (t <= akhir) { const k = kunciW(t); if (!ada.has(k)) { ada.add(k); tren.push({ k, n: 0, walkin: 0 }); } t = geser(t, 1); } }
+    const iT = Object.fromEntries(tren.map((x, i) => [x.k, i]));
+    visitor.forEach(v => { const x = tren[iT[kunciW(v.tgl)]]; if (x) { x.n++; if (v.kategori === 'walkin') x.walkin++; } });
+    const hit = f => { const o = {}; visitor.forEach(v => { const k = f(v) || 'Tidak diisi'; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const perSumber = hit(v => /walk/i.test(v.sumber || '') ? 'Walk in' + (v.walkin_info ? ' · ' + v.walkin_info : '') : v.sumber);
+    const perProject = hit(v => v.project);
+    const unik = new Set(visitor.map(v => v.lead_code)).size;
     const perSales = {};
     const ps = n => perSales[n] || (perSales[n] = { sales: n, janji: 0, datang: 0, resch: 0, batal: 0, walkin: 0, tanpa: 0, trx: 0, visitor: 0 });
     bulan.forEach(j => { const x = ps(j.sales || '-'); x.janji++; if (j.status === 'Datang') x.datang++; if (j.reschedule_n) x.resch++; if (j.status === 'Batal') x.batal++; });
     visitor.forEach(v => { const x = ps(v.sales || '-'); x.visitor++; if (v.kategori === 'walkin') x.walkin++; else if (v.kategori === 'tanpa') x.tanpa++; else if (v.kategori === 'trx') x.trx++; });
-    const depan = [];
-    for (let i = 1; i <= 7; i++) { const t = geser(now.tgl, i); depan.push({ tgl: t, hari: namaHari(t), n: jb.filter(j => j.tgl === t && j.status === 'Terjadwal').length }); }
-    return Response.json({ now, bulan: { n: bulan.length, datang: bulan.filter(j => j.status === 'Datang').length, resch: bulan.filter(j => j.reschedule_n > 0).length,
+    const depan = [], JD = jDepan.filter(ok);
+    for (let i = 1; i <= 7; i++) { const t = geser(now.tgl, i); depan.push({ tgl: t, hari: namaHari(t), n: JD.filter(j => j.tgl === t).length }); }
+    return Response.json({ now, dari: awal, sampai: akhir, hari: P0.hari, dariLalu: P0.dariLalu, sampaiLalu: P0.sampaiLalu,
+      visitorLalu: ringkasVisitor(visLalu.filter(ok)), visitorLaluPerSales: visLalu.filter(ok).filter(v => v.hitung).reduce((o, v) => { const k = v.sales || '-'; o[k] = (o[k] || 0) + 1; return o; }, {}), satuan, tren, perSumber, perProject, unik, bulan: { n: bulan.length, datang: bulan.filter(j => j.status === 'Datang').length, resch: bulan.filter(j => j.reschedule_n > 0).length,
         batal: bulan.filter(j => j.status === 'Batal').length },
       visitor: ringkasVisitor(vis.filter(ok)), depan, perSales: Object.values(perSales).sort((a, b) => b.visitor - a.visitor || b.janji - a.janji),
       alasanBatal: bulan.filter(j => j.status === 'Batal' && j.batal_alasan).slice(-5).reverse().map(j => ({ nama: j.nama, sales: j.sales, alasan: j.batal_alasan })),
       terbaru: upd.filter(ok),
       // Rincian visitor bulan ini — supaya angka Visitor per sales bisa ditelusuri satu per satu
-      visitorList: visitor.map(v => ({ tgl: v.tgl, jam: v.jam, lead_code: v.lead_code, nama: v.nama, sales: v.sales, project: v.project, asal: v.asalTeks, kategori: v.kategori, catatan: v.catatanTeks })).sort((a, b) => b.tgl.localeCompare(a.tgl) || (b.jam || '').localeCompare(a.jam || '')) });
+      visitorList: visitor.map(v => ({ tgl: v.tgl, jam: v.jam, lead_code: v.lead_code, nama: v.nama, sales: v.sales, project: v.project, asal: v.asalTeks, kategori: v.kategori, catatan: v.catatanTeks, sumber: v.sumber || "", walkin_info: v.walkin_info || "", agent: !!v.agent })).sort((a, b) => b.tgl.localeCompare(a.tgl) || (b.jam || '').localeCompare(a.jam || '')) });
   }
 
   const dari = tglOk(q.get('dari')) ? q.get('dari') : geser(now.tgl, -30);

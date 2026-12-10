@@ -37,6 +37,8 @@ export default function PresentasiPage() {
   const [me, setMe] = useState(null);
   const [data, setData] = useState(null);
   const [dari, setDari] = useState(() => hariIni().slice(0, 4) + '-01-01'); // awal tahun berjalan
+  const [sampai, setSampai] = useState(() => hariIni()); // akhir periode (bawaan hari ini)
+  const [pilihP, setPilihP] = useState('semua'); // 'semua' = Bio District lalu Permai Indah · atau satu project saja
   const [ke, setKe] = useState(0);
   const [cetak, setCetak] = useState(false);
   const [teks, setTeks] = useState({});      // kalimat yang sudah diedit (tersimpan di server)
@@ -64,16 +66,17 @@ export default function PresentasiPage() {
   useEffect(() => {
     if (!me || !bolehPresentasi(me)) return;
     setData(null);
-    Promise.all([api('/api/settings'), api('/api/stock').catch(() => null), ...PROYEK.map(x => Promise.all([api('/api/laporan-penjualan?project=' + encodeURIComponent(x.p)), api(`/api/presentasi?project=${encodeURIComponent(x.p)}&dari=${dari}`)]))])
-      .then(([st, sk, ...h]) => setData(h.map(([lp, pr], i) => ({ ...PROYEK[i], lp, pr, promo: PROMO[PROYEK[i].p], akun: st.sales || [], jumlahUnit: (st.units?.[PROYEK[i].p] || []).length, stok: ringkasStokUnit(st.units?.[PROYEK[i].p] || [], sk, PROYEK[i].p) })))).catch(e => toast(e.message));
-  }, [me, dari]);
+    const DP = pilihP === 'semua' ? PROYEK : PROYEK.filter(x => x.p === pilihP);
+    Promise.all([api('/api/settings'), api('/api/stock').catch(() => null), ...DP.map(x => Promise.all([api('/api/laporan-penjualan?project=' + encodeURIComponent(x.p)), api(`/api/presentasi?project=${encodeURIComponent(x.p)}&dari=${dari}&sampai=${sampai}`)]))])
+      .then(([st, sk, ...h]) => setData(h.map(([lp, pr], i) => ({ ...DP[i], lp, pr, promo: PROMO[DP[i].p], akun: st.sales || [], jumlahUnit: (st.units?.[DP[i].p] || []).length, stok: ringkasStokUnit(st.units?.[DP[i].p] || [], sk, DP[i].p) })))).catch(e => toast(e.message));
+  }, [me, dari, sampai, pilihP]);
   // skala slide mengikuti lebar area
   useEffect(() => {
     const el = panggung.current; if (!el) return;
     const ro = new ResizeObserver(() => setSkala(Math.min(el.clientWidth / 1280, (document.fullscreenElement ? window.innerHeight : 9e9) / 720)));
     ro.observe(el); return () => ro.disconnect();
   }, [data]);
-  const slides = useMemo(() => data ? susunSlide(data.map(P => ({ ...P, prospekEdit: prospekSimpan[P.p] })), dari) : [], [data, dari, prospekSimpan]);
+  const slides = useMemo(() => data ? susunSlide(data.map(P => ({ ...P, prospekEdit: prospekSimpan[P.p] })), dari, sampai) : [], [data, dari, sampai, prospekSimpan]);
   const tersembunyi = i => sembunyi.includes(slides[i]?.id);
   const geser = (i, arah) => { let j = i + arah; if (tampil) while (j >= 0 && j < slides.length && tersembunyi(j)) j += arah; return j < 0 || j >= slides.length ? i : j; };
   const terlihat = slides.filter((_, i) => !tersembunyi(i));
@@ -114,9 +117,19 @@ export default function PresentasiPage() {
   if (!bolehPresentasi(me)) return <div className="card"><h2>Presentasi Project</h2><p className="hint">Menu ini khusus akun Head of Sales &amp; Marketing.</p></div>;
   return (<>
     <Toast />
-    <div className="page-head pz-head"><div><h1>Presentasi Project</h1><div className="sub">Slide disusun otomatis dari data CRM terkini · Bio District, lalu Permai Indah · panah ← → untuk pindah, F untuk layar penuh</div></div>
+    <div className="page-head pz-head"><div><h1>Presentasi Project</h1><div className="sub">Slide disusun otomatis dari data CRM · {pilihP === 'semua' ? 'Bio District, lalu Permai Indah' : (PROYEK.find(x => x.p === pilihP) || {}).nama} · lead, visitor, funnel &amp; marketing per periode; penjualan, KPR &amp; stok posisi terkini · panah ← → untuk pindah, F untuk layar penuh</div></div>
       <div className="pz-aksi">
-        <label className="hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Lead &amp; visitor sejak <input type="date" value={dari} onChange={e => setDari(e.target.value)} /></label>
+        <select value={pilihP} onChange={e => { setPilihP(e.target.value); setKe(0); }} title="Project">
+          <option value="semua">Semua project</option>{PROYEK.map(x => <option key={x.p} value={x.p}>{x.nama}</option>)}</select>
+        <select value="" onChange={e => { const v = e.target.value, t = hariIni(); if (!v) return; setKe(0);
+          if (v === 'tahun') { setDari(t.slice(0, 4) + '-01-01'); setSampai(t); }
+          else if (v === 'bulan') { setDari(t.slice(0, 8) + '01'); setSampai(t); }
+          else if (v === 'bulan-lalu') { const [y, m] = t.split('-').map(Number), b = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; setDari(b + '-01'); setSampai(new Date(Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)), 0)).toISOString().slice(0, 10)); }
+          else if (v === 'kuartal') { const m = Number(t.slice(5, 7)), q = Math.floor((m - 1) / 3) * 3 + 1; setDari(`${t.slice(0, 4)}-${String(q).padStart(2, '0')}-01`); setSampai(t); }
+          else if (v === '90') { setDari(new Date(Date.parse(t + 'T00:00:00Z') - 89 * 864e5).toISOString().slice(0, 10)); setSampai(t); } }} title="Pilih periode cepat">
+          <option value="">Periode…</option><option value="tahun">Tahun ini</option><option value="kuartal">Kuartal ini</option><option value="bulan">Bulan ini</option><option value="bulan-lalu">Bulan lalu</option><option value="90">90 hari terakhir</option></select>
+        <label className="hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="date" value={dari} max={sampai} onChange={e => e.target.value && setDari(e.target.value)} title="Dari tanggal" />s.d.
+          <input type="date" value={sampai} min={dari} max={hariIni()} onChange={e => e.target.value && setSampai(e.target.value > hariIni() ? hariIni() : e.target.value)} title="Sampai tanggal" /></label>
         <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
         <button className="sort-btn" disabled={!slides.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
@@ -216,23 +229,25 @@ function Kolom({ data }) { // 12 bulan, [book, resv, batalBk, batalRv]
 }
 
 // ---------- penyusun slide ----------
-function susunSlide(data, dari) {
+function susunSlide(data, dari, sampai = hariIni()) {
   const S = [];
   const tgl = hariIni();
   S.push({ id: 'umum|Cover', judul: 'Cover', bagian: true, isi: (<div className="pz-sl gelap pz-cover"><div className="pz-pad" style={{ justifyContent: 'space-between' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}><img src="/logo.png" alt="" style={{ height: 64 }} /><div><div style={{ fontWeight: 800, fontSize: 18, letterSpacing: '.5px' }}>CIPTA HARMONI LESTARI</div><div className="pz-sub" style={{ fontSize: 13 }}>Sales &amp; Marketing</div></div></div>
     <div><div className="pz-eyebrow" style={{ color: '#E2BE7A' }}><T k="umum|cover.atas">Laporan kinerja project · {BLNP[Number(tgl.slice(5, 7)) - 1]} {tgl.slice(0, 4)}</T></div><h1 className="pz-judul-emas" style={{ fontSize: 58, marginTop: 10 }}><T k="umum|cover.judul">Penjualan, Proses KPR</T><br /><span className="emas"><T k="umum|cover.judul2">&amp; Pemasaran</T></span></h1>
-      <div className="pz-sub" style={{ marginTop: 14, fontSize: 18 }}>Bio District · Permai Indah — data CRM per {fmtDate(tgl)}</div></div>
+      <div className="pz-sub" style={{ marginTop: 14, fontSize: 18 }}>{data.map(P => P.nama).join(' · ')} — periode {fmtDate(dari)} – {fmtDate(sampai)} · data CRM per {fmtDate(tgl)}</div></div>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}><div><div style={{ fontWeight: 700, fontSize: 16 }}>Andriawan</div><div className="pz-sub" style={{ fontSize: 13 }}>Head of Sales &amp; Marketing</div></div>
       <div className="pz-logos"><img src="/logo-bio-putih.png" alt="" style={{ height: 46 }} /><span /><img src="/logo-permai.png" alt="" style={{ height: 50, filter: 'brightness(0) invert(1)' }} /></div></div></div></div>) });
-  data.forEach(P => S.push(...slideProyek(P, dari).map(x => ({ ...x, id: `${P.p}|${x.judul}` }))));
+  data.forEach(P => S.push(...slideProyek(P, dari, sampai).map(x => ({ ...x, id: `${P.p}|${x.judul}` }))));
   S.push({ id: 'umum|Terima kasih', judul: 'Terima kasih', bagian: true, isi: (<div className="pz-sl gelap pz-cover"><div className="pz-pad" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 22 }}>
     <img src="/logo.png" alt="" style={{ height: 80 }} /><h1 className="pz-judul-emas" style={{ fontSize: 54 }}><span className="emas"><T k="umum|penutup.judul">Terima kasih</T></span></h1><div className="pz-sub" style={{ fontSize: 17 }}>Andriawan · Head of Sales &amp; Marketing · PT Cipta Harmoni Lestari</div>
     <div className="pz-logos"><img src="/logo-bio-putih.png" alt="" style={{ height: 40 }} /><span /><img src="/logo-permai.png" alt="" style={{ height: 44, filter: 'brightness(0) invert(1)' }} /></div></div></div>) });
   return S;
 }
 
-function slideProyek(P, dari) {
+function slideProyek(P, dari, sampai = hariIni()) {
+  const kiniP = sampai >= hariIni(); // periode sampai hari ini?
+  const sj = kiniP ? 'sejak ' + fmtDate(dari) : `${fmtDate(dari)} – ${fmtDate(sampai)}`; // label periode lead & visitor
   const KT = x => `${P.p}|${x}`; // kunci teks yang bisa diedit
   const { lp, pr, promo, nama, logo, logoPutih } = P;
   const K = lp.kumulatif || {}; const rows = (lp.rows || []).filter(r => r.status !== 'Ganti kontrak');
@@ -393,7 +408,7 @@ function slideProyek(P, dari) {
   if (berarti(Ld.marcomBelumOper || 0)) diam.push(<><b>{Ld.marcomBelumOper} lead Marcom masih New</b> dan belum diserahkan ke sales.</>);
   if ((Ld.alasanDrop || []).length) diam.push(<>Alasan drop terbanyak: {Ld.alasanDrop.slice(0, 3).map(([a, n]) => `${a} (${n})`).join(', ')}.</>);
   out.push({ judul: 'Lead & visitor', isi: L('5 · Lead & visitor', 5, <>
-    <h2><T k={KT("judul6")}>{Ld.masuk || 0} lead masuk sejak {fmtDate(dari)}; {Ld.aktif || 0} masih di-follow up{Ld.dioper ? `, ${pCold}% lead yang dioper belum menanggapi` : ''}</T></h2>
+    <h2><T k={KT("judul6")}>{Ld.masuk || 0} lead masuk {sj}; {Ld.aktif || 0} masih di-follow up{Ld.dioper ? `, ${pCold}% lead yang dioper belum menanggapi` : ''}</T></h2>
     <div className="pz-k4"><Kartu l="Lead masuk" v={Ld.masuk || 0} s={`${Ld.marcom || 0} dari Marcom · ${Ld.dioper || 0} dipegang sales`} /><Kartu l="Masih di-follow up" v={Ld.aktif || 0} s={`${Ld.aktifFu7 || 0} disentuh dalam 7 hari (${pFu}%)`} />
       <Kartu cls="emas" l="Visitor" v={V.total || 0} s={`${V.walkin || 0} walk in · ${V.janji || 0} janji temu${V.agent ? ` (${V.agent} dari agent)` : ''} · ${V.tanpaJanji || 0} tanpa janji`} /><Kartu l="Lead → transaksi" v={Ld.transaksi ?? Ld.booking ?? 0} s={`Reserved/Booking · ${persen(Ld.transaksi ?? Ld.booking ?? 0, Ld.masuk)}% dari lead masuk · ${Ld.transaksiJalan ?? Ld.booking ?? 0} masih berjalan`} /></div>
     <div className="pz-row" style={{ flex: 1 }}><div className="pz-box" style={{ flex: 1.3 }}><b>Kenapa lead masuk tapi diam</b><ol className="pz-ol">{diam.map((x, i) => <li key={i}><T k={KT('diam' + i)}>{x}</T></li>)}</ol></div>
@@ -408,13 +423,13 @@ function slideProyek(P, dari) {
   // 5b · Pergerakan lead, janji temu & visitor per bulan + funnel
   const PG0 = pr.pergerakan || [], FN = pr.funnel || {};
   // Transaksi (Reserved/Booking) pada periode = kunjungan yang menjadi transaksi (tanggal transaksi dihitung sebagai tanggal kunjungan)
-  const trxP = rows.filter(r => tglJual(r) >= dari && tglJual(r) <= hariIni()).sort((a, b) => tglJual(b).localeCompare(tglJual(a)));
+  const trxP = rows.filter(r => tglJual(r) >= dari && tglJual(r) <= sampai).sort((a, b) => tglJual(b).localeCompare(tglJual(a)));
   const PG = PG0.map(x => ({ ...x, reserved: 0, booking: trxP.filter(r => tglJual(r).startsWith(x.bulan)).length }));
   const kunjungan = FN.kunjungan ?? V.total ?? 0;
   const mxPg = Math.max(1, ...PG.map(x => Math.max(x.lead, x.janji, x.visitor, x.reserved + x.booking)));
   const SERI = [['lead', 'Lead masuk', '#9DB8AC'], ['janji', 'Membuat janji temu', E], ['visitor', 'Kunjungan (visitor)', G], ['rb', 'Reserved / Booking', R]];
   out.push({ judul: 'Pergerakan lead & visitor', isi: L('5 · Lead & visitor', '5.2', <>
-    <h2><T k={KT("judul7")}>Pergerakan sejak {fmtDate(dari)}: {FN.masuk || 0} lead masuk → {FN.janji || 0} janji temu → {kunjungan} kunjungan → {trxP.length} Reserved/Booking</T></h2>
+    <h2><T k={KT("judul7")}>Pergerakan {sj}: {FN.masuk || 0} lead masuk → {FN.janji || 0} janji temu → {kunjungan} kunjungan → {trxP.length} Reserved/Booking</T></h2>
     <div className="pz-leg">{SERI.map(([k, l, c]) => <span key={k}><i style={{ background: c }} />{l}</span>)}</div>
     <div className="pz-grup">{PG.map(x => { const v = { lead: x.lead, janji: x.janji, visitor: x.visitor, rb: x.reserved + x.booking }; return (<div key={x.bulan} className="g">
       <div className="bars">{SERI.map(([k, , c]) => <div key={k} className="b" style={{ height: Math.max(2, v[k] / mxPg * 200), background: c }}><b>{v[k]}</b></div>)}</div>
@@ -422,12 +437,12 @@ function slideProyek(P, dari) {
     <div className="pz-funnel">{[['Lead masuk', FN.masuk, 'lead periode ini'], ['Dipegang sales', FN.dioper, `${persen(FN.dioper || 0, FN.masuk || 0)}% dari lead masuk`], ['Ada janji temu', FN.janji, `${persen(FN.janji || 0, FN.masuk || 0)}% dari lead masuk`],
       ['Kunjungan (visitor)', kunjungan, 'walk in, janji temu & transaksi'], ['Reserved / Booking', trxP.length, `${persen(trxP.length, kunjungan)}% dari kunjungan`], ['Booking berjalan', trxP.filter(r => r.status === 'Booking').length, `${persen(trxP.filter(r => r.status === 'Booking').length, trxP.length)}% dari Reserved/Booking`]].map(([l, v, ket]) =>
       <div key={l} className="f"><span>{l}</span><b>{v || 0}</b><em>{ket}</em></div>)}</div>
-    <div className="pz-sub" style={{ fontSize: 12 }}>Periode {fmtDate(dari)} – hari ini. Lead masuk & janji temu dihitung per lead (sekali, di bulan pertama janjinya). Kunjungan = semua visitor (walk in, janji temu, datang tanpa janji, dan saat Reserved/Booking) — sama dengan slide Lead &amp; visitor. Reserved/Booking = transaksi pada periode; tanggal transaksi dihitung sebagai tanggal kunjungan. Jumlah per bulan = angka di bawahnya.</div></>) });
+    <div className="pz-sub" style={{ fontSize: 12 }}>Periode {fmtDate(dari)} – {kiniP ? 'hari ini' : fmtDate(sampai)}. Lead masuk & janji temu dihitung per lead (sekali, di bulan pertama janjinya). Kunjungan = semua visitor (walk in, janji temu, datang tanpa janji, dan saat Reserved/Booking) — sama dengan slide Lead &amp; visitor. Reserved/Booking = transaksi pada periode; tanggal transaksi dihitung sebagai tanggal kunjungan. Jumlah per bulan = angka di bawahnya.</div></>) });
 
   // 5c · Kunjungan yang menjadi Reserved / Booking (asumsi: setiap transaksi = kunjungan pada tanggal transaksinya)
   const warnaS = { Batal: R, Booking: G, Reserved: '#8A5F14' };
   out.push({ judul: 'Visitor → Reserved/Booking', isi: L('5 · Lead & visitor', '5.3', <>
-    <h2><T k={KT('visitor.judul')}>{kunjungan} kunjungan sejak {fmtDate(dari)}; {trxP.length} di antaranya menjadi Reserved / Booking ({persen(trxP.length, kunjungan)}%)</T></h2>
+    <h2><T k={KT('visitor.judul')}>{kunjungan} kunjungan {sj}; {trxP.length} di antaranya menjadi Reserved / Booking ({persen(trxP.length, kunjungan)}%)</T></h2>
     <div className="pz-k4"><Kartu l="Walk in" v={V.walkin || 0} s={(V.perInfo || []).slice(0, 2).map(([k, n]) => `${k} ${n}`).join(' · ') || 'datang langsung'} /><Kartu l="Janji temu & tanpa janji" v={(V.janji || 0) + (V.tanpaJanji || 0)} s={`${V.janji || 0} sesuai janji${V.agent ? ` · ${V.agent} kunjungan agent` : ''} · ${V.tanpaJanji || 0} tanpa janji`} />
       <Kartu l="Saat Reserved / Booking" v={V.trx || 0} s="kunjungan yang langsung bertransaksi" /><Kartu cls="emas" l="Kunjungan → Reserved/Booking" v={`${trxP.length} / ${kunjungan}`} s={`${trxP.filter(r => r.status !== 'Batal').length} masih berjalan · ${trxP.filter(r => r.status === 'Batal').length} batal`} /></div>
     <table className="pz-tb s"><colgroup><col style={{ width: '20%' }} /><col style={{ width: '19%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '14%' }} /><col /></colgroup>
@@ -593,7 +608,7 @@ function slideProyek(P, dari) {
         {bookSejak.length > 7 && <span className="pz-sub" style={{ fontSize: 12 }}>+{bookSejak.length - 7} Booking lainnya</span>}</div>
       <div className="pz-col" style={{ flex: 1 }}><div className="pz-k4" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <Kartu l={promo.mulai ? 'Lead per bulan sejak promo' : 'Lead per bulan'} v={f1(leadSej)} s={promo.mulai ? `sebelum promo ${f1(leadSeb)} per bulan` : `tahun ${tahunIni}`} />
-        <Kartu l={`Lead masuk sejak ${fmtDate(dari)}`} v={Ld.masuk || 0} s={`${Ld.booking || 0} sudah Booking`} />
+        <Kartu l={`Lead masuk ${sj}`} v={Ld.masuk || 0} s={`${Ld.booking || 0} sudah Booking`} />
         <Kartu cls="emas" l="Walk in media offline" v={V.offline || 0} s={(V.perInfo || []).filter(([k]) => /banner|spanduk|billboard|baliho|brosur|pameran|event|lewat|papan/i.test(k)).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(' · ') || `sejak ${fmtDate(dari)}`} />
         <Kartu l={promo.mulai ? 'Booking sejak promo' : `Booking ${tahunIni}`} v={bookSejak.length} s={`${rpM(bookSejak.reduce((a, r) => a + (Number(r.harga) || 0), 0))}`} /></div>
         <div className="pz-ins"><T k={KT("catatan4")}>{(V.offline || 0) >= (V.janji || 0) ? <>Media offline menghasilkan kunjungan terbanyak — hadiah promo paling efektif dipakai sebagai <b>alasan datang ke lokasi</b>.</> : <>Janji temu menjadi sumber kunjungan utama — promo dipakai sebagai <b>undangan kunjungan weekend</b> untuk lead Warm/Hot.</>}</T></div></div></div></>) });
@@ -680,7 +695,7 @@ function slideProyek(P, dari) {
         <Kartu l="Booking dari marketing" v={TT.booking} s={`${rpM(TT.nilai)}${MK.bookingNonMkt ? ` · +${MK.bookingNonMkt} Booking non-marketing` : ''}`} />
         <Kartu cls="emas" l={bB ? `Biaya sejak ${sejakBiaya}` : 'Biaya marketing'} v={rpM(TT.biaya)} s={bB ? `per lead ${rpK(bagi(TT.biaya, TT.leadB))} · per lead berkualitas ${rpK(bagi(TT.biaya, TT.l2B))} · per Booking ${rpK(bagi(TT.biaya, TT.bookingB))}` : 'belum ada biaya iklan yang tercatat'} /></div>
       <table className="pz-tb s cmp pz-rapat" style={rapat ? { fontSize: 11.5 } : undefined}><thead><tr><th>Bulan</th><th>Promo berjalan</th><th>Biaya</th><th>Lead</th><th>Berkualitas</th><th>Datang</th><th>Booking</th><th>Per lead</th><th>Per lead berkualitas</th><th>Per Booking</th></tr></thead>
-        <tbody>{BL.map(b => <tr key={b.bulan}><td className="kiri"><b>{b.label || namaB(b.bulan)}</b>{!b.label && b.bulan === hariIni().slice(0, 7) ? <span className="pz-th2">s.d. {tglPendek(MK.sampai)}</span> : null}</td><td className="kiri">{b.promoL || promoB(b.bulan)}</td>
+        <tbody>{BL.map(b => <tr key={b.bulan}><td className="kiri"><b>{b.label || namaB(b.bulan)}</b>{!b.label && b.bulan === MK.sampai.slice(0, 7) && MK.sampai.slice(8, 10) !== String(new Date(Date.UTC(Number(MK.sampai.slice(0, 4)), Number(MK.sampai.slice(5, 7)), 0)).getUTCDate()) ? <span className="pz-th2">s.d. {tglPendek(MK.sampai)}</span> : null}</td><td className="kiri">{b.promoL || promoB(b.bulan)}</td>
           <td>{b.biaya ? rpK(b.biaya) : <span className="pz-sub" style={{ fontSize: 10.5 }}>belum tercatat</span>}</td><td>{b.lead}</td><td>{b.l2} <span className="pz-sub" style={{ fontSize: 10.5 }}>({persen(b.l2, b.lead)}%)</span></td><td>{b.datang}</td><td><b>{b.booking}</b></td>
           <td>{b.biaya ? rpK(bagi(b.biaya, b.lead)) : '—'}</td><td style={cpqlB[0]?.b === b && BL.length > 1 ? { color: G, fontWeight: 700 } : undefined}>{b.biaya ? rpK(bagi(b.biaya, b.l2)) : '—'}</td><td>{b.biaya && b.booking ? rpK(b.biaya / b.booking) : '—'}</td></tr>)}
           <tr className="t"><td className="kiri">Total</td><td /><td>{rpK(TT.biaya)}</td><td>{TT.lead}</td><td>{TT.l2}</td><td>{TT.datang}</td><td>{TT.booking}</td><td>{rpK(bagi(TT.biaya, TT.leadB))}</td><td>{rpK(bagi(TT.biaya, TT.l2B))}</td><td>{rpK(bagi(TT.biaya, TT.bookingB))}</td></tr></tbody></table>
@@ -1267,14 +1282,14 @@ function slideProyek(P, dari) {
         <thead><tr><th>Aspek</th><th>Sekarang</th><th>Dengan WA satu nomor + AI Asisten</th></tr></thead>
         <tbody>{bandingan.map(([a, b, c]) => <tr key={a}><td className="kiri"><b>{a}</b></td><td className="kiri" style={{ color: '#8A3B26' }}><T k={KT('banding.' + a + '.sekarang')}>{b}</T></td><td className="kiri" style={{ color: '#1E5B45' }}><T k={KT('banding.' + a + '.nanti')}>{c}</T></td></tr>)}</tbody></table></div>
       <div className="pz-col" style={{ flex: 1 }}>
-        <Kartu cls="emas" l="Potensi lead aktif tambahan" v={tambahAktif ? `+${tambahAktif}` : '—'} s={`bila tanggapan lead naik dari ${resp}% ke 50% (${Ld.dioper || 0} lead dioper sejak ${fmtDate(dari)})`} />
+        <Kartu cls="emas" l="Potensi lead aktif tambahan" v={tambahAktif ? `+${tambahAktif}` : '—'} s={`bila tanggapan lead naik dari ${resp}% ke 50% (${Ld.dioper || 0} lead dioper ${sj})`} />
         <Kartu l="Lead di luar jam kerja" v={Ld.luarJam?.dari ? `${pLuar}%` : '—'} s="dilayani AI tanpa menunggu sales" />
         <div className="pz-ins" style={{ fontSize: 13 }}><T k={KT("catatan5")}><b>Yang dibutuhkan:</b> aktivasi WhatsApp Cloud API di nomor official, biaya percakapan sesuai tarif Meta &amp; pemakaian AI, dan kebijakan sales membalas lead digital dari Inbox WhatsApp CRM.</T></div></div></div></>) });
 
   // 9 · Estimasi biaya WhatsApp resmi + AI Asisten (volume dari data project ini, tarif dari lib/presentasi.js)
   const TF = TARIF;
   const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
-  const blnPeriode = Math.max(0.5, (selisih(hariIni(), dari) + 1) / 30.44);
+  const blnPeriode = Math.max(0.5, (selisih(sampai, dari) + 1) / 30.44);
   const leadBlnB = Math.max(1, Math.round(promo.mulai ? leadSej : (Ld.masuk || 0) / blnPeriode));
   const janjiBln = Math.round(((V.janji || 0) + (V.tanpaJanji || 0)) / blnPeriode) || Math.round(leadBlnB * 0.1);
   const aiBalas = biayaAiPerBalasan(TF);

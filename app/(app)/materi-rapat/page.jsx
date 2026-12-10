@@ -37,6 +37,20 @@ export default function PresentasiRakorPage() {
   const [edit, setEdit] = useState(false);     // mode edit kalimat
   const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan }
   const [muat, setMuat] = useState(0);         // pemicu muat ulang (setelah edit / perbarui angka)
+  // 🎯 Target penjualan tahun depan (unit Booking bersih) per project — kosongkan untuk kembali ke usulan otomatis
+  async function aturTarget() {
+    const T = data?.target; if (!T) return;
+    const daftar = [['BIO DISTRICT', 'Bio District', T.bio], ['PERMAI INDAH', 'Permai Indah', T.pm]];
+    try {
+      let ubah = 0;
+      for (const [p, nama, kini] of daftar) {
+        const v = window.prompt(`Target penjualan ${T.tahun} — ${nama} (unit Booking bersih setahun).\nKosongkan untuk kembali ke usulan otomatis.`, String(kini));
+        if (v == null) continue;
+        await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'target', f, tahun: T.tahun, project: p, unit: v.trim() }) }); ubah++;
+      }
+      if (ubah) { toast('Target tersimpan — menghitung ulang…'); setMuat(x => x + 1); }
+    } catch (e) { toast(e.message); }
+  }
   const panggung = useRef(null);
   const materi = MATERI.find(x => x.id === f) || MATERI[0];
 
@@ -116,6 +130,7 @@ export default function PresentasiRakorPage() {
       <div className="pz-aksi">
         {MATERI.length > 1 && <select value={f} onChange={e => setF(e.target.value)}>{MATERI.map(m => <option key={m.id} value={m.id}>{m.judul}</option>)}</select>}
         <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
+        <button className="sort-btn" disabled={!data?.target} onClick={aturTarget} title="Target penjualan tahun depan per project — dasar hitung target lead Rakor & target bulanan Report Marketing">🎯 Target {data?.target ? `${data.target.tahun}: Bio ${data.target.bio} · Permai ${data.target.pm}` : ''}</button>
         <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
         {materi?.demo && <a className="sort-btn" href={materi.demo.href} target="_blank" rel="noopener">🏡 {materi.demo.label}</a>}
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>

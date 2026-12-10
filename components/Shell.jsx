@@ -20,7 +20,7 @@ const MENUS = [
   { href: '/leads', ico: '☰', label: 'Database Lead', roles: ['manager', 'ceo', 'markom', 'sales'] },
 
   { href: '/booking', ico: '✓', label: 'Booking', roles: ['manager', 'ceo', 'admin', 'markom'] },
-  { href: '/flashsale-kelola', ico: '🏡', label: 'Bio Explorer', roles: ['manager', 'ceo', 'sales', 'markom'], khusus: 'flashsale' }, // link per akun, pendaftar & pengajuan booking Bio Explorer (/bio)
+  { href: '/flashsale-kelola', ico: '🏡', label: 'Aplikasi Bio', roles: ['manager', 'ceo', 'sales', 'markom'], khusus: 'flashsale' }, // link per akun, pendaftar & pengajuan booking Aplikasi Bio District (/bio)
   { href: '/distribusi', ico: '⚡', label: 'Distribusi Lead', roles: ['manager', 'ceo', 'sales'] },
   { href: '/janjian', ico: '📅', label: 'Janjian & Visitor', roles: ['manager', 'ceo', 'sales', 'markom'] },
   { href: '/kepatuhan-fu', ico: '⏱', label: 'Kepatuhan FU', roles: ['manager', 'ceo'] },
@@ -30,7 +30,8 @@ const MENUS = [
   { href: '/wa-inbox', ico: '💬', label: 'Inbox WhatsApp', roles: ['manager', 'markom'] }, // Marcom membalas dari nomor official; Manager untuk kontrol
   { href: '/collection', ico: '💰', label: 'Collection & KPR', roles: ['manager', 'ceo', 'collection'] },
   { href: '/kpr-proses', ico: '🏦', label: 'Proses KPR', roles: ['manager', 'ceo', 'sales', 'collection'] },
-  { href: '/laporan-bulanan', ico: '🗓', label: 'Laporan Bulanan', roles: ['manager'], khusus: 'presentasi' }, // kinerja sales & marketing per project + prospek closing — khusus akun Andriawan
+  { href: '/report-sales', ico: '🗓', label: 'Report Sales', roles: ['manager'], khusus: 'presentasi' }, // kinerja sales, transaksi, prospek closing & target per project + periode — khusus akun Andriawan
+  { href: '/report-marketing', ico: '📈', label: 'Report Marketing', roles: ['manager'], khusus: 'presentasi' }, // iklan, organik, kanal, campaign, audiens, Google, website per project + periode — sementara khusus akun Andriawan
   { href: '/report', ico: '▤', label: 'Report', roles: ['manager', 'ceo', 'markom', 'sales'] }, // Marcom: Leads ke Sales & Data Excel · Sales: Leads ke Sales (lead miliknya)
   { href: '/marcom', ico: '📊', label: 'Analisa Marcom', roles: ['manager', 'ceo', 'markom'] },
   { href: '/digital', ico: '🚀', label: 'Digital Marketing', roles: ['manager'], khusus: 'digital' }, // sementara khusus akun Andriawan
@@ -53,7 +54,7 @@ const GRUP = [
   ['Produk', ['/stock', '/price-list', '/kpr']],
   ['Collection & KPR', ['/collection', '/kpr-proses']],
   ['Marketing', ['/marcom', '/digital', '/wa-inbox', '/ai-asisten']],
-  ['Laporan', ['/laporan-bulanan', '/report', '/presentasi', '/materi-rapat', '/dashboard']],
+  ['Laporan', ['/report-sales', '/report-marketing', '/report', '/presentasi', '/materi-rapat', '/dashboard']],
   ['Pengaturan', ['/settings', '/users', '/log']],
 ];
 // Menu yang tetap di luar kelompok (laptop) & 4 tombol bar bawah (HP) per peran
@@ -182,7 +183,7 @@ export default function Shell({ user, children }) {
 
   useEffect(() => {
     if (path.startsWith('/followup')) { router.replace('/leads'); return; }
-    if ((path.startsWith('/presentasi') || path.startsWith('/materi-rapat') || path.startsWith('/laporan-bulanan')) && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
+    if ((path.startsWith('/presentasi') || path.startsWith('/materi-rapat') || path.startsWith('/laporan-bulanan') || path.startsWith('/report-sales') || path.startsWith('/report-marketing')) && !bolehPresentasi(user)) { router.replace('/beranda'); return; }
     if (path.startsWith('/digital') && !bolehDigital(user)) { router.replace('/beranda'); return; }
     if (user.role === 'sales' && !path.startsWith('/beranda') && !path.startsWith('/report') && !path.startsWith('/janjian') && !path.startsWith('/form') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/leads') && !path.startsWith('/kegiatan') && !path.startsWith('/distribusi')) router.replace('/beranda');
     if (user.role === 'admin' && !path.startsWith('/dashboard') && !path.startsWith('/booking') && !path.startsWith('/stock') && !path.startsWith('/price-list') && !path.startsWith('/kpr') && !path.startsWith('/kegiatan')) router.replace('/dashboard');
