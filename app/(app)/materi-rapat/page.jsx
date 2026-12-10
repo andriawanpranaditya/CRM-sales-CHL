@@ -5,6 +5,7 @@ import { pasSlideNanti } from '@/components/pasSlide';
 import Toast, { toast } from '@/components/Toast';
 import { api } from '@/components/util';
 import { MATERI, bolehMateri } from '@/lib/materi-rapat';
+import { KELAS_TEMA_BIO, CSS_TEMA_BIO, htmlTemaBio } from '@/lib/tema-bio';
 
 // ===== Presentasi Rakor (menu Laporan) — sistemnya sama dengan Presentasi Project =====
 // Angka di slide dihitung otomatis dari data CRM setiap kali dibuka · ✎ Edit kalimat (klik teks bergaris putus-putus) · sembunyikan slide ·
@@ -25,11 +26,15 @@ const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) f
 const hariIni = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
 // Isi slide dipasang lewat ref supaya editan "bagian mana pun" (alamat posisi) bisa diterapkan setiap kali slide dirender
-function Slide({ s, diam, edit, teks }) {
+// tema 'bio' = gaya Bio Premier (lib/tema-bio): hanya tampilan & foto latar yang berganti, isi dan editan tetap sama
+function Slide({ s, diam, edit, teks, tema }) {
   const ref = useRef(null);
-  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); pasSlideNanti(el); }, [s.html, s.id, teks]);
-  return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = tema === 'bio' ? htmlTemaBio(s.id, s.html) : s.html; terapkanUbah(el, s.id, teks); pasSlideNanti(el); }, [s.html, s.id, teks, tema]);
+  return <div ref={ref} className={'rk' + (tema === 'bio' ? ' ' + KELAS_TEMA_BIO : '') + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
 }
+// Gaya slide per materi, tersimpan di perangkat ini (bawaan: Bio Premier)
+const kunciTema = f => 'rakor_tema_' + f;
+function bacaTema(f) { try { return localStorage.getItem(kunciTema(f)) || 'bio'; } catch { return 'bio'; } }
 
 export default function PresentasiRakorPage() {
   const [me, setMe] = useState(null);
@@ -45,6 +50,9 @@ export default function PresentasiRakorPage() {
   const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan } — catatan pembicara
   const [pilih, setPilih] = useState(null);     // bagian slide yang diklik di mode edit { el, root, slideId }
   const [muat, setMuat] = useState(0);         // pemicu muat ulang (setelah edit / perbarui angka)
+  const [tema, setTema] = useState('bio');
+  useEffect(() => { setTema(bacaTema(f)); }, [f]);
+  const gantiTema = v => { setTema(v); try { localStorage.setItem(kunciTema(f), v); } catch {} };
   // 🎯 Target penjualan tahun depan (unit Booking bersih) per project — kosongkan untuk kembali ke usulan otomatis
   async function aturTarget() {
     const T = data?.target; if (!T) return;
@@ -135,11 +143,13 @@ export default function PresentasiRakorPage() {
   const s = slides[ke];
   return (<>
     <Toast />
-    <style>{FONT + (data?.css || '') + CSS_UBAH}</style>
+    <style>{FONT + (data?.css || '') + CSS_TEMA_BIO + CSS_UBAH}</style>
     <div className="page-head pz-head"><div><h1>Presentasi Rakor</h1>
       <div className="sub">{data?.per ? `Angka otomatis dari data CRM per ${data.per}` : 'Angka otomatis dari data CRM'} · panah ← → untuk pindah, F untuk layar penuh</div></div>
       <div className="pz-aksi">
         {MATERI.length > 1 && <select value={f} onChange={e => setF(e.target.value)}>{MATERI.map(m => <option key={m.id} value={m.id}>{m.judul}</option>)}</select>}
+        <select value={tema} onChange={e => gantiTema(e.target.value)} title="Gaya tampilan slide (isi tetap sama)">
+          <option value="bio">🎨 Gaya: Bio Premier</option><option value="standar">🎨 Gaya: Standar</option></select>
         <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
         <button className="sort-btn" disabled={!data?.target} onClick={aturTarget} title="Target penjualan tahun depan per project — dasar hitung target lead Rakor & target bulanan Report Marketing">🎯 Target {data?.target ? `${data.target.tahun}: Bio ${data.target.bio} · Permai ${data.target.pm}` : ''}</button>
         <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
@@ -154,7 +164,7 @@ export default function PresentasiRakorPage() {
         <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
       <div style={{ minWidth: 0 }}>
         <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
-          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} />}</div>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} tema={tema} />}</div>
           {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
         </div>
         <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
@@ -163,7 +173,7 @@ export default function PresentasiRakorPage() {
           {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
           <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
       </div></div>}
-    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} />)}</div>}
+    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} tema={tema} />)}</div>}
     {pilih && <PanelUbah key={pilih.el ? 'p' : ''} pilih={pilih} teks={data?.teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
       <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
