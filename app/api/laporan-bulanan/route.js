@@ -98,7 +98,7 @@ export async function POST(req) {
     return Response.json({ ok: true, sembunyi: semua[b.project] });
   }
   const per = String(b.periode || b.bulan || '');
-  if (b.aksi === 'teks' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.k && /^([\w-]+\.(\d+|catatan)|[\w-]{1,80}@\d{1,3}(\.\d{1,3}){0,24}(#(tambah|kol\d{1,2}))?)$/.test(String(b.k))) {
+  if (b.aksi === 'teks' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.k && /^([\w-]+\.(\d+|catatan)|[\w-]{1,80}@(\d{1,3}|~[\w-]{1,40})(\.(\d{1,3}|~[\w-]{1,40})){0,24}(#(tambah|kolbaru|kol\d{1,2}))?)$/.test(String(b.k))) {
     const semua = { ...(await ambil(sql, 'lapbul_teks', {})) };
     const kl = kunciLap(per, b.project);
     const isi = { ...(semua[kl] || {}) };

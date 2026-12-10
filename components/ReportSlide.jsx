@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
+import { PanelUbah, terapkanUbah, pilihElemen, alamatLamaKeBaru, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
 import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -58,9 +58,11 @@ const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) f
 .rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
 
 // Isi slide dipasang lewat ref supaya editan "bagian mana pun" (alamat posisi) bisa diterapkan setiap kali slide dirender
-function Slide({ s, diam, edit, teks }) {
+function Slide({ s, diam, edit, teks, migrasi }) {
   const ref = useRef(null);
-  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); }, [s.html, s.id, teks]);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html;
+    const lama = migrasi ? alamatLamaKeBaru(el, s.id, teks) : []; // editan lama (alamat urutan baris prospek) → alamat kode lead
+    terapkanUbah(el, s.id, teks); if (lama.length) migrasi(lama); }, [s.html, s.id, teks]); // eslint-disable-line
   return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
 }
 
@@ -137,6 +139,19 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
     try { await api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'teks', periode: data.periodeTeks, project: data.project, k, teks: isi }) });
       setSunting(null); setPilih(null); setMuat(x => x + 1); toast(isi == null ? 'Dikembalikan ke otomatis' : isi === HAPUS ? 'Dihapus dari slide' : 'Tersimpan'); }
     catch (e) { toast(e.message); }
+  }
+  // Sekali jalan: editan baris prospek yang tersimpan dengan alamat urutan dipindah ke alamat kode lead (tidak bergeser bila urutan berubah)
+  const sudahPindah = useRef(new Set());
+  async function pindahkanLama(daftar) {
+    const baru = daftar.filter(([k]) => !sudahPindah.current.has(k)); if (!baru.length || !data) return;
+    baru.forEach(([k]) => sudahPindah.current.add(k));
+    try {
+      for (const [lama, kBaru, v] of baru) {
+        const kirim = (k, t) => api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'teks', periode: data.periodeTeks, project: data.project, k, teks: t }) });
+        await kirim(kBaru, v); await kirim(lama, null);
+      }
+      setMuat(x => x + 1);
+    } catch (e) { console.error('pindah editan lama', e); }
   }
   function klikSlide(e) {
     if (edit && !document.fullscreenElement) {
@@ -224,7 +239,7 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
         <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
       <div style={{ minWidth: 0 }}>
         <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
-          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id + muat} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} />}</div>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id + muat} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} migrasi={pindahkanLama} />}</div>
           {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
         </div>
         <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
