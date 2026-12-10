@@ -59,6 +59,16 @@ let sibuk = 0; const pendengar = new Set();
 const umumkan = () => pendengar.forEach(f => { try { f(sibuk); } catch {} });
 export function onSibuk(fn) { pendengar.add(fn); fn(sibuk); return () => pendengar.delete(fn); }
 
+// GET bersama untuk data yang di-polling beberapa komponen sekaligus (lonceng desktop + HP, badge menu):
+// satu permintaan untuk semuanya; hasil dipakai ulang selama `ttl` ms. paksa = selalu ambil baru.
+const _bersama = {};
+export function apiBersama(url, { ttl = 15000, paksa = false } = {}) {
+  const c = _bersama[url] || (_bersama[url] = {});
+  if (c.jalan) return c.jalan;
+  if (!paksa && c.data && Date.now() - c.t < ttl) return Promise.resolve(c.data);
+  c.jalan = apiInti(url).then(d => { c.data = d; c.t = Date.now(); return d; }).finally(() => { c.jalan = null; });
+  return c.jalan;
+}
 export async function api(url, opts) {
   if (opts && opts.silent) { const { silent, ...o } = opts; return apiInti(url, Object.keys(o).length ? o : undefined); }
   sibuk++; umumkan();

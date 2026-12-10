@@ -201,8 +201,9 @@ async function targetBooking(sql) {
   try { const r = await sql`SELECT items FROM settings WHERE key = 'target_booking'`; const n = Number(r[0]?.items?.n); return Number.isFinite(n) ? n : 2; } catch { return 2; }
 }
 // ===== Rapor tim: semua akun aktif berperan Sales (sales in-house yang punya login), dihitung dengan aturan yang sama =====
+let kolomRapor = false; // ALTER cukup sekali per instance (beranda di-refresh tiap 30 detik)
 async function raporTim(sql, { pp, hariIni }) {
-  try { await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS rapor boolean DEFAULT true`; } catch {}
+  if (!kolomRapor) { try { await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS rapor boolean DEFAULT true`; kolomRapor = true; } catch {} }
   // Hanya sales in-house: akun Sales aktif yang tidak dikeluarkan dari rapor (agent / akun uji dimatikan Manager di menu Pengguna)
   const semuaSales = await sql`SELECT name, username, projects, COALESCE(wa, '') AS wa FROM users WHERE role = 'sales' AND active = true AND COALESCE(rapor, true) = true AND COALESCE(lead_agent, false) = false ORDER BY name`
     .catch(() => sql`SELECT name, username, null AS projects, '' AS wa FROM users WHERE role = 'sales' AND active = true ORDER BY name`);

@@ -35,8 +35,12 @@ async function siapkanL2(sql) {
         IF NEW.status IN ('Warm','Hot','Appointment','Site Visit','Booking','Closing') AND NEW.l2_at IS NULL THEN NEW.l2_at := now(); END IF;
         RETURN NEW;
       END $$ LANGUAGE plpgsql`;
-    await sql`DROP TRIGGER IF EXISTS trg_mi_l2_at ON leads`;
-    await sql`CREATE TRIGGER trg_mi_l2_at BEFORE INSERT OR UPDATE ON leads FOR EACH ROW EXECUTE FUNCTION mi_set_l2_at()`;
+    // Trigger dibuat ulang hanya bila belum ada (DROP/CREATE tiap server baru menyala mengunci tabel leads)
+    const adaTrigger = await sql`SELECT 1 FROM pg_trigger WHERE tgname = 'trg_mi_l2_at' AND NOT tgisinternal LIMIT 1`.catch(() => []);
+    if (!adaTrigger.length) {
+      await sql`DROP TRIGGER IF EXISTS trg_mi_l2_at ON leads`;
+      await sql`CREATE TRIGGER trg_mi_l2_at BEFORE INSERT OR UPDATE ON leads FOR EACH ROW EXECUTE FUNCTION mi_set_l2_at()`;
+    }
   } catch (e) { console.error('l2_at trigger', e); }
   try {
     await sql`UPDATE leads SET l2_at = COALESCE(updated_at, now())

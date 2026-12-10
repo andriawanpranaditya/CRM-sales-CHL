@@ -11,7 +11,10 @@ export const dynamic = 'force-dynamic';
 
 // ===== Laporan Penjualan: perjalanan tiap konsumen/unit dari Reserved → Booking / Batal, cara bayar, dan update status terakhir =====
 // Kolom tambahan transaksi untuk laporan penjualan (diisi saat impor buku penjualan resmi)
+// Cukup sekali per instance server (dulu 9 ALTER TABLE berurutan di SETIAP permintaan → lambat & mengunci tabel transaksi)
+let kolomSiap = false;
 async function siapkanKolomPenjualan(sql) {
+  if (kolomSiap) return;
   for (const q of [
     sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS no_kontrak text`, sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS skema text`,
     sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS cicilan integer`, sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS harga_cash numeric`,
@@ -19,6 +22,7 @@ async function siapkanKolomPenjualan(sql) {
     sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS dana_refund numeric`, sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS batal_refund boolean`,
     sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS ganti_kontrak boolean`,
   ]) { try { await q; } catch {} }
+  kolomSiap = true;
 }
 const tglOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 const tglStr = t => (t instanceof Date ? t.toISOString() : String(t || '')).slice(0, 10);

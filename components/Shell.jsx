@@ -10,6 +10,7 @@ import LeadMasuk from '@/components/LeadMasuk';
 import KartuTabelHP from '@/components/KartuTabelHP';
 import BusyIndicator from '@/components/BusyIndicator';
 import IkonMenu from '@/components/IkonMenu';
+import { apiBersama } from '@/components/util';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -146,7 +147,7 @@ export default function Shell({ user, children }) {
   const [badge, setBadge] = useState({});
   useEffect(() => {
     if (user.role !== 'manager') return;
-    const muat = () => { if (document.visibilityState === 'visible') fetch('/api/notif-baru').then(r => r.ok ? r.json() : null).then(d => d && setBadge({ '/kunjungan-agent': (d.agent || []).length, '/other-sales': (d.other || []).length + (d.pengirim || []).filter(x => x.tipe === 'other').length })).catch(() => {}); };
+    const muat = () => { if (document.visibilityState === 'visible') apiBersama('/api/notif-baru').then(d => d && setBadge({ '/kunjungan-agent': (d.agent || []).length, '/other-sales': (d.other || []).length + (d.pengirim || []).filter(x => x.tipe === 'other').length })).catch(() => {}); };
     muat(); const t = setInterval(muat, 60000); return () => clearInterval(t);
   }, [user.role]);
   // Menu Flash Sale: sebelum dibuka ke tim hanya untuk Head of Sales & Marketing (dibuka dari Pengaturan di menu itu)

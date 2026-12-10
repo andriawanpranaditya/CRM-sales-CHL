@@ -52,6 +52,7 @@ export async function POST(req) {
   return Response.json({ ok: true, teks: isi });
 }
 
+let kolomLeadSiap = false; // ALTER cukup sekali per instance
 export async function GET(req) {
   const { user, err } = await requireUser(['manager']); if (err) return err;
   if (!bolehPresentasi(user)) return Response.json({ error: 'Menu ini khusus akun Head of Sales & Marketing' }, { status: 403 });
@@ -68,7 +69,7 @@ export async function GET(req) {
   const awalTahun = dari < today.slice(0, 4) + '-01-01' ? dari : today.slice(0, 4) + '-01-01';
   await siapkanJanjian(sql);
 
-  try { await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS usia text`; await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS domisili text`; } catch {}
+  if (!kolomLeadSiap) { try { await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS usia text`; await sql`ALTER TABLE leads ADD COLUMN IF NOT EXISTS domisili text`; kolomLeadSiap = true; } catch {} }
   const leads = await sql`SELECT l.lead_code, l.tgl::text AS tgl, l.created_at, l.status, l.sales, l.sumber, l.walkin_info, l.campaign, u.role AS creator_role,
       ((COALESCE(l.domisili, '') <> '')::int + (COALESCE(l.budget, 0) > 0)::int + (COALESCE(l.bayar, '') <> '')::int + (COALESCE(l.usia, '') <> '')::int + (COALESCE(l.tujuan, '') <> '')::int) AS nkual
     , l.nama, l.created_by FROM leads l LEFT JOIN users u ON u.username = l.created_by

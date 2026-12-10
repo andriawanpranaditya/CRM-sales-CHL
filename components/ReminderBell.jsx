@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { api, fmtDate, bukaWA } from '@/components/util';
+import { api, apiBersama, fmtDate, bukaWA } from '@/components/util';
 
 // Suara "ding" dua nada dibuat langsung oleh browser (tanpa file audio)
 function playChime() {
@@ -34,7 +34,7 @@ export default function ReminderBell({ user }) {
   async function cekBaru(awal = false) {
     if (user?.role !== 'manager') return;
     try {
-      const d = await api('/api/notif-baru', { silent: true });
+      const d = await apiBersama('/api/notif-baru');
       let dibaca = 0; try { dibaca = Number(localStorage.getItem(kunciDibaca) || 0); } catch {}
       if (!dibaca && awal) { dibaca = Math.max(0, ...d.trx.map(x => x.id)); try { localStorage.setItem(kunciDibaca, String(dibaca)); } catch {} }
       const trxBaru = d.trx.filter(x => x.id > dibaca);
@@ -55,13 +55,13 @@ export default function ReminderBell({ user }) {
         }
         return { trx: trxBaru, agent: d.agent, pengirim: d.pengirim || [], belumDibaca: trxBaru.length };
       });
-      if (agentBaru.length && !awal) load();
+      if (agentBaru.length && !awal) load(true);
     } catch {}
   }
 
-  async function load() {
+  async function load(paksa = false) {
     try {
-      const d = await api('/api/reminders', { silent: true });
+      const d = await apiBersama('/api/reminders', { ttl: 30000, paksa });
       setData(d); dataRef.current = d;
       // Notifikasi browser (sekali per hari per perangkat, bila diizinkan)
       if (d.total > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted' && !notified.current) {
