@@ -47,7 +47,7 @@ export async function POST(req) {
   }
   if (b.aksi !== 'teks' || !b.k || String(b.k).length > 200) return Response.json({ error: 'Permintaan tidak dikenal' }, { status: 400 });
   const isi = { ...(await ambilTeks(sql)) };
-  if (b.teks == null || !String(b.teks).trim()) delete isi[b.k]; else isi[b.k] = String(b.teks).slice(0, 2000);
+  if (b.teks == null || !String(b.teks).trim()) delete isi[b.k]; else isi[b.k] = String(b.teks).slice(0, 6000);
   await sql`INSERT INTO settings (key, items) VALUES ('presentasi_teks', ${JSON.stringify(isi)}) ON CONFLICT (key) DO UPDATE SET items = ${JSON.stringify(isi)}`;
   return Response.json({ ok: true, teks: isi });
 }
