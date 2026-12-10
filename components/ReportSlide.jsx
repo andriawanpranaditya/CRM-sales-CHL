@@ -233,6 +233,8 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
     {edit && <div className="pz-edbar">✎ Mode edit — klik bagian mana pun di slide (kalimat, angka, tabel, kartu, grafik) untuk mengubah atau menghapusnya — pakai ⬆ Bagian lebih besar untuk memilih kartu/tabel/grafik utuh. Yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi. Yang tidak diubah tetap otomatis dari CRM; yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {data ? labelPeriode(data.dari, data.sampai) : ''}.</div>}
+    {edit && data?.dihapusDaftar?.length > 0 && <div className="pz-edbar" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>Prospek yang dihapus dari daftar (klik untuk mengembalikan):
+      {data.dihapusDaftar.map(x => <button key={x.k} className="sort-btn" style={{ padding: '2px 10px' }} onClick={() => simpanTeks(x.k, null)}>↺ {x.nama}{x.sales ? ` (${x.sales})` : ''}</button>)}</div>}
     {!data ? <div className="loading">Menyusun {judul} dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>

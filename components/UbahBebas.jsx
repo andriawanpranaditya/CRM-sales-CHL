@@ -13,6 +13,12 @@ import { useEffect, useState } from 'react';
 // Nilai: teks pengganti, atau HAPUS (disembunyikan di slide, presentasi & PDF; di mode edit tampil pudar dicoret).
 export const HAPUS = '[[hapus]]';
 export const slugSlide = id => String(id || '').replace(/[^\w-]+/g, '_').slice(0, 80);
+// Slide yang satu pembahasan (mis. daftar prospek 1/2, 2/2) punya data-grup: editan baris ber-id ("~…") memakai awalan grup,
+// jadi tetap menempel walau baris pindah halaman. Editan lain tetap per slide.
+const grupDari = root => root?.querySelector?.('[data-grup]')?.getAttribute('data-grup') || null;
+// Pola awalan grup: "prospek@" dan awalan lama per halaman "prospek-1@", "prospek-2@" …
+const polaGrup = root => { const g = grupDari(root); return g ? new RegExp('^' + slugSlide(g) + '(-\\d+)?@') : null; };
+const awalanKunci = (root, slideId, jalur) => slugSlide(jalur.includes('~') && grupDari(root) ? grupDari(root) : slideId);
 
 // Anak elemen tanpa baris tambahan — supaya alamat bagian asli tidak bergeser oleh baris yang ditambahkan
 const anakAsli = par => [...par.children].filter(c => !c.hasAttribute('data-tambahan') && !c.hasAttribute('data-kolbaru'));
@@ -26,13 +32,19 @@ export function alamat(root, el) {
 const cari = (root, jalur) => { let el = root; for (const r0 of jalur.split('.')) { el = !el ? null : r0[0] === '~' ? anakAsli(el).find(c => c.getAttribute('data-id') === r0.slice(1)) : anakAsli(el)[Number(r0)]; if (!el) return null; } return el; };
 // Alamat lama berbasis urutan yang melewati baris ber-data-id → alamat baru "~id" (dipakai untuk memindahkan editan lama)
 export function alamatLamaKeBaru(root, slideId, teks) {
-  const awal = slugSlide(slideId) + '@', out = [];
+  const awal = slugSlide(slideId) + '@', out = [], reGrup = polaGrup(root), g = grupDari(root);
   Object.entries(teks || {}).forEach(([k, v]) => {
-    if (!k.startsWith(awal)) return; const [jalur, akhir] = k.slice(awal.length).split('#');
-    if (jalur.includes('~')) return;
-    let el = root, ganti = false; const baru = [];
-    for (const r0 of jalur.split('.')) { el = el ? anakAsli(el)[Number(r0)] : null; if (!el) return; const id = el.getAttribute('data-id'); if (id) { ganti = true; baru.push('~' + id); } else baru.push(r0); }
-    if (ganti) out.push([k, awal + baru.join('.') + (akhir ? '#' + akhir : ''), v]);
+    let sisa = k.startsWith(awal) ? k.slice(awal.length) : null;
+    if (sisa == null && reGrup && !k.startsWith(slugSlide(g) + '@')) { const m = reGrup.exec(k); if (m && k.slice(m[0].length).split('#')[0].includes('~')) sisa = k.slice(m[0].length); }
+    if (sisa == null) return; const [jalur, akhir] = sisa.split('#');
+    let jalurBaru = jalur;
+    if (!jalur.includes('~')) {
+      let el = root, ganti = false; const baru = [];
+      for (const r0 of jalur.split('.')) { el = el ? anakAsli(el)[Number(r0)] : null; if (!el) return; const id = el.getAttribute('data-id'); if (id) { ganti = true; baru.push('~' + id); } else baru.push(r0); }
+      if (!ganti) return; jalurBaru = baru.join('.');
+    }
+    const kBaru = awalanKunci(root, slideId, jalurBaru) + '@' + jalurBaru + (akhir ? '#' + akhir : '');
+    if (kBaru !== k) out.push([k, kBaru, v]);
   });
   return out;
 }
@@ -44,8 +56,15 @@ const selAsli = tr => selBaris(tr).filter(c => !c.hasAttribute('data-kolbaru'));
 // Terapkan editan ke DOM slide yang baru dirender (urutan: ubah/hapus bagian → sembunyikan kolom → sisipkan baris tambahan)
 export function terapkanUbah(root, slideId, teks) {
   if (!root || !teks) return;
-  const awal = slugSlide(slideId) + '@';
-  const milik = Object.entries(teks).filter(([k]) => k.startsWith(awal)).map(([k, v]) => { const [jalur, akhir = ''] = k.slice(awal.length).split('#'); return { jalur, akhir, v }; });
+  const sendiri = slugSlide(slideId) + '@', reGrup = polaGrup(root);
+  const milik = Object.entries(teks).map(([k, v]) => {
+    let sisa = null;
+    if (k.startsWith(sendiri)) sisa = k.slice(sendiri.length);
+    else if (reGrup) { const m = reGrup.exec(k); if (m && k.slice(m[0].length).split('#')[0].includes('~')) sisa = k.slice(m[0].length); }
+    if (sisa == null) return null; const [jalur, akhir = ''] = sisa.split('#'); return { jalur, akhir, v };
+  }).filter(Boolean)
+    // editan baris yang sama bisa tersimpan dgn awalan lama & baru — yang berawalan grup (terbaru) menang
+    .filter((x, i, arr) => arr.findIndex(y => y.jalur === x.jalur && y.akhir === x.akhir) === i);
   milik.filter(x => !x.akhir).sort((a, b) => b.jalur.length - a.jalur.length).forEach(({ jalur, v }) => {
     const el = cari(root, jalur); if (!el) return;
     if (v === HAPUS) { el.setAttribute('data-hapus', '1'); el.setAttribute('data-ubah', '1'); return; }
@@ -81,6 +100,11 @@ export function terapkanUbah(root, slideId, teks) {
         tr.appendChild(c);
       });
     });
+  });
+  // Nomor urut tabel (data-nomor-awal): diurutkan ulang setelah baris dihapus / ditambah
+  root.querySelectorAll('table[data-nomor-awal]').forEach(tb => {
+    let n = Number(tb.getAttribute('data-nomor-awal')) || 1;
+    tb.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.hasAttribute('data-hapus')) return; const c = selBaris(tr)[0]; if (c && !c.hasAttribute('data-hapus')) c.textContent = String(n++); });
   });
 }
 const INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'BR', 'SMALL', 'SUP', 'SUB', 'U', 'A', 'tspan', 'TSPAN']);
@@ -123,8 +147,9 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   const [baris, setBaris] = useState(null); // form isi sel: { kunci, idx (null = baris baru), sel: [] }
   const [kolBaru, setKolBaru] = useState(null); // form judul kolom tambahan baru: ''
   const slug = slugSlide(pilih.slideId);
+  const kunciDari = jalur => awalanKunci(pilih.root, pilih.slideId, jalur) + '@' + jalur;
   const tambahan = el?.getAttribute?.('data-tambahan');
-  const kunci = el?.dataset?.k || (alamat(pilih.root, el) ? slug + '@' + alamat(pilih.root, el) : null);
+  const kunci = el?.dataset?.k || (alamat(pilih.root, el) ? kunciDari(alamat(pilih.root, el)) : null);
   const diubah = !!kunci && teks?.[kunci] != null;
   const dihapus = !!el?.hasAttribute?.('data-hapus') && !el?.hasAttribute?.('data-hapus-kol');
   const teksOk = !tambahan && (!!el?.dataset?.k || bisaTeks(el));
@@ -133,7 +158,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   const alamatTabel = tabel && pilih.root.contains(tabel) ? alamat(pilih.root, tabel) : null;
   const sel = (tag === 'TD' || tag === 'TH') && !tambahan ? el : null;
   const noKol = sel ? selBaris(sel.parentElement).indexOf(sel) : -1;
-  const kunciKol = sel && alamatTabel && noKol >= 0 ? `${slug}@${alamatTabel}#kol${noKol}` : null;
+  const kunciKol = sel && alamatTabel && noKol >= 0 ? `${kunciDari(alamatTabel)}#kol${noKol}` : null;
   const kolDihapus = !!kunciKol && teks?.[kunciKol] === HAPUS;
   useEffect(() => {
     setIsi((el?.dataset?.k ? el.innerText : el?.textContent || '').trim()); setBaris(null);
@@ -144,7 +169,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   const bisaNaik = el.parentElement && el.parentElement !== pilih.root && !tambahan;
   // Baris tambahan: kunci "<alamat baris asal>#tambah", urutan ke-n
   const [jalurAsal, idxTambah] = tambahan ? tambahan.split('|') : [];
-  const kunciTambah = tambahan ? `${slug}@${jalurAsal}#tambah` : tag === 'TR' && kunci && !el.dataset?.k ? `${kunci}#tambah` : null;
+  const kunciTambah = tambahan ? `${kunciDari(jalurAsal)}#tambah` : tag === 'TR' && kunci && !el.dataset?.k ? `${kunci}#tambah` : null;
   const daftarTambah = kunciTambah ? bacaJson(teks?.[kunciTambah]) : [];
   const jmlSel = tag === 'TR' ? selAsli(el).length : 0;
   const simpanBaris = () => {
@@ -169,7 +194,7 @@ export function PanelUbah({ pilih, teks, simpan, tutup }) {
   // Kolom tambahan: sel/judul yang dibuat manual
   const kb = el.getAttribute?.('data-kolbaru');
   const alamatTbl = tabel && pilih.root.contains(tabel) ? alamat(pilih.root, tabel) : null;
-  const kunciKolBaru = alamatTbl ? `${slug}@${alamatTbl}#kolbaru` : null;
+  const kunciKolBaru = alamatTbl ? `${kunciDari(alamatTbl)}#kolbaru` : null;
   const daftarKol = kunciKolBaru ? bacaJson(teks?.[kunciKolBaru]) : [];
   if (kolBaru != null) return (<div className="pz-modal" onClick={tutup}><div className="card" onClick={e => e.stopPropagation()}>
     <h3 style={{ marginTop: 0 }}>Tambah kolom</h3>

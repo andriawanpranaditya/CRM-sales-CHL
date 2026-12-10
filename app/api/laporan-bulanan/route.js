@@ -66,12 +66,21 @@ export async function GET(req) {
     const pt = periodeTeks(lap);
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
     const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
+    // Daftar prospek: baris yang dihapus & jumlah baris tambahan per prospek (dari editan "prospek@…~<kode lead>")
+    const prospekAtur = { hapus: [], tambah: {} }, prospekDihapus = [];
+    Object.entries(teks).forEach(([k, v]) => {
+      const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)(#tambah)?$/.exec(k); if (!m) return;
+      if (!m[2] && v === '[[hapus]]') { prospekAtur.hapus.push(m[1]); const p = (lap.prospek?.daftar || []).find(x => String(x.lead_code || '').replace(/[^\w-]+/g, '_') === m[1]);
+        prospekDihapus.push({ k, nama: p?.nama || m[1], sales: p?.sales || '' }); }
+      if (m[2]) { try { const x = JSON.parse(v); if (Array.isArray(x)) prospekAtur.tambah[m[1]] = (prospekAtur.tambah[m[1]] || 0) + x.length; } catch {} }
+    });
+    d.prospekAtur = prospekAtur;
     const slides = susunSlide(d).map(s => {
       const kc = s.id + '.catatan';
       return { ...s, html: isiTemplate(kunciOtomatis(s.html, s.id), {}, teks), catatan: catatanDari(teks[kc], s.catatan), catatanUbah: teks[kc] != null };
     });
     catat(sql, { user, aksi: 'Akses', modul: 'Report Sales', detail: `${pj} ${lap.dari} s.d. ${lap.sampai}`, req }).catch(() => {});
-    return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks, periodeTeks: pt }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks, periodeTeks: pt, dihapusDaftar: prospekDihapus }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error('report sales', e);
     return Response.json({ error: 'Gagal menyusun laporan: ' + (e.message || e) }, { status: 500 });
