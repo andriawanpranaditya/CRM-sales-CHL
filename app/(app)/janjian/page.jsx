@@ -413,15 +413,17 @@ function TabRekap({ mode, fSales, me }) {
   const kini = hariIniWIB();
   const ubahTgl = (i, v) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return; const x = [...per]; x[i] = v > kini ? kini : v; if (x[0] > x[1]) { if (i === 0) x[1] = x[0]; else x[0] = x[1]; } setPer(x); setPilih('rentang'); };
   const projBoleh = PROYEK_JJ.filter(([p]) => !me?.projects || me.projects.includes(p));
-  const kontrol = (<div className="card" style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-    <b style={{ marginRight: 4 }}>Periode</b>
-    <select className="sort-filter" value={pilih} onChange={e => { const k = e.target.value; setPilih(k); const p = periodeCepat(k); if (p) setPer(p); }}>
+  // Pilihan periode & project dalam satu baris ringkas (bergeser ke samping bila layar sempit)
+  const kecil = { padding: '4px 6px', fontSize: 13, height: 32, minWidth: 0 };
+  const kontrol = (<div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', flexWrap: 'nowrap', gap: 6, alignItems: 'center', overflowX: 'auto', whiteSpace: 'nowrap', paddingBottom: 2 }}>
+    <span className="hint" style={{ fontWeight: 700 }}>Periode</span>
+    <select className="sort-filter" style={kecil} value={pilih} onChange={e => { const k = e.target.value; setPilih(k); const p = periodeCepat(k); if (p) setPer(p); }}>
       {PILIH_PER.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       <optgroup label="Per bulan">{Array.from({ length: 12 }, (_, i) => mundurBln(kini.slice(0, 7), i)).map(b => <option key={b} value={'bln:' + b}>{NAMA_BLN[Number(b.slice(5, 7)) - 1]} {b.slice(0, 4)}</option>)}</optgroup>
       <option value="rentang">Rentang tanggal…</option></select>
-    <input type="date" value={per[0]} max={kini} onChange={e => ubahTgl(0, e.target.value)} /> s.d. <input type="date" value={per[1]} min={per[0]} max={kini} onChange={e => ubahTgl(1, e.target.value)} />
-    {projBoleh.length > 1 && <select className="sort-filter" value={proj} onChange={e => setProj(e.target.value)}><option value="">Semua project</option>{projBoleh.map(([p, n]) => <option key={p} value={p}>{n}</option>)}</select>}
-    {d && mode !== 'terbaru' && <button className="sort-btn" style={{ marginLeft: 'auto' }} onClick={() => unduhCsv(d, fSales, fKat)}>⬇ Excel (CSV)</button>}
+    <input type="date" style={{ ...kecil, width: 132 }} value={per[0]} max={kini} onChange={e => ubahTgl(0, e.target.value)} /><span className="hint">s.d.</span><input type="date" style={{ ...kecil, width: 132 }} value={per[1]} min={per[0]} max={kini} onChange={e => ubahTgl(1, e.target.value)} />
+    {projBoleh.length > 1 && <select className="sort-filter" style={kecil} value={proj} onChange={e => setProj(e.target.value)}><option value="">Semua project</option>{projBoleh.map(([p, n]) => <option key={p} value={p}>{n}</option>)}</select>}
+    {d && mode !== 'terbaru' && <button className="sort-btn" style={{ marginLeft: 'auto', ...kecil, padding: '4px 10px' }} onClick={() => unduhCsv(d, fSales, fKat)}>⬇ Excel (CSV)</button>}
   </div>);
   if (!d) return <div className="jj-rekap">{kontrol}<div className="loading" style={{ gridColumn: '1 / -1' }}>Memuat…</div></div>;
   const terbaru = d.terbaru.filter(x => !fSales || x.sales === fSales);
@@ -461,19 +463,20 @@ function TabRekap({ mode, fSales, me }) {
     <div className="card" style={{ gridColumn: '1 / -1' }}>
       <div className="bd-head"><h3 style={{ margin: 0 }}>Visitor {tglPanjangR(d.dari)} – {tglPanjangR(d.sampai)}{fSales ? ' · ' + fSales : ''}</h3>
         <span className="hint">dibanding {tglPanjangR(d.dariLalu)} – {tglPanjangR(d.sampaiLalu)}</span></div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 6 }}><span style={{ fontSize: 34, fontWeight: 800, color: 'var(--green)' }}>{total}</span><span><b>total visitor</b> · {unik} orang berbeda</span></div>
       <div className="bd-chips" style={{ marginTop: 6 }}>
-        <span>Total visitor <b>{total}</b> {ubahPct != null ? <span style={{ color: ubahPct >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{ubahPct >= 0 ? '▲' : '▼'} {Math.abs(ubahPct)}% vs {lalu}</span> : lalu === 0 && total ? <span className="hint">(sebelumnya 0)</span> : null}</span>
-        <span>Orang berbeda <b>{unik}</b></span>
+        <span>Sebelumnya <b>{lalu}</b> {ubahPct != null ? <span style={{ color: ubahPct >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{ubahPct >= 0 ? '▲' : '▼'} {Math.abs(ubahPct)}%</span> : null}</span>
         <span>Rata-rata <b>{(total / hariN).toLocaleString('id-ID', { maximumFractionDigits: 1 })}</b>/hari</span>
         {[['janji', 'Janji temu'], ['walkin', 'Walk in'], ['tanpa', 'Tanpa janji'], ['trx', 'Resv/Book']].map(([k, l]) => <button key={k} className={'sort-btn' + (fKat === k ? ' active' : '')} style={{ padding: '2px 10px' }} onClick={() => setFKat(x => x === k ? '' : k)} title="Saring rincian">{l} <b>{kat(k)}</b></button>)}
       </div>
       <div className={'jj-bar' + (tren.length > 14 ? ' jj-bar-bln' : '')} style={{ height: 140, marginTop: 10 }}>{tren.map(x => (<div key={x.k}><b style={{ fontSize: 11, color: 'var(--text)' }}>{x.n || ''}</b><i style={{ height: Math.round(x.n / maksT * 100) + '%', background: satuan === 'hari' && ['Sabtu', 'Minggu'].includes(hariDari(x.k)) ? 'var(--gold)' : 'var(--side-active-bg)' }} /><span>{tren.length > 20 && satuan === 'hari' ? Number(x.k.slice(8, 10)) : labT(x.k)}</span></div>))}</div>
-      <span className="hint">Visitor per {satuan === 'minggu' ? 'minggu (mulai Senin)' : satuan}{satuan === 'hari' ? ' · akhir pekan ditandai emas' : ''} · satu orang dihitung sekali per hari.</span>
+      <span className="hint">Total {total} visitor · per {satuan === 'minggu' ? 'minggu (mulai Senin)' : satuan}{satuan === 'hari' ? ' · akhir pekan ditandai emas' : ''} · satu orang dihitung sekali per hari.</span>
     </div>
     <div className="card">
       <h3 style={{ marginTop: 0 }}>Per sales</h3>
       {ps.length ? <div className="bd-tbl"><table><thead><tr><th>Sales</th><th className="num" title="Janji temu yang jadwalnya di periode ini">Janji</th><th className="num">Datang</th><th className="num">Resch.</th><th className="num">Batal</th><th className="num" title="Lead baru Walk In">Walk in</th><th className="num" title="Datang tanpa janji">Tanpa janji</th><th className="num" title="Datang saat Reserved/Booking">Resv/Book</th><th className="num">Visitor</th></tr></thead>
-        <tbody>{ps.map(x => <tr key={x.sales}><td>{x.sales}</td><td className="num">{x.janji}</td><td className="num">{x.datang}</td><td className="num">{x.resch}</td><td className="num">{x.batal}</td><td className="num">{x.walkin}</td><td className="num">{x.tanpa}</td><td className="num">{x.trx}</td><td className="num"><b>{x.visitor}</b></td></tr>)}</tbody></table></div>
+        <tbody>{ps.map(x => <tr key={x.sales}><td>{x.sales}</td><td className="num">{x.janji}</td><td className="num">{x.datang}</td><td className="num">{x.resch}</td><td className="num">{x.batal}</td><td className="num">{x.walkin}</td><td className="num">{x.tanpa}</td><td className="num">{x.trx}</td><td className="num"><b>{x.visitor}</b></td></tr>)}
+          {(() => { const t = k => ps.reduce((a, x) => a + (x[k] || 0), 0); return <tr style={{ fontWeight: 800, background: 'var(--soft, #F5F2EA)' }}><td>Total</td>{['janji', 'datang', 'resch', 'batal', 'walkin', 'tanpa', 'trx', 'visitor'].map(k => <td key={k} className="num">{t(k)}</td>)}</tr>; })()}</tbody></table></div>
         : <p className="hint">Belum ada data di periode ini.</p>}
       <div className="bd-chips" style={{ marginTop: 4 }}><span>Janji temu <b>{d.bulan.n}</b></span><span>Datang <b>{d.bulan.datang}{d.bulan.n ? ` (${Math.round(d.bulan.datang / d.bulan.n * 100)}%)` : ''}</b></span><span>Reschedule <b>{d.bulan.resch}</b></span><span>Batal <b>{d.bulan.batal}</b></span></div>
       {d.alasanBatal.length > 0 && <p className="hint" style={{ marginTop: 4 }}>Alasan batal terbaru: {d.alasanBatal.map(a => `${a.nama} (${a.sales}): ${a.alasan}`).join(' · ')}</p>}
@@ -481,7 +484,8 @@ function TabRekap({ mode, fSales, me }) {
     <div className="card">
       <h3 style={{ marginTop: 0 }}>Asal lead visitor</h3>
       {perSumber.length ? <div className="bd-tbl"><table><thead><tr><th>Sumber lead</th><th className="num">Visitor</th><th className="num">%</th></tr></thead>
-        <tbody>{perSumber.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num"><b>{n}</b></td><td className="num">{Math.round(n / (total || 1) * 100)}%</td></tr>)}</tbody></table></div> : <p className="hint">Belum ada visitor.</p>}
+        <tbody>{perSumber.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num"><b>{n}</b></td><td className="num">{Math.round(n / (total || 1) * 100)}%</td></tr>)}
+          <tr style={{ fontWeight: 800, background: 'var(--soft, #F5F2EA)' }}><td>Total</td><td className="num">{total}</td><td className="num">100%</td></tr></tbody></table></div> : <p className="hint">Belum ada visitor.</p>}
       {perProj.length > 1 && <p className="hint">Per project: {perProj.map(([k, n]) => `${k} ${n}`).join(' · ')}</p>}
       <span className="hint">Janji temu terjadwal 7 hari ke depan: {d.depan.map(x => `${x.hari.slice(0, 3)} ${x.n}`).join(' · ')}</span>
     </div>
