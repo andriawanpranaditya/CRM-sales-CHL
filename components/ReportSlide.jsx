@@ -4,6 +4,8 @@ import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { labelPeriode } from '@/lib/periode-laporan';
+// Penanda kalimat yang dihapus dari slide (sama dengan lib/rakor-data HAPUS)
+const HAPUS = '[[hapus]]';
 
 // ===== Report Sales & Report Marketing — halaman slide bersama (sistem sama dengan Presentasi Project & Presentasi Rakor) =====
 // Pilihan periode (preset atau rentang tanggal bebas) + pilihan project (Bio District & Permai Indah tidak digabung).
@@ -52,6 +54,8 @@ const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) f
 .rk-edit [data-k]{outline:2px dashed rgba(201,162,74,.9);outline-offset:4px;cursor:pointer}
 .rk-edit [data-k]:hover{outline-color:#C9A24A;background:rgba(201,162,74,.08)}
 .rk-edit [data-ubah]{outline:3px solid #C9A24A}
+.rk [data-hapus]{display:none!important}
+.rk-edit [data-hapus]{display:revert!important;opacity:.35;text-decoration:line-through;outline:3px dashed #A9472F!important}
 .rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
 
 function Slide({ s, diam, edit }) {
@@ -128,11 +132,11 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
 
   async function simpanTeks(k, isi) {
     try { await api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'teks', periode: data.periodeTeks, project: data.project, k, teks: isi }) });
-      setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : 'Kalimat tersimpan'); }
+      setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : isi === HAPUS ? 'Kalimat dihapus dari slide' : 'Kalimat tersimpan'); }
     catch (e) { toast(e.message); }
   }
   function klikSlide(e) {
-    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah }); } return; }
+    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah, dihapus: !!el.dataset.hapus }); } return; }
     if (document.fullscreenElement && !e.target.closest('a')) setKe(i => geser(i, 1));
   }
   async function ubahSembunyi(id, jadi) {
@@ -207,7 +211,7 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
-    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubahnya. Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {data ? labelPeriode(data.dari, data.sampai) : ''}.</div>}
+    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubah atau menghapusnya (yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi). Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {data ? labelPeriode(data.dari, data.sampai) : ''}.</div>}
     {!data ? <div className="loading">Menyusun {judul} dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>
@@ -225,11 +229,12 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
       </div></div>}
     {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam />)}</div>}
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
-      <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : 'Ubah kalimat'}</h3>
+      <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
-      <div className="hint">{sunting.catatan ? 'Catatan hanya tampil di layar Anda, tidak ikut di slide & PDF.' : 'Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis.'}</div>
+      <div className="hint">{sunting.dihapus ? 'Tidak tampil di slide, presentasi & PDF. Simpan untuk menampilkan lagi dengan teks di atas, atau kembalikan ke teks otomatis.' : sunting.catatan ? 'Catatan hanya tampil di layar Anda, tidak ikut di slide & PDF.' : 'Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis. Hapus = kalimat tidak tampil di slide (bisa dikembalikan di mode edit).'}</div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
-        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ Kembalikan teks otomatis</button>}
+        {!sunting.dihapus && <button className="sort-btn" style={{ color: 'var(--red, #A9472F)', marginRight: 'auto' }} onClick={() => simpanTeks(sunting.k, HAPUS)}>🗑 Hapus {sunting.catatan ? 'catatan' : 'kalimat'}</button>}
+        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ {sunting.dihapus ? 'Tampilkan lagi (teks otomatis)' : 'Kembalikan teks otomatis'}</button>}
         <button className="sort-btn" onClick={() => setSunting(null)}>Batal</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpanTeks(sunting.k, sunting.isi.trim() || null)}>Simpan</button></div></div></div>}
   </>);

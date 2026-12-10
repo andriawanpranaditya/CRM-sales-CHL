@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { bolehMateri, cariMateri } from '@/lib/materi-rapat';
 import { RAKOR_2026 } from '@/lib/rakor-2026';
-import { hitungRakor, isiTemplate } from '@/lib/rakor-data';
+import { hitungRakor, isiTemplate, catatanDari, kunciOtomatis } from '@/lib/rakor-data';
 import { PROMO } from '@/lib/presentasi';
 import { tipeBio } from '@/lib/pricelist';
 import { GET as getLaporan } from '@/app/api/laporan-penjualan/route';
@@ -88,10 +88,10 @@ export async function GET(req) {
   const sembunyi = await ambil(sql, 'rakor_sembunyi_' + f, []);
   const sumber = V['tl.th'] ? sisipSetelah(isi.slides, 'target', SLIDES_TARGET_LEAD) : isi.slides;
   const slides = sumber.map((s, i) => {
-    const html = nomoriUlang(isiTemplate(s.html, V, teks), i + 1);
+    const html = nomoriUlang(isiTemplate(kunciOtomatis(s.html, s.id), V, teks), i + 1);
     const kc = s.id + '.catatan';
     return { id: s.id, bagian: s.bagian, judul: s.bagian && /^(Cover|0\d)/.test(s.judul) ? s.judul : (judulDari(html) || s.judul), html,
-      catatan: teks[kc] ?? String(s.catatan || '').replace(/\{\{([\w.]+)\}\}/g, (m0, k) => (V[k] ?? m0)), catatanUbah: teks[kc] != null };
+      catatan: catatanDari(teks[kc], String(s.catatan || '').replace(/\{\{([\w.]+)\}\}/g, (m0, k) => (V[k] ?? m0))), catatanUbah: teks[kc] != null };
   });
   catat(sql, { user, aksi: 'Akses', modul: 'Presentasi Rakor', detail: m.judul, req }).catch(() => {});
   return Response.json({ css: isi.css, slides, sembunyi: Array.isArray(sembunyi) ? sembunyi : [], teks, per: V.perPanjang, target: targetInfo },

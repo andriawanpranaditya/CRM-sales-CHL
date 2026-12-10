@@ -6,7 +6,7 @@ import { simpanTargetTahunan } from '@/lib/target-lead';
 import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { RAKOR_2026 } from '@/lib/rakor-2026';
-import { isiTemplate } from '@/lib/rakor-data';
+import { isiTemplate, catatanDari, kunciOtomatis } from '@/lib/rakor-data';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -68,7 +68,7 @@ export async function GET(req) {
     const sembunyi = (await ambil(sql, 'lapbul_sembunyi', {}))[pj] || [];
     const slides = susunSlide(d).map(s => {
       const kc = s.id + '.catatan';
-      return { ...s, html: isiTemplate(s.html, {}, teks), catatan: teks[kc] ?? s.catatan, catatanUbah: teks[kc] != null };
+      return { ...s, html: isiTemplate(kunciOtomatis(s.html, s.id), {}, teks), catatan: catatanDari(teks[kc], s.catatan), catatanUbah: teks[kc] != null };
     });
     catat(sql, { user, aksi: 'Akses', modul: 'Report Sales', detail: `${pj} ${lap.dari} s.d. ${lap.sampai}`, req }).catch(() => {});
     return Response.json({ ...d, daftarProject: boleh, css: RAKOR_2026.css, slides, sembunyi, teks, periodeTeks: pt }, { headers: { 'Cache-Control': 'private, no-store' } });

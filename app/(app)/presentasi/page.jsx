@@ -134,8 +134,8 @@ export default function PresentasiPage() {
         <button className="sort-btn" disabled={!slides.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
-    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubahnya. Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas.</div>}
-    <EdCtx.Provider value={{ teks, edit, buka: (k, isi, diubah) => setSunting({ k, isi, diubah }) }}>
+    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubah atau menghapusnya (yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi). Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas.</div>}
+    <EdCtx.Provider value={{ teks, edit, buka: (k, isi, diubah, dihapus) => setSunting({ k, isi, diubah, dihapus }) }}>
     {!data ? <div className="loading">Menyusun slide dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((s, i) => { const h = tersembunyi(i); return (<div key={i} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (s.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{s.judul}</span></button>
@@ -153,11 +153,12 @@ export default function PresentasiPage() {
     {cetak && <div className="pz-cetak">{terlihat.map((s, i) => <div key={i} className="pz-hal">{s.isi}</div>)}</div>}
     </EdCtx.Provider>
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
-      <h3 style={{ marginTop: 0 }}>Ubah kalimat</h3>
+      <h3 style={{ marginTop: 0 }}>{sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
-      <div className="hint">Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis.</div>
+      <div className="hint">{sunting.dihapus ? 'Tidak tampil di slide, presentasi & PDF. Simpan untuk menampilkan lagi dengan teks di atas, atau kembalikan ke teks otomatis.' : 'Teks ini menggantikan kalimat otomatis di slide. Angka di dalam kalimat yang Anda ketik tidak lagi ikut berubah otomatis. Hapus = kalimat tidak tampil di slide (bisa dikembalikan di mode edit).'}</div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
-        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ Kembalikan teks otomatis</button>}
+        {!sunting.dihapus && <button className="sort-btn" style={{ color: 'var(--red, #A9472F)', marginRight: 'auto' }} onClick={() => simpanTeks(sunting.k, HAPUS)}>🗑 Hapus kalimat</button>}
+        {sunting.diubah && <button className="sort-btn" onClick={() => simpanTeks(sunting.k, null)}>↺ {sunting.dihapus ? 'Tampilkan lagi (teks otomatis)' : 'Kembalikan teks otomatis'}</button>}
         <button className="sort-btn" onClick={() => setSunting(null)}>Batal</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpanTeks(sunting.k, sunting.isi.trim() || null)}>Simpan</button></div></div></div>}
   </>);
@@ -165,12 +166,14 @@ export default function PresentasiPage() {
 
 // ---------- teks yang bisa diedit (kalimat saja; angka & grafik tetap otomatis) ----------
 const EdCtx = createContext({ teks: {}, edit: false, buka: () => {} });
+const HAPUS = '[[hapus]]'; // penanda kalimat yang dihapus dari slide
 function T({ k, children }) {
   const c = useContext(EdCtx);
-  const v = c.teks[k];
-  const isi = v != null ? v : children;
-  if (!c.edit) return <>{isi}</>;
-  return <span className={'pz-ed' + (v != null ? ' diubah' : '')} title="Klik untuk mengubah kalimat" onClick={e => { e.stopPropagation(); c.buka(k, e.currentTarget.innerText, v != null); }}>{isi}</span>;
+  const v = c.teks[k], dihapus = v === HAPUS;
+  const isi = v != null && !dihapus ? v : children;
+  if (!c.edit) return dihapus ? null : <>{isi}</>;
+  return <span className={'pz-ed' + (v != null ? ' diubah' : '')} style={dihapus ? { opacity: .35, textDecoration: 'line-through', outline: '2px dashed #A9472F' } : undefined}
+    title={dihapus ? 'Kalimat dihapus — klik untuk menampilkan lagi' : 'Klik untuk mengubah atau menghapus kalimat'} onClick={e => { e.stopPropagation(); c.buka(k, e.currentTarget.innerText, v != null, dihapus); }}>{isi}</span>;
 }
 
 // ---------- editor daftar prospek (slide Prospek) ----------
