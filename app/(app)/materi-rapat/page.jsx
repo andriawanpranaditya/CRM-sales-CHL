@@ -1,10 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
 import Toast, { toast } from '@/components/Toast';
 import { api } from '@/components/util';
 import { MATERI, bolehMateri } from '@/lib/materi-rapat';
-// Penanda kalimat yang dihapus dari slide (sama dengan lib/rakor-data HAPUS)
-const HAPUS = '[[hapus]]';
 
 // ===== Presentasi Rakor (menu Laporan) — sistemnya sama dengan Presentasi Project =====
 // Angka di slide dihitung otomatis dari data CRM setiap kali dibuka · ✎ Edit kalimat (klik teks bergaris putus-putus) · sembunyikan slide ·
@@ -24,8 +23,11 @@ const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) f
 .rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
 const hariIni = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
-function Slide({ s, diam, edit }) {
-  return <div className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} dangerouslySetInnerHTML={{ __html: s.html }} />;
+// Isi slide dipasang lewat ref supaya editan "bagian mana pun" (alamat posisi) bisa diterapkan setiap kali slide dirender
+function Slide({ s, diam, edit, teks }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); }, [s.html, s.id, teks]);
+  return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
 }
 
 export default function PresentasiRakorPage() {
@@ -39,7 +41,8 @@ export default function PresentasiRakorPage() {
   const [cetak, setCetak] = useState(false);
   const [pdfJalan, setPdfJalan] = useState('');
   const [edit, setEdit] = useState(false);     // mode edit kalimat
-  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan }
+  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan } — catatan pembicara
+  const [pilih, setPilih] = useState(null);     // bagian slide yang diklik di mode edit { el, root, slideId }
   const [muat, setMuat] = useState(0);         // pemicu muat ulang (setelah edit / perbarui angka)
   // 🎯 Target penjualan tahun depan (unit Booking bersih) per project — kosongkan untuk kembali ke usulan otomatis
   async function aturTarget() {
@@ -88,11 +91,14 @@ export default function PresentasiRakorPage() {
   function layarPenuh() { const el = panggung.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.(); }
 
   async function simpanTeks(k, isi) {
-    try { await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'teks', f, k, teks: isi }) }); setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : isi === HAPUS ? 'Kalimat dihapus dari slide' : 'Kalimat tersimpan'); }
+    try { await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'teks', f, k, teks: isi }) }); setSunting(null); setPilih(null); setMuat(x => x + 1); toast(isi == null ? 'Dikembalikan ke otomatis' : isi === HAPUS ? 'Dihapus dari slide' : 'Tersimpan'); }
     catch (e) { toast(e.message); }
   }
   function klikSlide(e) {
-    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah, dihapus: !!el.dataset.hapus }); } return; }
+    if (edit && !document.fullscreenElement) {
+      const root = e.currentTarget.querySelector('.rk'), el = pilihElemen(e.target, root);
+      if (el) { e.preventDefault(); setPilih({ el, root, slideId: slides[ke]?.id }); } return;
+    }
     if (document.fullscreenElement && !e.target.closest('a')) setKe(i => geser(i, 1));
   }
   async function ubahSembunyi(id, jadi) {
@@ -128,7 +134,7 @@ export default function PresentasiRakorPage() {
   const s = slides[ke];
   return (<>
     <Toast />
-    <style>{FONT + (data?.css || '')}</style>
+    <style>{FONT + (data?.css || '') + CSS_UBAH}</style>
     <div className="page-head pz-head"><div><h1>Presentasi Rakor</h1>
       <div className="sub">{data?.per ? `Angka otomatis dari data CRM per ${data.per}` : 'Angka otomatis dari data CRM'} · panah ← → untuk pindah, F untuk layar penuh</div></div>
       <div className="pz-aksi">
@@ -140,14 +146,14 @@ export default function PresentasiRakorPage() {
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
-    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubah atau menghapusnya (yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi). Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas.</div>}
+    {edit && <div className="pz-edbar">✎ Mode edit — klik bagian mana pun di slide (kalimat, angka, tabel, kartu, grafik) untuk mengubah atau menghapusnya — pakai ⬆ Bagian lebih besar untuk memilih kartu/tabel/grafik utuh. Yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi. Yang tidak diubah tetap otomatis dari CRM; yang sudah diubah bergaris emas.</div>}
     {!data ? <div className="loading">Menyusun slide dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>
         <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
       <div style={{ minWidth: 0 }}>
         <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
-          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id} s={s} diam={edit} edit={edit && !tampil} />}</div>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} />}</div>
           {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
         </div>
         <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
@@ -156,7 +162,8 @@ export default function PresentasiRakorPage() {
           {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
           <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
       </div></div>}
-    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam />)}</div>}
+    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} />)}</div>}
+    {pilih && <PanelUbah key={pilih.el ? 'p' : ''} pilih={pilih} teks={data?.teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
       <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />

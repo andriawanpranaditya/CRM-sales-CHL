@@ -1,11 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH, HAPUS } from '@/components/UbahBebas';
 import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { labelPeriode } from '@/lib/periode-laporan';
-// Penanda kalimat yang dihapus dari slide (sama dengan lib/rakor-data HAPUS)
-const HAPUS = '[[hapus]]';
 
 // ===== Report Sales & Report Marketing — halaman slide bersama (sistem sama dengan Presentasi Project & Presentasi Rakor) =====
 // Pilihan periode (preset atau rentang tanggal bebas) + pilihan project (Bio District & Permai Indah tidak digabung).
@@ -58,8 +57,11 @@ const FONT = `@font-face{font-family:'Inter';src:url(/rakor/fonts/inter.woff2) f
 .rk-edit [data-hapus]{display:revert!important;opacity:.35;text-decoration:line-through;outline:3px dashed #A9472F!important}
 .rk-cetak{position:fixed;left:-30000px;top:0;width:${W}px;z-index:-1;pointer-events:none}`;
 
-function Slide({ s, diam, edit }) {
-  return <div className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} dangerouslySetInnerHTML={{ __html: s.html }} />;
+// Isi slide dipasang lewat ref supaya editan "bagian mana pun" (alamat posisi) bisa diterapkan setiap kali slide dirender
+function Slide({ s, diam, edit, teks }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.innerHTML = s.html; terapkanUbah(el, s.id, teks); }, [s.html, s.id, teks]);
+  return <div ref={ref} className={'rk' + (diam ? ' rk-diam' : '') + (edit ? ' rk-edit' : '')} style={{ width: W, height: H }} />;
 }
 
 // jenis: 'sales' | 'marketing' · apiUrl · judul · dokumen(data, {logoTag, me}) → HTML Word · adaTarget (tombol 🎯 Target)
@@ -85,7 +87,8 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
   const [cetak, setCetak] = useState(false);
   const [pdfJalan, setPdfJalan] = useState('');
   const [edit, setEdit] = useState(false);
-  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan }
+  const [sunting, setSunting] = useState(null); // { k, isi, diubah, catatan } — catatan pembicara
+  const [pilih, setPilih] = useState(null);     // bagian slide yang diklik di mode edit { el, root, slideId }
   const [muat, setMuat] = useState(0);
   const panggung = useRef(null);
   const logo = useRef('');
@@ -132,11 +135,14 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
 
   async function simpanTeks(k, isi) {
     try { await api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'teks', periode: data.periodeTeks, project: data.project, k, teks: isi }) });
-      setSunting(null); setMuat(x => x + 1); toast(isi == null ? 'Teks dikembalikan ke otomatis' : isi === HAPUS ? 'Kalimat dihapus dari slide' : 'Kalimat tersimpan'); }
+      setSunting(null); setPilih(null); setMuat(x => x + 1); toast(isi == null ? 'Dikembalikan ke otomatis' : isi === HAPUS ? 'Dihapus dari slide' : 'Tersimpan'); }
     catch (e) { toast(e.message); }
   }
   function klikSlide(e) {
-    if (edit && !document.fullscreenElement) { const el = e.target.closest('[data-k]'); if (el) { e.preventDefault(); setSunting({ k: el.dataset.k, isi: el.innerText.trim(), diubah: !!el.dataset.ubah, dihapus: !!el.dataset.hapus }); } return; }
+    if (edit && !document.fullscreenElement) {
+      const root = e.currentTarget.querySelector('.rk'), el = pilihElemen(e.target, root);
+      if (el) { e.preventDefault(); setPilih({ el, root, slideId: slides[ke]?.id }); } return;
+    }
     if (document.fullscreenElement && !e.target.closest('a')) setKe(i => geser(i, 1));
   }
   async function ubahSembunyi(id, jadi) {
@@ -191,7 +197,7 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
   const s = slides[ke];
   return (<>
     <Toast />
-    <style>{FONT + (data?.css || '')}</style>
+    <style>{FONT + (data?.css || '') + CSS_UBAH}</style>
     <div className="page-head pz-head"><div><h1>{judul}</h1>
       <div className="sub">{infoPeriode} · ← → pindah slide, F layar penuh</div></div>
       <div className="pz-aksi">
@@ -211,14 +217,14 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
-    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubah atau menghapusnya (yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi). Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {data ? labelPeriode(data.dari, data.sampai) : ''}.</div>}
+    {edit && <div className="pz-edbar">✎ Mode edit — klik bagian mana pun di slide (kalimat, angka, tabel, kartu, grafik) untuk mengubah atau menghapusnya — pakai ⬆ Bagian lebih besar untuk memilih kartu/tabel/grafik utuh. Yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi. Yang tidak diubah tetap otomatis dari CRM; yang sudah diubah bergaris emas. Editan tersimpan untuk {data?.project} · {data ? labelPeriode(data.dari, data.sampai) : ''}.</div>}
     {!data ? <div className="loading">Menyusun {judul} dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((x, i) => { const h = tersembunyi(i); return (<div key={x.id} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (x.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{x.judul}</span></button>
         <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(x.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
       <div style={{ minWidth: 0 }}>
         <div ref={panggung} className="pz-panggung" onClick={klikSlide}>
-          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id + muat} s={s} diam={edit} edit={edit && !tampil} />}</div>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: W, height: H }}>{s && <Slide key={s.id + muat} s={s} diam={edit} edit={edit && !tampil} teks={data?.teks} />}</div>
           {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
         </div>
         <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
@@ -227,7 +233,8 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
           {edit && <button className="sort-btn" onClick={() => setSunting({ k: s.id + '.catatan', isi: s.catatan || '', diubah: !!s.catatanUbah, catatan: true })}>✎ Ubah catatan</button>}</div>
           <div className="rk-catatan">{s.catatan || '—'}</div></div> : null}
       </div></div>}
-    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam />)}</div>}
+    {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} />)}</div>}
+    {pilih && <PanelUbah key={pilih.el ? 'p' : ''} pilih={pilih} teks={data?.teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
       <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />

@@ -116,7 +116,7 @@ export async function POST(req) {
     await simpan(sql, 'rakor_sembunyi_' + b.f, [...daftar]);
     return Response.json({ ok: true, sembunyi: [...daftar] });
   }
-  if (b.aksi === 'teks' && b.k && /^[\w-]+\.(\d+|catatan)$/.test(String(b.k))) {
+  if (b.aksi === 'teks' && b.k && /^([\w-]+\.(\d+|catatan)|[\w-]{1,80}@\d{1,3}(\.\d{1,3}){0,24})$/.test(String(b.k))) {
     const isi = { ...(await ambil(sql, 'rakor_teks_' + b.f, {})) };
     if (b.teks == null || !String(b.teks).trim()) delete isi[b.k]; else isi[b.k] = String(b.teks).slice(0, 4000);
     await simpan(sql, 'rakor_teks_' + b.f, isi);

@@ -1,5 +1,6 @@
 'use client';
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PanelUbah, terapkanUbah, pilihElemen, CSS_UBAH } from '@/components/UbahBebas';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtDate } from '@/components/util';
 import { bolehPresentasi, PROMO, TARIF, biayaAiPerBalasan, PROGRAM_BIO, PROGRAM_PERMAI, PEMBANDING_BIO, pmt } from '@/lib/presentasi';
@@ -42,6 +43,7 @@ export default function PresentasiPage() {
   const [ke, setKe] = useState(0);
   const [cetak, setCetak] = useState(false);
   const [teks, setTeks] = useState({});      // kalimat yang sudah diedit (tersimpan di server)
+  const [pilih, setPilih] = useState(null);   // bagian slide yang diklik di mode edit (edit bebas)
   const [sembunyi, setSembunyi] = useState([]); // id slide yang disembunyikan saat presentasi & PDF
   const [tampil, setTampil] = useState(false); // sedang presentasi layar penuh
   const [edit, setEdit] = useState(false);   // mode edit teks
@@ -57,7 +59,7 @@ export default function PresentasiPage() {
     catch (e) { toast(e.message); }
   }
   async function simpanTeks(k, isi) {
-    try { const x = await api('/api/presentasi', { method: 'POST', body: JSON.stringify({ aksi: 'teks', k, teks: isi }) }); setTeks(x.teks || {}); setSunting(null); }
+    try { const x = await api('/api/presentasi', { method: 'POST', body: JSON.stringify({ aksi: 'teks', k, teks: isi }) }); setTeks(x.teks || {}); setSunting(null); setPilih(null); }
     catch (e) { toast(e.message); }
   }
   const panggung = useRef(null);
@@ -77,6 +79,7 @@ export default function PresentasiPage() {
     ro.observe(el); return () => ro.disconnect();
   }, [data]);
   const slides = useMemo(() => data ? susunSlide(data.map(P => ({ ...P, prospekEdit: prospekSimpan[P.p] })), dari, sampai) : [], [data, dari, sampai, prospekSimpan]);
+  const verUbah = useMemo(() => Math.random().toString(36).slice(2, 8), [slides, teks]); // eslint-disable-line — pasang ulang slide bila isi/editan berubah
   const tersembunyi = i => sembunyi.includes(slides[i]?.id);
   const geser = (i, arah) => { let j = i + arah; if (tampil) while (j >= 0 && j < slides.length && tersembunyi(j)) j += arah; return j < 0 || j >= slides.length ? i : j; };
   const terlihat = slides.filter((_, i) => !tersembunyi(i));
@@ -134,15 +137,20 @@ export default function PresentasiPage() {
         <button className="sort-btn" disabled={!slides.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
         <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!terlihat.length} onClick={layarPenuh}>▶ Mulai presentasi</button>
       </div></div>
-    {edit && <div className="pz-edbar">✎ Mode edit kalimat — klik teks bergaris putus-putus di slide untuk mengubah atau menghapusnya (yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi). Angka, tabel &amp; grafik tetap otomatis dari CRM. Teks yang sudah diubah bergaris emas.</div>}
+    {edit && <div className="pz-edbar">✎ Mode edit — klik bagian mana pun di slide (kalimat, angka, tabel, kartu, grafik, gambar) untuk mengubah atau menghapusnya — pakai ⬆ Bagian lebih besar untuk memilih kartu/tabel/grafik utuh. Yang dihapus tampil pudar dicoret, klik untuk menampilkan lagi. Yang tidak diubah tetap otomatis dari CRM; yang sudah diubah bergaris emas.</div>}
     <EdCtx.Provider value={{ teks, edit, buka: (k, isi, diubah, dihapus) => setSunting({ k, isi, diubah, dihapus }) }}>
     {!data ? <div className="loading">Menyusun slide dari data CRM…</div> : <div className="pz-wrap">
       <div className="card pz-daftar">{slides.map((s, i) => { const h = tersembunyi(i); return (<div key={i} className={'pz-baris' + (h ? ' hidden' : '')}>
         <button className={'pz-item' + (i === ke ? ' on' : '') + (s.bagian ? ' bagian' : '')} onClick={() => setKe(i)}><b>{String(i + 1).padStart(2, '0')}</b><span>{s.judul}</span></button>
         <button className="pz-mata" title={h ? 'Tampilkan lagi saat presentasi' : 'Sembunyikan saat presentasi & PDF'} onClick={() => ubahSembunyi(s.id, !h)}>{h ? '🚫' : '👁'}</button></div>); })}</div>
       <div style={{ minWidth: 0 }}>
-        <div ref={panggung} className="pz-panggung" onClick={e => { if (document.fullscreenElement) setKe(i => geser(i, 1)); }}>
-          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: 1280, height: 720 }}>{slides[ke]?.isi}</div>
+        <div ref={panggung} className="pz-panggung" onClick={e => {
+          if (document.fullscreenElement) { setKe(i => geser(i, 1)); return; }
+          if (!edit) return;
+          const root = e.currentTarget.querySelector('.pz-akar'), el = pilihElemen(e.target, root);
+          if (el) setPilih({ el, root, slideId: slides[ke]?.id });
+        }}>
+          <div className="pz-skala" style={{ transform: `scale(${skala})`, width: 1280, height: 720 }}>{slides[ke] && <Bungkus key={slides[ke].id + '|' + edit + '|' + verUbah} id={slides[ke].id} teks={teks} edit={edit}>{slides[ke].isi}</Bungkus>}</div>
           {!tampil && tersembunyi(ke) && <div className="pz-tanda">🚫 Disembunyikan — tidak tampil saat presentasi &amp; PDF</div>}
         </div>
         <div className="pz-nav"><button className="sort-btn" onClick={() => setKe(i => Math.max(0, i - 1))}>◀ Sebelumnya</button><b>{ke + 1} / {slides.length}</b>{sembunyi.length ? <span className="hint">{slides.length - terlihat.length} disembunyikan · {terlihat.length} tampil saat presentasi</span> : null}<button className="sort-btn" onClick={() => setKe(i => Math.min(slides.length - 1, i + 1))}>Berikutnya ▶</button></div>
@@ -150,8 +158,10 @@ export default function PresentasiPage() {
         {data.map(P => { const daftar = P.pr.lead?.belumFuList || []; return daftar.length ? (<details key={P.p} className="card pz-cek"><summary><b>{P.nama}: {daftar.length} lead belum di-follow up sales</b> <span className="hint">(untuk dicek, tidak tampil di slide) · lead aktif ≥ 2 hari tanpa catatan FU, janji temu, maupun transaksi</span></summary>
           <div className="tbl-wrap tbl-compact"><table><thead><tr><th>Lead</th><th>Nama</th><th>Masuk</th><th>Sumber</th><th>Sales</th><th>Status</th><th>Diinput oleh</th></tr></thead><tbody>{daftar.map(l => <tr key={l.lead_code}><td><a href={'/leads?lead=' + encodeURIComponent(l.lead_code)}>{l.lead_code}</a></td><td>{l.nama}</td><td>{fmtDate(l.tgl)}</td><td>{l.sumber}</td><td>{l.sales}</td><td>{l.status}</td><td>{l.oleh === 'markom' ? 'Marcom' : l.oleh || '—'}</td></tr>)}</tbody></table></div></details>) : null; })}
       </div></div>}
-    {cetak && <div className="pz-cetak">{terlihat.map((s, i) => <div key={i} className="pz-hal">{s.isi}</div>)}</div>}
+    {cetak && <div className="pz-cetak">{terlihat.map((s, i) => <div key={i} className="pz-hal"><Bungkus id={s.id} teks={teks}>{s.isi}</Bungkus></div>)}</div>}
     </EdCtx.Provider>
+    {pilih && <PanelUbah pilih={pilih} teks={teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}
+    <style>{CSS_UBAH}</style>
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
       <h3 style={{ marginTop: 0 }}>{sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
@@ -166,6 +176,13 @@ export default function PresentasiPage() {
 
 // ---------- teks yang bisa diedit (kalimat saja; angka & grafik tetap otomatis) ----------
 const EdCtx = createContext({ teks: {}, edit: false, buka: () => {} });
+// Pembungkus slide: setelah dipasang, editan "bagian mana pun" (alamat posisi) diterapkan ke DOM-nya.
+// Dipasang ulang (key berubah) setiap editan / data / mode edit berubah, jadi DOM selalu mulai dari versi asli.
+function Bungkus({ id, teks, edit, children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { terapkanUbah(ref.current, id, teks); }, []); // eslint-disable-line
+  return <div ref={ref} className={'pz-akar' + (edit ? ' pz-edit-on' : '')} style={{ width: '100%', height: '100%' }}>{children}</div>;
+}
 const HAPUS = '[[hapus]]'; // penanda kalimat yang dihapus dari slide
 function T({ k, children }) {
   const c = useContext(EdCtx);
