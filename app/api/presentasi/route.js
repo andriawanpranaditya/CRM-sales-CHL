@@ -1,4 +1,5 @@
 import { riwayatFU } from '@/lib/fuwajib-db';
+import { ringkasFollowUp } from '@/lib/ringkas-fu';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { hitungVisitor, siapkanJanjian } from '@/lib/janjian';
@@ -7,6 +8,7 @@ import { ringkasMarketing } from '@/lib/presentasi-marketing';
 import { analisaCampaign } from '@/lib/campaign-kreatif';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 // ===== Data tambahan untuk Presentasi Project (khusus akun Andriawan) =====
 // Penjualan & KPR diambil halaman dari /api/laporan-penjualan (aturan sama dengan Laporan Penjualan);
@@ -191,9 +193,12 @@ export async function GET(req) {
         const v = visB.filter(x => x.lead_code === l.lead_code).sort((a, b) => a.tgl.localeCompare(b.tgl)).at(-1);
         return { lead_code: l.lead_code, nama: l.nama, sales: l.sales || '', tipe: l.tipe, status: l.status, sumber: l.sumber, datang: v?.tgl || '', kategori: v?.kategori || '',
           update: last ? String([last.detail, last.objection ? 'Objection: ' + last.objection : ''].filter(Boolean).join(' · ')).slice(0, 160) : '',
-          tglUpdate: last ? String(last.tgl || last.created_at || '').slice(0, 10) : '', nextAction: last?.next_action || '', nextTgl: last?.next_tgl || '' };
+          tglUpdate: last ? String(last.tgl || last.created_at || '').slice(0, 10) : '', nextAction: last?.next_action || '', nextTgl: last?.next_tgl || '', _fu: fu.slice(-8) };
       }).filter(p => (p.tglUpdate || '') >= batas7 || (p.datang || '') >= batas7) // hanya yang ada follow up / kunjungan 7 hari terakhir
         .sort((a, b) => (urutStatus[a.status] ?? 4) - (urutStatus[b.status] ?? 4) || (b.tglUpdate || b.datang || '').localeCompare(a.tglUpdate || a.datang || ''));
+      // Update terakhir = rangkuman hasil follow up terakhir (sama dengan kolom Keterangan Report Sales)
+      const rangkum = await ringkasFollowUp(sql, prospekBulan.map(p => ({ lead_code: p.lead_code, nama: p.nama, status: p.status, fu: p._fu }))).catch(() => ({}));
+      prospekBulan.forEach(p => { if (rangkum[p.lead_code]) p.update = rangkum[p.lead_code]; delete p._fu; });
     }
   } catch (e) { prospekBulan = []; }
   delete visitor._rows;

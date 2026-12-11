@@ -6,6 +6,7 @@ import Toast, { toast } from '@/components/Toast';
 import { api, catatUnduh } from '@/components/util';
 import { bolehPresentasi } from '@/lib/presentasi';
 import { labelPeriode } from '@/lib/periode-laporan';
+import { bacaPesanSlide } from '@/lib/pesan-slide-doc';
 
 // ===== Report Sales & Report Marketing — halaman slide bersama (sistem sama dengan Presentasi Project & Presentasi Rakor) =====
 // Pilihan periode (preset atau rentang tanggal bebas) + pilihan project (Bio District & Permai Indah tidak digabung).
@@ -266,7 +267,9 @@ export default function ReportSlide({ jenis, apiUrl, judul, dokumen, adaTarget =
   }
   // Word = versi dokumen lengkap (semua transaksi & prospek), angka sama dengan slide
   function unduhWord() {
-    const html = dokumen(data, { logoTag: logo.current, me: me || {} });
+    // judul & insight tiap slide ikut editan ✎ Edit kalimat
+    const pesan = bacaPesanSlide(slides, data?.teks || {}, terapkanUbah);
+    const html = dokumen(data, { logoTag: logo.current, me: me || {}, pesan });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + html], { type: 'application/msword' }));
     a.download = namaFile() + '.doc'; document.body.appendChild(a); a.click(); a.remove();
     catatUnduh(judul, `Word ${namaFile()}`); toast(judul + ' Word terunduh');
