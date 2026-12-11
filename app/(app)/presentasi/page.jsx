@@ -482,7 +482,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     const manual = PS.daftar.map(x => ({ ...x, manual: true }));
     const otomatis = (PS.otomatis === false ? [] : pr.prospekBulan || []).filter(p => !manual.some(m => sama(m.nama, p.nama))).map(p => ({
       nama: p.nama, sales: penanggungKinerja({ project: P.p, sales: p.sales, tgl: p.tglUpdate || p.datang || hariIni() }, P.akun || []),
-      peran: p.status || '',
+      peran: p.status || '', profil: p.profil || '',
       tipe: (String(p.tipe).toUpperCase().match(/TIPE\s*([ABC])/) || [])[1] ? [String(p.tipe).toUpperCase().match(/TIPE\s*([ABC])/)[1]] : promo.programPermai ? ['X'] : [], unit: 1, keteranganUnit: p.tipe ? String(p.tipe).replace(/^TIPE\s*/i, 'Tipe ') : '—',
       update: p.update ? (p.update.length > 115 ? p.update.slice(0, 112).replace(/\s+\S*$/, '') + '…' : p.update) : '—', tahap: p.status === 'Hot' ? 'Siap Booking' : p.status === 'Site Visit' ? 'Sudah visit' : p.status === 'Appointment' ? 'Janji temu' : p.status === 'Warm' ? 'Pertimbangan' : 'Follow up',
       langkah: !umum(p.nextAction) ? `${p.nextAction}${p.nextTgl ? ` (${tglPendek(p.nextTgl)})` : ''}` : p.status === 'Hot' ? `Jadwalkan closing; siapkan simulasi ${caraBayar} bila terkendala KPR` : p.datang ? `Follow up hasil kunjungan; tawarkan ${caraBayar} bila terkendala KPR` : `Ajak kunjungan / presentasi unit; siapkan simulasi cara bayar termasuk ${caraBayar}`, kode: p.lead_code }));
@@ -496,7 +496,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     const blnP = PS.bulan || hariIni().slice(0, 7);
     const kosong = !semua.length;
     // Halaman dibagi menurut perkiraan tinggi baris agar tabel tidak terpotong
-    const tinggiP = x => 14 + 15 * Math.max(2, Math.ceil(String(x.update || '').length / 40), Math.ceil(String(x.langkah || '').length / 58));
+    const tinggiP = x => 14 + (x.profil ? 13 : 0) + 15 * Math.max(2, Math.ceil(String(x.update || '').length / 40), Math.ceil(String(x.langkah || '').length / 58));
     const halP = []; { let cur = [], isi = 0; semua.forEach(x => { const t = tinggiP(x); if (cur.length && isi + t > (halP.length ? 455 : 270)) { halP.push(cur); cur = []; isi = 0; } cur.push(x); isi += t; }); halP.push(cur); }
     let tanpaCatatan = false; // sisa 1–2 baris digabung ke halaman sebelumnya (tanpa catatan kaki) agar tidak ada slide hampir kosong
     if (halP.length > 2) { const A0 = halP[halP.length - 2], A1 = halP[halP.length - 1]; if (A1.length <= 2 && [...A0, ...A1].reduce((x, y) => x + tinggiP(y), 0) <= 515) { halP.splice(-2, 2, [...A0, ...A1]); tanpaCatatan = true; } }
@@ -505,7 +505,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     const tabelP = (hal, h) => (<>
       <table className="pz-tb s cmp"><colgroup><col style={{ width: '19%' }} /><col style={{ width: '14%' }} /><col style={{ width: '24%' }} /><col style={{ width: '11%' }} /><col /></colgroup>
         <thead><tr><th>Prospek · sales</th><th>Minat unit</th><th>Update terakhir</th><th>Tahap</th><th>Langkah berikut</th></tr></thead>
-        <tbody>{kosong && !h && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '26px 10px', color: '#5B6E66', fontWeight: 600, background: '#fff' }}>Belum ada prospek bulan ini.</td></tr>}{hal.map(x => <tr key={kunci(x)}><td>{x.nama}<span className="pz-sub" style={{ display: 'block', fontSize: 10.5, fontWeight: 600 }}>{x.peran} · {x.sales || '—'}</span></td>
+        <tbody>{kosong && !h && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '26px 10px', color: '#5B6E66', fontWeight: 600, background: '#fff' }}>Belum ada prospek bulan ini.</td></tr>}{hal.map(x => <tr key={kunci(x)}><td>{x.nama}<span className="pz-sub" style={{ display: 'block', fontSize: 10.5, fontWeight: 600 }}>{x.peran} · {x.sales || '—'}</span>{x.profil ? <span className="pz-sub" style={{ display: 'block', fontSize: 10 }}>{x.profil}</span> : null}</td>
           <td><b>{x.keteranganUnit || (x.tipe || []).filter(t => t !== 'X').map(t => 'Tipe ' + t).join(' atau ') || '—'}</b></td>
           <td>{x.update || '—'}</td>
           <td><span className="pz-chip" style={{ background: (warnaTahap[x.tahap] || G) + '1A', color: warnaTahap[x.tahap] || G, fontSize: 11 }}>{x.tahap || 'Follow up'}</span></td>
