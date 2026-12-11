@@ -71,6 +71,7 @@ function Slide({ s, diam, edit, teks, migrasi }) {
 // ===== Kelola prospek (Report Sales) — seperti di Presentasi Project: ubah kolom, tambah, hapus; slide & ringkasan ikut =====
 const KOLOM_P = ['nama', 'sales', 'skor', 'status', 'unit', 'catatan', 'langkah'];
 const prospekBaru = () => ({ id: 'M' + Date.now().toString(36), baru: true, nama: '', sales: '', skor: 50, status: 'Prospek', unit: '', keterangan: '', nilai: '', catatan: '', langkah: '' });
+const STATUS_P = ['Reserved', 'Hot', 'Site Visit', 'Appointment', 'Warm', 'Negosiasi', 'Diskusi keluarga', 'Proses KPR', 'Referensi'];
 export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
   const awal = () => (data.prospekKelola || []).map(p => p.baru ? { ...p.nilai, id: p.id, baru: true, kategori: p.kategori, diSlide: p.diSlide }
     : { ...p.nilai, id: p.id, auto: p.auto, keterangan: p.keterangan, kategori: p.kategori, dihapus: p.dihapus, diSlide: p.diSlide, kHapus: p.kHapus });
@@ -107,7 +108,7 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
           {x.baru ? <input value={x.keterangan || ''} onChange={e => set(i, 'keterangan', e.target.value)} placeholder="Tipe / cara bayar" style={{ marginTop: 4 }} /> : <div className="hint" style={{ fontSize: 11 }}>{x.id}{x.keterangan ? ' · ' + x.keterangan : ''}</div>}</td>
         <td><input value={x.sales || ''} style={ub('sales')} onChange={e => set(i, 'sales', e.target.value)} placeholder="Sales / agent" /></td>
         <td><input type="number" min={0} max={100} value={x.skor ?? ''} style={ub('skor')} onChange={e => set(i, 'skor', e.target.value)} /><div className="hint" style={{ fontSize: 10.5 }}>{x.kategori || ''}</div></td>
-        <td><input value={x.status || ''} style={ub('status')} onChange={e => set(i, 'status', e.target.value)} placeholder="Hot / Site Visit / Reserved" list="kp-status" /></td>
+        <td><select value={x.status || ''} style={ub('status')} onChange={e => set(i, 'status', e.target.value)} title="Ubah status — kategori & angka ringkasan ikut status">{[...new Set([x.status, ...STATUS_P].filter(Boolean))].map(s => <option key={s} value={s}>{s}</option>)}</select></td>
         <td><input value={x.unit || ''} style={ub('unit')} onChange={e => set(i, 'unit', e.target.value)} placeholder="mis. Bio Ave 3 no.05" />
           {x.baru && <input type="number" min={0} value={x.nilai || ''} onChange={e => set(i, 'nilai', e.target.value)} placeholder="Nilai (Rp)" title="Potensi nilai untuk ringkasan & proyeksi" style={{ marginTop: 4 }} />}</td>
         
@@ -118,7 +119,6 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
             : <button className="sort-btn" disabled={ubah || jalan} title={ubah ? 'Simpan perubahan dulu' : x.dihapus ? 'Tampilkan lagi di slide' : 'Hapus dari slide & ringkasan'} onClick={() => simpanTeks(x.kHapus, x.dihapus ? null : HAPUS)}>{x.dihapus ? '↺' : '🗑'}</button>}
           {beda(x) && <button className="sort-btn" title="Kembalikan semua kolom ke otomatis" onClick={() => { setRows(r => r.map((y, j) => j === i ? { ...y, ...y.auto } : y)); setUbah(true); }}>↺</button>}</td></tr>; })}
         {!rows.length && <tr><td colSpan={10} className="hint" style={{ textAlign: 'center', padding: 14 }}>Belum ada prospek otomatis di periode ini — tambahkan manual bila ada.</td></tr>}</tbody></table></div>
-    <datalist id="kp-status">{['Reserved', 'Hot', 'Site Visit', 'Appointment', 'Warm', 'Negosiasi', 'Diskusi keluarga', 'Proses KPR'].map(x => <option key={x} value={x} />)}</datalist>
     <div className="pz-kp-aksi"><button className="sort-btn" onClick={() => { setRows(r => [...r, prospekBaru()]); setUbah(true); }}>＋ Tambah prospek</button>
       <span style={{ flex: 1 }} />
       <button className="sort-btn" disabled={jalan} title="Hapus semua ubahan, prospek tambahan & editan kalimat di slide prospek periode ini" onClick={reset}>↺ Kembalikan ke data CRM</button>
