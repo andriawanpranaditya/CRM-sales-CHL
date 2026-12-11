@@ -45,6 +45,33 @@ async function cekAkses() {
   return { user };
 }
 
+// Tabel daftar prospek berubah 11 Des 2026: kolom lama # · Konsumen · Sales · Skor · Posisi(status + baris tanggal) · Langkah closing
+// → baru # · Konsumen · Sales · Status · Keterangan. Editan sel & baris tambahan lama dipindah ke kolom baru (sekali jalan).
+function pindahKolomProspek(tk) {
+  const out = {}; let n = 0;
+  Object.entries(tk || {}).forEach(([k, v]) => {
+    const t = /^(prospek(?:-\d+)?@[\d.]*~[\w-]+)#tambah$/.exec(k);
+    if (t) { try { const arr = JSON.parse(v); if (Array.isArray(arr) && arr.some(r => Array.isArray(r) && r.length >= 6)) { out[k] = JSON.stringify(arr.map(r => Array.isArray(r) && r.length >= 6 ? [r[0], r[1], r[2], r[4], r[5]] : r)); n++; return; } } catch {} out[k] = v; return; }
+    const m = /^(prospek(?:-\d+)?@[\d.]*~[\w-]+)\.(\d+)((?:\.\d+)*)$/.exec(k);
+    if (!m) { out[k] = v; return; }
+    const [, dasar, kol, sisa] = m, c = Number(kol);
+    if (c <= 2) { out[k] = v; return; }
+    if (c === 3) { if (/^\s*\d{1,3}\s*$/.test(String(v))) { n++; return; } out[k] = v; return; } // skor lama dibuang; selain angka = editan Status versi baru
+    if (c === 4) { if (sisa === '.0') { out[`${dasar}.3.0`] = v; n++; return; } if (sisa.startsWith('.1')) { n++; return; } out[k] = v; return; } // status lama → kolom Status; baris tanggal lama dibuang
+    if (c === 5) { out[`${dasar}.4${sisa}`] = v; n++; return; } // langkah closing lama → Keterangan
+    out[k] = v;
+  });
+  return { out, n };
+}
+async function migrasiTeksProspek(sql) {
+  const versi = await ambil(sql, 'lapbul_teks_versi', {});
+  if (versi.prospekKolom >= 2) return;
+  const semua = { ...(await ambil(sql, 'lapbul_teks', {})) }; let total = 0;
+  Object.keys(semua).forEach(kl => { const { out, n } = pindahKolomProspek(semua[kl]); if (n) { semua[kl] = out; total += n; } });
+  if (total) await simpan(sql, 'lapbul_teks', semua);
+  await simpan(sql, 'lapbul_teks_versi', { ...versi, prospekKolom: 2 });
+}
+
 export async function GET(req) {
   const { user, err } = await cekAkses(); if (err) return err;
   const sql = db();
@@ -66,6 +93,7 @@ export async function GET(req) {
       susunLaporan(sql, { dari, sampai, projects: [pj], segar: q.get('segar') === '1', mode: 'sales' }),
       cekLeadSales(sql, [pj], hariIni).catch(e => { console.error('cek lead sales', e); return null; }),
     ]);
+    await migrasiTeksProspek(sql).catch(e => console.error('migrasi teks prospek', e));
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const pt = periodeTeks(lap);
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
@@ -149,6 +177,16 @@ export async function POST(req) {
     Object.keys(tk).forEach(k => { const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)\./.exec(k); if (m && ubah[m[1]]) { delete tk[k]; lepas++; } });
     if (lepas) { if (Object.keys(tk).length) semuaTeks[kl] = tk; else delete semuaTeks[kl]; await simpan(sql, 'lapbul_teks', semuaTeks); }
     return Response.json({ ok: true, ubah, baru });
+  }
+  // ↺ Kembalikan semua prospek ke data CRM: hapus ubahan & prospek tambahan panel, serta semua editan di slide prospek (periode + project ini)
+  if (b.aksi === 'prospek-reset' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.project) {
+    const kl = kunciLap(per, b.project);
+    const semua = { ...(await ambil(sql, 'lapbul_prospek', {})) };
+    if (semua[kl]) { delete semua[kl]; await simpan(sql, 'lapbul_prospek', semua); }
+    const semuaTeks = { ...(await ambil(sql, 'lapbul_teks', {})) }, tk = { ...(semuaTeks[kl] || {}) };
+    let n = 0; Object.keys(tk).forEach(k => { if (/^prospek(-\d+)?[@.]/.test(k)) { delete tk[k]; n++; } });
+    if (n) { if (Object.keys(tk).length) semuaTeks[kl] = tk; else delete semuaTeks[kl]; await simpan(sql, 'lapbul_teks', semuaTeks); }
+    return Response.json({ ok: true, dihapus: n });
   }
   if (b.aksi === 'teks' && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2})$/.test(per) && b.k && /^([\w-]+\.(\d+|catatan)|[\w-]{1,80}@(\d{1,3}|~[\w-]{1,40})(\.(\d{1,3}|~[\w-]{1,40})){0,24}(#(tambah|kolbaru|kol\d{1,2}))?)$/.test(String(b.k))) {
     const semua = { ...(await ambil(sql, 'lapbul_teks', {})) };
