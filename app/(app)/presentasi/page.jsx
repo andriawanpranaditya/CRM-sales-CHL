@@ -208,21 +208,21 @@ function KelolaProspek({ P, simpan, onSimpan }) {
   return (<details className="card pz-cek pz-kp"><summary><b>✎ Kelola prospek — {P.nama}</b> <span className="hint">({rows.length} prospek · tambah, ubah, atau hapus; tersimpan untuk slide Prospek)</span></summary>
     <div className="pz-kp-atas"><label>Bulan <input type="month" value={bulan} onChange={e => { setBulan(e.target.value); setUbah(true); }} /></label>
       <span className="hint">Kolom "Nilai" dipakai untuk menghitung potensi nilai{permai ? ' (harga Permai Bisa)' : ' dari harga Price List per tipe'}.</span></div>
-    <div className="tbl-wrap"><table className="pz-kp-tb"><thead><tr><th style={{ width: 22 }}>#</th><th style={{ width: '11%' }}>Nama prospek</th><th style={{ width: '8%' }}>Sales / agent</th><th style={{ width: '7%' }}>Peran</th><th style={{ width: '7%' }}>Minat unit</th>{permai ? null : <th style={{ width: 86 }}>Nilai (tipe)</th>}<th style={{ width: 44 }}>Unit</th><th>Update terakhir</th><th style={{ width: '8%' }}>Tahap</th><th style={{ width: 112 }}>Target closing</th><th>Langkah berikut</th><th style={{ width: 40 }}></th></tr></thead>
+    <div className="tbl-wrap"><table className="pz-kp-tb"><thead><tr><th style={{ width: 22 }}>#</th><th style={{ width: '11%' }}>Nama prospek</th><th style={{ width: '10%' }}>Sales / peran</th><th style={{ width: 104 }}>Minat · tipe · unit</th><th>Update terakhir</th><th style={{ width: 118 }}>Tahap · target</th><th>Langkah berikut</th><th style={{ width: 40 }}></th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={i}>
         <td>{i + 1}</td>
         <td><input value={x.nama || ''} onChange={e => set(i, 'nama', e.target.value)} placeholder="Nama" /></td>
-        <td><input value={x.sales || ''} onChange={e => set(i, 'sales', e.target.value)} placeholder="Sales / agent" /></td>
-        <td><input value={x.peran || ''} onChange={e => set(i, 'peran', e.target.value)} placeholder="Sales in-house / Agent" list="kp-peran" /></td>
-        <td><input value={x.keteranganUnit || ''} onChange={e => set(i, 'keteranganUnit', e.target.value)} placeholder="mis. Tipe B" /></td>
-        {permai ? null : <td className="kp-tipe">{['A', 'B', 'C'].map(t => <label key={t}><input type="checkbox" checked={(x.tipe || []).includes(t)} onChange={() => togTipe(i, t)} />{t}</label>)}</td>}
-        <td><input type="number" min={1} max={20} value={x.unit || 1} onChange={e => set(i, 'unit', Number(e.target.value) || 1)} /></td>
+        <td><input value={x.sales || ''} onChange={e => set(i, 'sales', e.target.value)} placeholder="Sales / agent" />
+          <input value={x.peran || ''} onChange={e => set(i, 'peran', e.target.value)} placeholder="Peran" list="kp-peran" title="Sales in-house / Agent / Walk in" style={{ marginTop: 4 }} /></td>
+        <td><input value={x.keteranganUnit || ''} onChange={e => set(i, 'keteranganUnit', e.target.value)} placeholder="Minat, mis. Tipe B" />
+          {permai ? null : <div className="kp-tipe" style={{ marginTop: 4 }} title="Nilai (tipe)">{['A', 'B', 'C'].map(t => <label key={t}><input type="checkbox" checked={(x.tipe || []).includes(t)} onChange={() => togTipe(i, t)} />{t}</label>)}</div>}
+          <input type="number" min={1} max={20} value={x.unit || 1} onChange={e => set(i, 'unit', Number(e.target.value) || 1)} title="Jumlah unit" style={{ marginTop: 4 }} /></td>
         <td><textarea rows={5} value={x.update || ''} onChange={e => set(i, 'update', e.target.value)} /></td>
-        <td><select value={x.tahap || 'Follow up'} onChange={e => set(i, 'tahap', e.target.value)}>{[...new Set([...TAHAP_PROSPEK, x.tahap].filter(Boolean))].map(t => <option key={t}>{t}</option>)}</select></td>
-        <td><input type="date" value={x.target || ''} onChange={e => set(i, 'target', e.target.value)} title="Target closing (Booking)" /></td>
+        <td><select value={x.tahap || 'Follow up'} onChange={e => set(i, 'tahap', e.target.value)}>{[...new Set([...TAHAP_PROSPEK, x.tahap].filter(Boolean))].map(t => <option key={t}>{t}</option>)}</select>
+          <input type="date" value={x.target || ''} onChange={e => set(i, 'target', e.target.value)} title="Target closing (Booking)" style={{ marginTop: 4 }} /></td>
         <td><textarea rows={5} value={x.langkah || ''} onChange={e => set(i, 'langkah', e.target.value)} /></td>
         <td><button className="sort-btn" title="Hapus prospek" onClick={() => { setRows(r => r.filter((_, j) => j !== i)); setUbah(true); }}>🗑</button></td></tr>)}
-        {!rows.length && <tr><td colSpan={12} className="hint" style={{ textAlign: 'center', padding: 14 }}>Belum ada prospek — slide menampilkan "Belum ada prospek bulan ini".</td></tr>}</tbody></table></div>
+        {!rows.length && <tr><td colSpan={8} className="hint" style={{ textAlign: 'center', padding: 14 }}>Belum ada prospek — slide menampilkan "Belum ada prospek bulan ini".</td></tr>}</tbody></table></div>
     <datalist id="kp-peran"><option value="Sales in-house" /><option value="Agent" /><option value="Walk in" /></datalist>
     <div className="pz-kp-aksi"><button className="sort-btn" onClick={() => { setRows(r => [...r, { nama: '', sales: '', peran: 'Sales in-house', keteranganUnit: '', tipe: permai ? ['X'] : [], unit: 1, update: '', tahap: 'Follow up', target: '', langkah: '' }]); setUbah(true); }}>+ Tambah prospek</button>
       <span style={{ flex: 1 }} />
