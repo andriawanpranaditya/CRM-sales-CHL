@@ -2,6 +2,7 @@ import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { aturUlangProspek, susunLaporan, terapkanKelolaProspek, cekLeadSales } from '@/lib/laporan-bulanan';
+import { profilLead } from '@/lib/profil-lead';
 import { simpanTargetTahunan } from '@/lib/target-lead';
 import { susunSlide } from '@/lib/laporan-bulanan-slide';
 import { bolehPresentasi } from '@/lib/presentasi';
@@ -136,7 +137,7 @@ export async function GET(req) {
     const urutSlide = [...(d.prospek?.daftar || []).filter(p => p.kategori !== 'Perlu didorong'), ...(d.prospek?.daftar || []).filter(p => p.kategori === 'Perlu didorong')]
       .filter(p => !hapusSet.has(idP(p))).slice(0, 12).map(p => p.lead_code);
     const kolom = p => ({ nama: p.nama || '', sales: p.sales || '', skor: p.skor ?? '', status: p.status || '', unit: p.unit || '', catatan: p.catatan || '', langkah: (p.langkah || []).join('\n') });
-    const prospekKelola = (d.prospek?.daftar || []).map(p => ({ id: p.lead_code, idSlide: idP(p), baru: !!p.baru, kategori: p.kategori, keterangan: p.baru ? p.tipe : [p.tipe, p.bayar].filter(Boolean).join(' · '),
+    const prospekKelola = (d.prospek?.daftar || []).map(p => ({ id: p.lead_code, idSlide: idP(p), baru: !!p.baru, kategori: p.kategori, keterangan: p.baru ? p.tipe : [p.tipe, p.bayar, profilLead(p)].filter(Boolean).join(' · '),
       nilai: p.baru ? (kelolaSimpan.baru || []).find(x => String(x.id) === p.lead_code) || kolom(p) : kolom(p), auto: p.baru ? null : kolom(asli.get(p.lead_code) || p),
       dihapus: hapusSet.has(idP(p)), diSlide: urutSlide.includes(p.lead_code), kHapus: `prospek@~${idP(p)}` }));
     // Slide ringkasan prospek, proyeksi & sorotan ikut daftar yang sudah diedit (hapus / tambah baris)
