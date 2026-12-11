@@ -67,6 +67,7 @@ export function terapkanUbah(root, slideId, teks) {
     .filter((x, i, arr) => arr.findIndex(y => y.jalur === x.jalur && y.akhir === x.akhir) === i);
   milik.filter(x => !x.akhir).sort((a, b) => b.jalur.length - a.jalur.length).forEach(({ jalur, v }) => {
     const el = cari(root, jalur); if (!el) return;
+    if (el.closest?.('[data-tetap]')) return; // angka & grafik yang dihitung dari data CRM selalu ikut data, editan lama diabaikan
     if (v === HAPUS) { el.setAttribute('data-hapus', '1'); el.setAttribute('data-ubah', '1'); return; }
     if (el.getAttribute('data-asli') == null) el.setAttribute('data-asli', el.textContent);
     if (el instanceof SVGElement) el.textContent = v; // tulisan grafik
@@ -114,7 +115,7 @@ const bisaTeks = el => !!el && [...el.querySelectorAll('*')].every(x => INLINE.h
 // Bisa diketik ulang: semua bagian berisi tulisan (termasuk sel yang berisi nama + keterangan di bawahnya), kecuali
 // wadah besar (tabel, baris, grafik utuh, gambar, daftar poin, kartu berisi tabel/grafik)
 const WADAH = new Set(['TABLE', 'TBODY', 'THEAD', 'TR', 'SECTION', 'UL', 'OL', 'IMG', 'svg', 'SVG', 'rect', 'path', 'line', 'circle', 'g']);
-const bisaDiketik = el => !!el && !WADAH.has(el.tagName) && !el.querySelector('table,svg,img,ul,ol,section') && (el.textContent || '').trim().length > 0 && (el.textContent || '').length <= 2000;
+const bisaDiketik = el => !!el && !WADAH.has(el.tagName) && !el.closest?.('[data-tetap]') && !el.querySelector('table,svg,img,ul,ol,section') && (el.textContent || '').trim().length > 0 && (el.textContent || '').length <= 2000;
 // Elemen yang dipilih saat diklik: tulisan kecil di dalam kalimat (b, span…) → kalimat/sel utuhnya; kalimat ber-data-k diutamakan;
 // apa pun di dalam baris tambahan → baris tambahan itu
 export function pilihElemen(target, root) {
