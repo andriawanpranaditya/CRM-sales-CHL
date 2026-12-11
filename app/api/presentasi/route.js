@@ -1,6 +1,7 @@
 import { riwayatFU } from '@/lib/fuwajib-db';
 import { ringkasFollowUp } from '@/lib/ringkas-fu';
 import { profilLead } from '@/lib/profil-lead';
+import { kanalLead } from '@/lib/presentasi-marketing';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { hitungVisitor, siapkanJanjian } from '@/lib/janjian';
@@ -178,7 +179,7 @@ export async function GET(req) {
     const visB = (await hitungVisitor(sql, { dari: awalBulan, sampai: today, pp: [pj] })).filter(v => v.hitung && v.kategori !== 'trx');
     const kodeVisit = [...new Set(visB.map(v => v.lead_code).filter(Boolean))];
     const ld = await sql`SELECT lead_code, nama, sales, COALESCE(tipe, '') AS tipe, status, COALESCE(sumber, '') AS sumber,
-      COALESCE(domisili, '') AS domisili, COALESCE(kerja, '') AS kerja, COALESCE(usia::text, '') AS usia FROM leads
+      COALESCE(domisili, '') AS domisili, COALESCE(kerja, '') AS kerja, COALESCE(usia::text, '') AS usia, COALESCE(walkin_info, '') AS walkin_info, COALESCE(campaign, '') AS campaign FROM leads
       WHERE project = ${pj} AND COALESCE(sumber, '') NOT ILIKE 'import%' AND status NOT IN ('Drop', 'Lost', 'Batal', 'Booking', 'Closing', 'Reserved')
         AND (status IN ('Hot', 'Site Visit', 'Appointment', 'Warm') OR lead_code = ANY(${kodeVisit}::text[]))`;
     const kode = ld.map(l => l.lead_code);
@@ -193,7 +194,7 @@ export async function GET(req) {
         const fu = riw.filter(f => f.lead_code === l.lead_code && (f.oleh_role || '') !== 'markom' && f.created_by !== 'auto-wa' && !String(f.detail || '').startsWith('Leads to Sales'));
         const last = fu[fu.length - 1];
         const v = visB.filter(x => x.lead_code === l.lead_code).sort((a, b) => a.tgl.localeCompare(b.tgl)).at(-1);
-        return { lead_code: l.lead_code, nama: l.nama, sales: l.sales || '', tipe: l.tipe, status: l.status, sumber: l.sumber, datang: v?.tgl || '', kategori: v?.kategori || '', profil: profilLead(l),
+        return { lead_code: l.lead_code, nama: l.nama, sales: l.sales || '', tipe: l.tipe, status: l.status, sumber: l.sumber, datang: v?.tgl || '', kategori: v?.kategori || '', profil: profilLead({ ...l, sumberLead: kanalLead(l) }),
           update: last ? String([last.detail, last.objection ? 'Objection: ' + last.objection : ''].filter(Boolean).join(' · ')).slice(0, 160) : '',
           tglUpdate: last ? String(last.tgl || last.created_at || '').slice(0, 10) : '', nextAction: last?.next_action || '', nextTgl: last?.next_tgl || '', _fu: fu.slice(-8) };
       }).filter(p => (p.tglUpdate || '') >= batas7 || (p.datang || '') >= batas7) // hanya yang ada follow up / kunjungan 7 hari terakhir
