@@ -92,6 +92,34 @@ async function pindahBarisSlideKePanel(sql, kl) {
   await simpan(sql, 'lapbul_teks', baru);
 }
 
+// Editan sel di tabel daftar prospek (✎ Edit kalimat di slide) dipindah ke panel Kelola prospek supaya isinya sama di dua tempat.
+// Kolom: 1 Konsumen (.0 = nama) · 2 Sales · 3 Status (.0 = status) · 4 Keterangan. Isi di slide yang dipakai (menimpa isi panel).
+// Sel yang dihapus ([[hapus]]) & baris keterangan kecil di bawah nama tetap sebagai editan slide.
+async function pindahSelSlideKePanel(sql, kl) {
+  const semuaTeks = await ambil(sql, 'lapbul_teks', {}), tk = semuaTeks[kl] || {};
+  const pindah = [];
+  Object.entries(tk).forEach(([k, v]) => {
+    const m = /^prospek(?:-\d+)?@[\d.]*~([\w-]+)\.(\d+)((?:\.\d+)*)$/.exec(k);
+    if (!m || v === '[[hapus]]' || !String(v ?? '').trim()) return;
+    const [, id, kol, sisa] = m, c = Number(kol);
+    const f = c === 4 && !sisa ? 'langkah' : c === 1 && sisa === '.0' ? 'nama' : c === 2 && !sisa ? 'sales' : c === 3 && (!sisa || sisa === '.0') ? 'status' : null;
+    if (f) pindah.push({ k, id, f, v: String(v).trim() });
+  });
+  if (!pindah.length) return;
+  const semua = { ...(await ambil(sql, 'lapbul_prospek', {})) }, kel = { ubah: {}, baru: [], ...(semua[kl] || {}) };
+  const ubah = { ...(kel.ubah || {}) }, baru = (kel.baru || []).map(x => ({ ...x }));
+  const batas = { nama: 120, sales: 80, status: 40, langkah: 600 };
+  pindah.forEach(({ id, f, v }) => {
+    const nilai = v.slice(0, batas[f]);
+    const b = baru.find(x => String(x.id) === id);
+    if (b) b[f] = nilai; else ubah[id] = { ...(ubah[id] || {}), [f]: nilai };
+  });
+  semua[kl] = { ...kel, ubah, baru }; await simpan(sql, 'lapbul_prospek', semua);
+  const sisaTk = { ...tk }; pindah.forEach(x => delete sisaTk[x.k]);
+  const out = { ...semuaTeks }; if (Object.keys(sisaTk).length) out[kl] = sisaTk; else delete out[kl];
+  await simpan(sql, 'lapbul_teks', out);
+}
+
 export async function GET(req) {
   const { user, err } = await cekAkses(); if (err) return err;
   const sql = db();
@@ -117,6 +145,7 @@ export async function GET(req) {
     const pt = periodeTeks(lap);
     // Baris prospek yang ditambah lewat "✎ Edit kalimat" di slide dipindah jadi prospek tambahan di panel Kelola prospek
     await pindahBarisSlideKePanel(sql, kunciLap(pt, pj)).catch(e => console.error('pindah baris prospek', e));
+    await pindahSelSlideKePanel(sql, kunciLap(pt, pj)).catch(e => console.error('pindah sel prospek', e));
     const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
     // Panel "Kelola prospek": ubahan kolom & prospek tambahan untuk periode + project ini
