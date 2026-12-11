@@ -89,6 +89,13 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
       toast('Prospek tersimpan — slide & ringkasan diperbarui'); setUbah(false); onSimpan(); }
     catch (e) { toast(e.message); } finally { setJalan(false); }
   }
+  async function reset() {
+    if (!window.confirm(`Kembalikan semua prospek ${data.project} periode ini ke data CRM?\n\nSemua ubahan, prospek tambahan, prospek yang dihapus, dan editan kalimat di slide prospek akan dihapus.`)) return;
+    setJalan(true);
+    try { await api(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'prospek-reset', periode: data.periodeTeks, project: data.project }) });
+      toast('Prospek dikembalikan ke data CRM'); setUbah(false); onSimpan(); }
+    catch (e) { toast(e.message); } finally { setJalan(false); }
+  }
   const tampil = rows.filter(x => !x.dihapus).length, diSlide = rows.filter(x => x.diSlide).length;
   return (<details className="card pz-cek pz-kp" style={{ marginTop: 12 }}><summary><b>✎ Kelola prospek — {data.project}</b> <span className="hint">({tampil} prospek{rows.length - tampil ? ` · ${rows.length - tampil} dihapus` : ''} · {diSlide} tampil di slide · ubah kolom, tambah, atau hapus; slide prospek, ringkasan & proyeksi ikut berubah · tersimpan untuk periode ini)</span></summary>
     <div className="hint" style={{ margin: '8px 0' }}>Kolom yang tidak diubah tetap otomatis dari CRM (bergaris emas = sudah diubah). Skor hanya untuk urutan & kategori di ringkasan (tidak tampil di slide): ≥ 65 siap closing, 45–64 prospek kuat, &lt; 45 perlu didorong. Keterangan: satu baris per poin (maks. 3). Slide menampilkan 12 prospek teratas.</div>
@@ -114,6 +121,7 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
     <datalist id="kp-status">{['Reserved', 'Hot', 'Site Visit', 'Appointment', 'Warm', 'Negosiasi', 'Diskusi keluarga', 'Proses KPR'].map(x => <option key={x} value={x} />)}</datalist>
     <div className="pz-kp-aksi"><button className="sort-btn" onClick={() => { setRows(r => [...r, prospekBaru()]); setUbah(true); }}>＋ Tambah prospek</button>
       <span style={{ flex: 1 }} />
+      <button className="sort-btn" disabled={jalan} title="Hapus semua ubahan, prospek tambahan & editan kalimat di slide prospek periode ini" onClick={reset}>↺ Kembalikan ke data CRM</button>
       {ubah && <button className="sort-btn" onClick={() => { setRows(awal()); setUbah(false); }}>Batal</button>}
       <button className="btn btn-primary" style={{ width: 'auto' }} disabled={!ubah || jalan} onClick={simpan}>{jalan ? 'Menyimpan…' : 'Simpan prospek'}</button></div></details>);
 }
