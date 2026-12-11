@@ -72,6 +72,25 @@ async function migrasiTeksProspek(sql) {
   await simpan(sql, 'lapbul_teks_versi', { ...versi, prospekKolom: 2 });
 }
 
+// Baris tambahan di tabel daftar prospek (kunci "prospek…~<kode>#tambah", isi [#, konsumen, sales, status, keterangan])
+// → prospek tambahan panel (lapbul_prospek.baru) supaya bisa diedit / dihapus dari ✎ Kelola prospek.
+async function pindahBarisSlideKePanel(sql, kl) {
+  const semuaTeks = await ambil(sql, 'lapbul_teks', {}), tk = semuaTeks[kl];
+  const kunci = Object.keys(tk || {}).filter(k => /^prospek(?:-\d+)?@[\d.]*~[\w-]+#tambah$/.test(k));
+  if (!kunci.length) return;
+  const baris = [];
+  kunci.forEach(k => { let arr = []; try { arr = JSON.parse(tk[k]); } catch {}
+    (Array.isArray(arr) ? arr : []).forEach(r => { if (!Array.isArray(r)) return; const c = r.length >= 6 ? [r[0], r[1], r[2], r[4], r[5]] : r; if (String(c[1] || '').trim()) baris.push(c); }); });
+  const semua = { ...(await ambil(sql, 'lapbul_prospek', {})) }, kel = { ubah: {}, baru: [], ...(semua[kl] || {}) };
+  const t = Date.now().toString(36);
+  kel.baru = [...(kel.baru || []), ...baris.slice(0, 30).map((c, i) => ({ id: 'M' + t + 's' + i, nama: String(c[1]).trim().slice(0, 120), sales: String(c[2] || '').trim().slice(0, 80), skor: 30,
+    status: String(c[3] || '').trim().slice(0, 40) || 'Prospek', unit: '', keterangan: '', nilai: 0, catatan: '', langkah: String(c[4] || '').trim().slice(0, 600) }))];
+  semua[kl] = kel; await simpan(sql, 'lapbul_prospek', semua);
+  const sisa = { ...tk }; kunci.forEach(k => delete sisa[k]);
+  const baru = { ...semuaTeks }; if (Object.keys(sisa).length) baru[kl] = sisa; else delete baru[kl];
+  await simpan(sql, 'lapbul_teks', baru);
+}
+
 export async function GET(req) {
   const { user, err } = await cekAkses(); if (err) return err;
   const sql = db();
@@ -94,8 +113,10 @@ export async function GET(req) {
       cekLeadSales(sql, [pj], hariIni).catch(e => { console.error('cek lead sales', e); return null; }),
     ]);
     await migrasiTeksProspek(sql).catch(e => console.error('migrasi teks prospek', e));
-    const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const pt = periodeTeks(lap);
+    // Baris prospek yang ditambah lewat "✎ Edit kalimat" di slide dipindah jadi prospek tambahan di panel Kelola prospek
+    await pindahBarisSlideKePanel(sql, kunciLap(pt, pj)).catch(e => console.error('pindah baris prospek', e));
+    const semuaTeks = await ambil(sql, 'lapbul_teks', {});
     const teks = semuaTeks[kunciLap(pt, pj)] || {};
     // Panel "Kelola prospek": ubahan kolom & prospek tambahan untuk periode + project ini
     const kelolaSimpan = (await ambil(sql, 'lapbul_prospek', {}))[kunciLap(pt, pj)] || {};
