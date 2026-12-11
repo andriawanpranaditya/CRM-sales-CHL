@@ -482,7 +482,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     const manual = PS.daftar.map(x => ({ ...x, manual: true }));
     const otomatis = (PS.otomatis === false ? [] : pr.prospekBulan || []).filter(p => !manual.some(m => sama(m.nama, p.nama))).map(p => ({
       nama: p.nama, sales: penanggungKinerja({ project: P.p, sales: p.sales, tgl: p.tglUpdate || p.datang || hariIni() }, P.akun || []),
-      peran: [p.status, p.datang ? 'visit ' + tglPendek(p.datang) : '', p.tglUpdate ? 'FU ' + tglPendek(p.tglUpdate) : ''].filter(Boolean).join(' · '),
+      peran: p.status || '',
       tipe: (String(p.tipe).toUpperCase().match(/TIPE\s*([ABC])/) || [])[1] ? [String(p.tipe).toUpperCase().match(/TIPE\s*([ABC])/)[1]] : promo.programPermai ? ['X'] : [], unit: 1, keteranganUnit: p.tipe ? String(p.tipe).replace(/^TIPE\s*/i, 'Tipe ') : '—',
       update: p.update ? (p.update.length > 115 ? p.update.slice(0, 112).replace(/\s+\S*$/, '') + '…' : p.update) : '—', tahap: p.status === 'Hot' ? 'Siap Booking' : p.status === 'Site Visit' ? 'Sudah visit' : p.status === 'Appointment' ? 'Janji temu' : p.status === 'Warm' ? 'Pertimbangan' : 'Follow up',
       langkah: !umum(p.nextAction) ? `${p.nextAction}${p.nextTgl ? ` (${tglPendek(p.nextTgl)})` : ''}` : p.status === 'Hot' ? `Jadwalkan closing; siapkan simulasi ${caraBayar} bila terkendala KPR` : p.datang ? `Follow up hasil kunjungan; tawarkan ${caraBayar} bila terkendala KPR` : `Ajak kunjungan / presentasi unit; siapkan simulasi cara bayar termasuk ${caraBayar}`, kode: p.lead_code }));
