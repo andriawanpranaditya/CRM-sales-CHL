@@ -90,8 +90,8 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
   }
   const tampil = rows.filter(x => !x.dihapus).length, diSlide = rows.filter(x => x.diSlide).length;
   return (<details className="card pz-cek pz-kp" style={{ marginTop: 12 }}><summary><b>✎ Kelola prospek — {data.project}</b> <span className="hint">({tampil} prospek{rows.length - tampil ? ` · ${rows.length - tampil} dihapus` : ''} · {diSlide} tampil di slide · ubah kolom, tambah, atau hapus; slide prospek, ringkasan & proyeksi ikut berubah · tersimpan untuk periode ini)</span></summary>
-    <div className="hint" style={{ margin: '8px 0' }}>Kolom yang tidak diubah tetap otomatis dari CRM (bergaris emas = sudah diubah). Skor menentukan kategori: ≥ 65 siap closing, 45–64 prospek kuat, &lt; 45 perlu didorong. Langkah closing: satu baris per langkah (maks. 3). Slide menampilkan 12 prospek teratas.</div>
-    <div className="tbl-wrap"><table className="pz-kp-tb"><thead><tr><th>#</th><th>Nama prospek</th><th>Sales / agent</th><th style={{ width: 62 }}>Skor</th><th>Posisi / status</th><th>Unit</th><th>Keterangan posisi</th><th>Langkah closing</th><th style={{ width: 92 }}>Di slide</th><th style={{ width: 92 }}></th></tr></thead>
+    <div className="hint" style={{ margin: '8px 0' }}>Kolom yang tidak diubah tetap otomatis dari CRM (bergaris emas = sudah diubah). Skor hanya untuk urutan & kategori di ringkasan (tidak tampil di slide): ≥ 65 siap closing, 45–64 prospek kuat, &lt; 45 perlu didorong. Keterangan: satu baris per poin (maks. 3). Slide menampilkan 12 prospek teratas.</div>
+    <div className="tbl-wrap"><table className="pz-kp-tb"><thead><tr><th>#</th><th>Nama prospek</th><th>Sales / agent</th><th style={{ width: 62 }}>Skor</th><th>Posisi / status</th><th>Unit</th><th>Catatan status</th><th>Keterangan</th><th style={{ width: 92 }}>Di slide</th><th style={{ width: 92 }}></th></tr></thead>
       <tbody>{rows.map((x, i) => { const ub = k => x.auto && String(x[k] ?? '') !== String(x.auto[k] ?? '') ? { outline: '2px solid #C9A24A' } : undefined;
         return <tr key={x.id} style={x.dihapus ? { opacity: .45 } : undefined}>
         <td>{i + 1}</td>
@@ -103,7 +103,7 @@ export function KelolaProspekLap({ data, apiUrl, simpanTeks, onSimpan }) {
         <td><input value={x.unit || ''} style={ub('unit')} onChange={e => set(i, 'unit', e.target.value)} placeholder="mis. Bio Ave 3 no.05" />
           {x.baru && <input type="number" min={0} value={x.nilai || ''} onChange={e => set(i, 'nilai', e.target.value)} placeholder="Nilai (Rp)" title="Potensi nilai untuk ringkasan & proyeksi" style={{ marginTop: 4 }} />}</td>
         <td><textarea rows={2} value={x.catatan || ''} style={ub('catatan')} onChange={e => set(i, 'catatan', e.target.value)} placeholder={x.baru ? 'mis. sudah visit, tunggu SLIK' : 'kosong = otomatis (datang / janji / balas)'} /></td>
-        <td><textarea rows={3} value={x.langkah || ''} style={ub('langkah')} onChange={e => set(i, 'langkah', e.target.value)} placeholder="Langkah closing" /></td>
+        <td><textarea rows={3} value={x.langkah || ''} style={ub('langkah')} onChange={e => set(i, 'langkah', e.target.value)} placeholder="Keterangan" /></td>
         <td className="hint" style={{ fontSize: 11 }}>{x.dihapus ? 'dihapus' : x.diSlide ? '✓ tampil' : x.baru && ubah ? 'simpan dulu' : 'di luar 12 teratas'}</td>
         <td style={{ whiteSpace: 'nowrap' }}>
           {x.baru ? <button className="sort-btn" title="Hapus prospek tambahan" onClick={() => { setRows(r => r.filter((_, j) => j !== i)); setUbah(true); }}>🗑</button>
