@@ -13,7 +13,7 @@ const CARA = caraBayarIA(1e9).map(x => [x.kode, `${x.no} · ${x.nama}`]);
 // UTJ Instant Approval per cara bayar: Rp5 jt untuk cara bayar 1–5, Rp30 jt untuk 6–7 (60x & DP 20% + Flat 60x)
 const utjCara = k => utjIA(['t60', 'flat60'].includes(k) ? 2 : 1);
 const BF_DEFAULT = utjIA(1);
-const TENOR_KPR = [25, 20, 15, 10];
+const TENOR_KPR = [25, 20, 15, 10, 5];
 // Price list Permai Indah — KPR BTN Subsidi (SBUM Rp4 jt dari pemerintah tidak disimulasikan)
 
 const pctDp = (dp, harga) => harga ? (Math.round(dp / harga * 1000) / 10).toLocaleString('id-ID') + '%' : '';
@@ -154,7 +154,7 @@ function SimulasiIsi() {
   // ===== KPR =====
   // Plafon KPR: Permai mengikuti uang muka; Bio KPR tanpa DP = harga − UTJ (atau harga − DP bila DP diisi manual); KPR DP 5% = harga − DP 5%
   const plafon = isPermai ? plafonPermai : cara === 'kpr5' ? Math.round(harga * 0.95) : (dpIsi ? harga - Math.max(dpIsi, Number(bf) || 0) : harga - (Number(bf) || 0));
-  const TENOR = isPermai ? PERMAI.tenor : TENOR_KPR;
+  const TENOR = isPermai ? [...new Set([...PERMAI.tenor, 5])] : TENOR_KPR;
   const angs = useMemo(() => anuitas(plafon, Number(bunga) || 0, (Number(tenor) || 0) * 12), [plafon, bunga, tenor]);
   // Proyeksi setelah masa fix + rincian anuitas (pokok & bunga per bulan)
   // Skema berjenjang: tiap tahap angsuran dihitung ulang dari SISA POKOK & SISA TENOR dengan bunga tahap itu (cara bank menghitung)
@@ -261,7 +261,7 @@ function SimulasiIsi() {
       if (isKpr) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(aman('Ilustrasi Angsuran KPR — plafon ' + fmtRp(plafon) + ' · bunga ' + bunga + '%'), M, y); y += 6;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-        TENOR_KPR.forEach(n => {
+        TENOR.forEach(n => {
           const a = anuitas(plafon, Number(bunga), n * 12);
           doc.text(n + ' tahun', M + 3, y); doc.text(fmtRp(Math.round(a)) + ' / bulan', M + 40, y);
           doc.text('penghasilan min. ' + fmtRp(Math.round((a + lain) / (dbr / 100))) + ' (DBR ' + dbr + '%)', M + 95, y);
