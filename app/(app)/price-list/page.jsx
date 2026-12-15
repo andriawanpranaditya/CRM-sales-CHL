@@ -108,6 +108,8 @@ function PriceListIsi({ plv }) {
   }
   const angka = n => Number(n || 0).toLocaleString('id-ID');
   // Baris tabel cara bayar Instant Approval untuk beberapa unit: tiap unit 2 kolom (Harga Jual · Harga Jual All In)
+  // Tabel cara bayar 1 halaman A4 landscape: tinggi baris & huruf mengecil bila baris bertambah (mis. tenor KPR ditambah)
+  const pasCara = (rows, fs) => { const RH = Math.min(4.25, (210 - 33 - 12) / (rows.length + 2)); return { rows, RH, fs: Math.min(fs, fs * RH / 4.25 + 0.3) }; };
   const barisCara = units => {
     const S = units.map(x => [caraBayarIA(x.standar), caraBayarIA(x.allin, { hj: x.standar })]);
     const nil = v => typeof v === 'number' ? angka(Math.round(v)) : v;
@@ -144,7 +146,8 @@ function PriceListIsi({ plv }) {
       });
     };
     const T = BIO_PL.tenor, B = BIO_PL.bunga;
-    const grupCicil = (a) => [{ from: a, to: a + 2, h: `KPR tanpa DP · Harga Jual (bunga ${B})` }, { from: a + 3, to: a + 5, h: `KPR tanpa DP · All In (bunga ${B})` }];
+    const nT = T.length, hijauDari = (a, k) => Array.from({ length: 2 + 2 * nT }, (_, i) => a - 2 + i).filter(i => i >= a - k);
+    const grupCicil = (a) => [{ from: a, to: a + nT - 1, h: `KPR tanpa DP · Harga Jual (bunga ${B})` }, { from: a + nT, to: a + 2 * nT - 1, h: `KPR tanpa DP · All In (bunga ${B})` }];
     const kolCicil = w => [...T.map(t => ({ h: t + ' Tahun', w, a: 'r' })), ...T.map(t => ({ h: t + ' Tahun', w, a: 'r' }))];
     let hal = 0;
     const spekTx = x => { const s = spekBio(x); return `${s.kt} KT · ${s.km} KM · ${s.lantai} lt`; };
@@ -154,8 +157,8 @@ function PriceListIsi({ plv }) {
     if (isiPdf.standar) {
       kop('STANDART'); hal++;
       const cols = [{ h: 'No', w: 7 }, { h: 'Type', w: 10 }, { h: 'Keterangan', w: 17 }, { h: 'Sub-Type', w: 13 }, { h: 'Build (m2)', w: 12 }, { h: 'Land (m2)', w: 12 }, { h: 'Dimension (m)', w: 16 }, { h: 'Spesifikasi', w: 25 },
-        { h: 'Harga Jual (Rp)', w: 25, a: 'r' }, { h: 'Harga Jual All In (Rp)', w: 25, a: 'r' }, ...kolCicil(19)];
-      const y = tabelPL(doc, { x0: M, y: 33, cols, groups: [{ from: 5, to: 6, h: 'LAND' }, ...grupCicil(10)], hijau: [8, 9, 10, 11, 12, 13, 14, 15],
+        { h: 'Harga Jual (Rp)', w: 25, a: 'r' }, { h: 'Harga Jual All In (Rp)', w: 25, a: 'r' }, ...kolCicil(114 / (2 * nT))];
+      const y = tabelPL(doc, { x0: M, y: 33, cols, groups: [{ from: 5, to: 6, h: 'LAND' }, ...grupCicil(10)], hijau: hijauDari(10, 2), fs: nT > 3 ? 6.6 : undefined,
         rows: BIO_STANDAR.map((x, i) => [i + 1, x.tipe, x.ket, x.sub, x.lb, x.lt, x.dim, spekTx(x), angka(x.standar), angka(x.allin), ...x.cicil.map(angka), ...x.cicilAllin.map(angka)]) });
       doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.text(`Cicilan KPR tanpa DP: plafon = harga − UTJ Rp${angka(utjIA(1))}. Price list ${BIO_PL.judul} · PPN DTP cara bayar 1, 2a, 2b · cara bayar 3–7 include PPN · UTJ Rp${angka(utjIA(1))} (cara bayar 1–5) / Rp${angka(utjIA(2))} (6–7).`, M, y + 4);
       doc.setFont('helvetica', 'bold'); doc.text(`Promo ${BIO_PROMO.judul}: Tipe A ${BIO_PROMO.hadiah.A} · Tipe B ${BIO_PROMO.hadiah.B} · Tipe C ${BIO_PROMO.hadiah.C} · corner B & C ${BIO_PROMO.hadiah.corner.split(' — ')[0]}`, M, y + 8);
@@ -164,14 +167,14 @@ function PriceListIsi({ plv }) {
     if (isiPdf.cara) {
       if (hal++) doc.addPage();
       kop('CARA BAYAR · STANDART');
-      tabelPL(doc, { x0: M, y: 33, cols: kolCara(3, 32), groups: grupCara(BIO_STANDAR.map(x => `Type ${x.tipe} · ${spekTx(x)}`)), rows: barisCara(BIO_STANDAR), fs: 6.4, RH: 4.25 });
+      tabelPL(doc, { x0: M, y: 33, cols: kolCara(3, 32), groups: grupCara(BIO_STANDAR.map(x => `Type ${x.tipe} · ${spekTx(x)}`)), ...pasCara(barisCara(BIO_STANDAR), 6.4) });
     }
     if (isiPdf.irreg && irr.length) {
       if (hal++) doc.addPage();
       kop('IRREGULER');
       const cols = [{ h: 'No', w: 6 }, { h: 'Blok', w: 9 }, { h: 'No. Kav', w: 9 }, { h: 'Type', w: 9 }, { h: 'Keterangan', w: 14 }, { h: 'Sub-Type', w: 15 }, { h: 'Build (m2)', w: 10 }, { h: 'Land (m2)', w: 10 }, { h: 'Dimension (m)', w: 19 }, { h: 'Spesifikasi', w: 24 },
-        { h: 'Harga Jual (Rp)', w: 23, a: 'r' }, { h: 'Harga Jual All In (Rp)', w: 23, a: 'r' }, ...kolCicil(17.6)];
-      tabelPL(doc, { x0: M, y: 33, cols, groups: [{ from: 1, to: 2, h: 'UNIT' }, { from: 7, to: 8, h: 'LAND' }, ...grupCicil(12)], hijau: [10, 11, 12, 13, 14, 15, 16, 17], fs: 6.6,
+        { h: 'Harga Jual (Rp)', w: 23, a: 'r' }, { h: 'Harga Jual All In (Rp)', w: 23, a: 'r' }, ...kolCicil(105.6 / (2 * nT))];
+      tabelPL(doc, { x0: M, y: 33, cols, groups: [{ from: 1, to: 2, h: 'UNIT' }, { from: 7, to: 8, h: 'LAND' }, ...grupCicil(12)], hijau: hijauDari(12, 2), fs: nT > 3 ? 6 : 6.6,
         rows: irr.map(([, x], i) => [i + 1, x.blok, x.kav, x.tipe, x.ketPpn, x.sub, x.lb, x.lt, x.dim, spekTx(x), angka(x.standar), angka(x.allin), ...x.cicil.map(angka), ...x.cicilAllin.map(angka)]) });
     }
     if (isiPdf.caraIrreg && irr.length) {
@@ -179,7 +182,7 @@ function PriceListIsi({ plv }) {
         if (hal++) doc.addPage();
         const grp = irr.slice(k, k + 4);
         kop(`CARA BAYAR · IRREGULER (${k / 4 + 1}/${Math.ceil(irr.length / 4)})`);
-        tabelPL(doc, { x0: M, y: 33, cols: kolCara(grp.length, 26), groups: grupCara(grp.map(([, x]) => `${x.blok} / ${x.kav} · Type ${x.tipe}`)), rows: barisCara(grp.map(([, x]) => x)), fs: 6.2, RH: 4.25 });
+        tabelPL(doc, { x0: M, y: 33, cols: kolCara(grp.length, 26), groups: grupCara(grp.map(([, x]) => `${x.blok} / ${x.kav} · Type ${x.tipe}`)), ...pasCara(barisCara(grp.map(([, x]) => x)), 6.2) });
       }
     }
     if (isiPdf.ketentuan) {
@@ -209,9 +212,10 @@ function PriceListIsi({ plv }) {
     if (isiPdf.harga) {
       kop(); hal++;
       const cols = [{ h: 'Luas Bangunan (m2)', w: 18 }, { h: 'Luas Tanah (m2)', w: 16 }, { h: 'Harga', w: 22, a: 'r' }, { h: 'Booking Fee', w: 18, a: 'r' }, { h: 'Uang Muka', w: 18, a: 'r' }, { h: 'Plafon KPR', w: 22, a: 'r' },
-        { h: '10 Tahun', w: 22, a: 'r' }, { h: '15 Tahun', w: 22, a: 'r' }, { h: '20 Tahun', w: 24, a: 'r' }];
-      let y = tabelPL(doc, { x0: M, y: 42, cols, groups: [{ from: 6, to: 8, h: 'SIMULASI CICILAN KPR BTN SUBSIDI' }], hijau: [6, 7, 8], fs: 7.4,
-        rows: [['22,5', '60', angka(PERMAI.harga), angka(PERMAI.bf), angka(PERMAI.um), angka(PERMAI.plafon), angka(PERMAI_PL.cicil[10]), angka(PERMAI_PL.cicil[15]), angka(PERMAI_PL.cicil[20])]] });
+        ...TENOR_PERMAI_PL().map(t => ({ h: t + ' Tahun', w: 68 / TENOR_PERMAI_PL().length, a: 'r' }))];
+      const nP = TENOR_PERMAI_PL().length;
+      let y = tabelPL(doc, { x0: M, y: 42, cols, groups: [{ from: 6, to: 5 + nP, h: 'SIMULASI CICILAN KPR BTN SUBSIDI' }], hijau: Array.from({ length: nP }, (_, i) => 6 + i), fs: 7.4,
+        rows: [['22,5', '60', angka(PERMAI.harga), angka(PERMAI.bf), angka(PERMAI.um), angka(PERMAI.plafon), ...TENOR_PERMAI_PL().map(t => angka(PERMAI_PL.cicil[t]))]] });
       y += 9;
       const blok = (judul, items, nomor = true) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(judul, M, y); y += 5; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.8);
         items.forEach((t, k) => { const ln = doc.splitTextToSize(t, PW - 2 * M - 7); ln.forEach((l, n) => { doc.text((n === 0 && nomor ? `${k + 1}.` : ''), M + 1, y); doc.text(l, M + 7, y); y += 4.3; }); }); y += 3.5; };
@@ -280,7 +284,7 @@ function PriceListIsi({ plv }) {
       {isBio ? (<>
         <div className="card pl-kop"><img src="/logo.png" alt="Cipta Harmoni Lestari" /><div className="pl-kop-t"><b>STANDART</b><span>{BIO_PL.judul} · {BIO_PL.tanggalStandar || BIO_PL.tanggal}</span></div><img src="/logo-bio-hitam.png" alt="Bio District" className="pl-logo-bio" /></div>
         <div className="card"><div className="tbl-wrap tbl-compact pl-tbl"><table>
-          <thead><tr><th rowSpan={2}>Type</th><th rowSpan={2}>Keterangan</th><th rowSpan={2}>Build (m²)</th><th colSpan={2}>Land</th><th rowSpan={2}>Spesifikasi</th><th rowSpan={2} className="num pl-hijau">Harga Jual</th><th rowSpan={2} className="num pl-hijau">Harga Jual All In</th><th colSpan={3} className="pl-hijau">KPR tanpa DP {BIO_PL.bunga} — Harga Jual</th><th colSpan={3} className="pl-hijau">KPR tanpa DP {BIO_PL.bunga} — All In</th><th rowSpan={2}>Tersedia</th></tr>
+          <thead><tr><th rowSpan={2}>Type</th><th rowSpan={2}>Keterangan</th><th rowSpan={2}>Build (m²)</th><th colSpan={2}>Land</th><th rowSpan={2}>Spesifikasi</th><th rowSpan={2} className="num pl-hijau">Harga Jual</th><th rowSpan={2} className="num pl-hijau">Harga Jual All In</th><th colSpan={BIO_PL.tenor.length} className="pl-hijau">KPR tanpa DP {BIO_PL.bunga} — Harga Jual</th><th colSpan={BIO_PL.tenor.length} className="pl-hijau">KPR tanpa DP {BIO_PL.bunga} — All In</th><th rowSpan={2}>Tersedia</th></tr>
             <tr><th>m²</th><th>Dimensi</th>{[...BIO_PL.tenor, ...BIO_PL.tenor].map((t, i) => <th key={i} className="num pl-hijau">{t} th</th>)}</tr></thead>
           <tbody>{BIO_STANDAR.map(x => <tr key={x.tipe}><td><b>Tipe {x.tipe}</b><span className="sub2">{x.sub}</span></td><td style={{ whiteSpace: 'normal' }}>{x.ket}</td><td>{x.lb}</td><td>{x.lt}</td><td>{x.dim}</td><td><Spek x={x} /></td>
             <td className="num"><b>{rp(x.standar)}</b></td><td className="num"><b>{rp(x.allin)}</b></td>{[...x.cicil, ...x.cicilAllin].map((c, i) => <td key={i} className="num">{rp(c)}</td>)}
@@ -290,7 +294,7 @@ function PriceListIsi({ plv }) {
           <TabelCara units={BIO_STANDAR} judul={BIO_STANDAR.map(x => 'Tipe ' + x.tipe)} /></div>
         <div className="card" style={{ marginTop: 12 }}><div className="bd-head"><h3 style={{ margin: 0 }}>IRREGULER</h3><span className="hint">{BIO_PL.tanggal}</span></div>
           <div className="tbl-wrap tbl-compact pl-tbl"><table>
-            <thead><tr><th rowSpan={2}>Unit</th><th rowSpan={2}>Type</th><th rowSpan={2}>Build (m²)</th><th colSpan={2}>Land</th><th rowSpan={2}>Spesifikasi</th><th rowSpan={2} className="num pl-hijau">Harga Jual</th><th rowSpan={2} className="num pl-hijau">All In</th><th colSpan={3} className="pl-hijau">KPR tanpa DP — Harga Jual</th><th colSpan={3} className="pl-hijau">KPR tanpa DP — All In</th><th rowSpan={2}>Status</th></tr>
+            <thead><tr><th rowSpan={2}>Unit</th><th rowSpan={2}>Type</th><th rowSpan={2}>Build (m²)</th><th colSpan={2}>Land</th><th rowSpan={2}>Spesifikasi</th><th rowSpan={2} className="num pl-hijau">Harga Jual</th><th rowSpan={2} className="num pl-hijau">All In</th><th colSpan={BIO_PL.tenor.length} className="pl-hijau">KPR tanpa DP — Harga Jual</th><th colSpan={BIO_PL.tenor.length} className="pl-hijau">KPR tanpa DP — All In</th><th rowSpan={2}>Status</th></tr>
               <tr><th>m²</th><th>Dimensi</th>{[...BIO_PL.tenor, ...BIO_PL.tenor].map((t, i) => <th key={i} className="num pl-hijau">{t} th</th>)}</tr></thead>
             <tbody>{Object.entries(BIO_IRREG).map(([u, x]) => { const st = statusU(u); return (
               <tr key={u} style={st !== 'Tersedia' ? { opacity: 0.5 } : undefined}><td><b>{x.blok}-{x.kav}</b><span className="sub2">{x.sub}</span></td><td>{x.tipe}</td><td>{x.lb}</td><td>{x.lt}</td><td>{x.dim}</td><td><Spek x={x} /></td>
@@ -309,9 +313,9 @@ function PriceListIsi({ plv }) {
       </>) : (<>
         <div className="card pl-kop"><img src="/logo-permai.png" alt="Permai Indah Cilejit" className="pl-logo-permai" /><div className="pl-kop-t" style={{ textAlign: 'right' }}><b>PRICE LIST</b><span>{PERMAI_PL.tanggal}</span></div></div>
         <div className="card"><div className="tbl-wrap tbl-compact pl-tbl"><table>
-          <thead><tr><th rowSpan={2}>Luas Bangunan (m²)</th><th rowSpan={2}>Luas Tanah (m²)</th><th rowSpan={2} className="num">Harga</th><th rowSpan={2} className="num">Booking Fee</th><th rowSpan={2} className="num">Uang Muka</th><th rowSpan={2} className="num">Plafon KPR</th><th colSpan={3} className="pl-hijau">Simulasi Cicilan KPR BTN Subsidi</th></tr>
-            <tr>{[10, 15, 20].map(t => <th key={t} className="num pl-hijau">{t} Tahun</th>)}</tr></thead>
-          <tbody><tr><td>22,5</td><td>60</td><td className="num"><b>{rp(PERMAI.harga)}</b></td><td className="num">{rp(PERMAI.bf)}</td><td className="num">{rp(PERMAI.um)}</td><td className="num">{rp(PERMAI.plafon)}</td>{[10, 15, 20].map(t => <td key={t} className="num"><b>{rp(PERMAI_PL.cicil[t])}</b></td>)}</tr></tbody></table></div></div>
+          <thead><tr><th rowSpan={2}>Luas Bangunan (m²)</th><th rowSpan={2}>Luas Tanah (m²)</th><th rowSpan={2} className="num">Harga</th><th rowSpan={2} className="num">Booking Fee</th><th rowSpan={2} className="num">Uang Muka</th><th rowSpan={2} className="num">Plafon KPR</th><th colSpan={TENOR_PERMAI_PL().length} className="pl-hijau">Simulasi Cicilan KPR BTN Subsidi</th></tr>
+            <tr>{TENOR_PERMAI_PL().map(t => <th key={t} className="num pl-hijau">{t} Tahun</th>)}</tr></thead>
+          <tbody><tr><td>22,5</td><td>60</td><td className="num"><b>{rp(PERMAI.harga)}</b></td><td className="num">{rp(PERMAI.bf)}</td><td className="num">{rp(PERMAI.um)}</td><td className="num">{rp(PERMAI.plafon)}</td>{TENOR_PERMAI_PL().map(t => <td key={t} className="num"><b>{rp(PERMAI_PL.cicil[t])}</b></td>)}</tr></tbody></table></div></div>
         <div className="rp-grid2" style={{ marginTop: 12 }}>
           <div className="card"><h3 style={{ marginTop: 0 }}>Syarat dan Ketentuan</h3><ol className="pl-ol">{PERMAI_PL.syarat.map((t, k) => <li key={k}>{t}</li>)}</ol>
             <h4 style={{ margin: '12px 0 4px' }}>Harga Jual belum termasuk</h4><ol className="pl-ol">{PERMAI_PL.belumTermasuk.map((t, k) => <li key={k}>{t}</li>)}</ol></div>
@@ -329,6 +333,8 @@ function PriceListIsi({ plv }) {
 }
 
 // Tunggu price list versi terbaru dari database diterapkan sebelum halaman dirender
+// Tenor simulasi cicilan Permai di price list: angka resmi BTN (10/15/20 th); 5 th tampil bila sudah diisi di Kelola price list
+const TENOR_PERMAI_PL = () => [5, 10, 15, 20].filter(t => t !== 5 || Number(PERMAI_PL.cicil?.[5]) > 0);
 export default function PriceListPage() {
   const plv = usePriceList();
   if (!plv) return <div className="loading">Memuat price list…</div>;
