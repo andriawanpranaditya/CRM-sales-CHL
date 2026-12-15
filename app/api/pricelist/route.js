@@ -38,9 +38,9 @@ const BIO_UMUM = [['pl.tanggal', 'Tanggal price list (irreguler)'], ['pl.tanggal
   ['pl.rekening.no', 'No. rekening'], ['pl.rekening.cabang', 'Cabang'], ['pl.bankRekanan', 'Bank rekanan KPR (pisahkan koma)']];
 const PERMAI_UMUM = [['pl.tanggal', 'Tanggal price list'], ['pl.developer', 'Developer'], ['dasar.harga', 'Harga rumah'], ['dasar.bf', 'Booking fee'], ['dasar.um', 'Uang muka'],
   ['dasar.plafon', 'Plafon KPR'], ['dasar.bunga', 'Bunga KPR (%)'], ['dasar.lb', 'Luas bangunan'], ['dasar.lt', 'Luas tanah'], ['dasar.tenor', 'Tenor tahun (mis. 20,15,10)'],
-  ['pl.cicil.10', 'Cicilan tenor 10 th'], ['pl.cicil.15', 'Cicilan tenor 15 th'], ['pl.cicil.20', 'Cicilan tenor 20 th'],
+  ['pl.cicil.5', 'Cicilan tenor 5 th (kosongkan bila tidak ada)'], ['pl.cicil.10', 'Cicilan tenor 10 th'], ['pl.cicil.15', 'Cicilan tenor 15 th'], ['pl.cicil.20', 'Cicilan tenor 20 th'],
   ['pl.rekening.bank', 'Bank rekening'], ['pl.rekening.no', 'No. rekening'], ['pl.rekening.an', 'Atas nama']];
-const ANGKA_UMUM = new Set(['pl.ia.utj', 'pl.ia.utj2', 'pl.ia.ppn', 'pl.ia.faktor.18', 'pl.ia.faktor.24', 'pl.ia.faktor.60', 'pl.ia.flat', 'pl.ia.bulat', 'dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
+const ANGKA_UMUM = new Set(['pl.ia.utj', 'pl.ia.utj2', 'pl.ia.ppn', 'pl.ia.faktor.18', 'pl.ia.faktor.24', 'pl.ia.faktor.60', 'pl.ia.flat', 'pl.ia.bulat', 'dasar.harga', 'dasar.bf', 'dasar.um', 'dasar.plafon', 'dasar.bunga', 'pl.cicil.5', 'pl.cicil.10', 'pl.cicil.15', 'pl.cicil.20']);
 const LIST_UMUM = new Set(['pl.tenor', 'pl.bankRekanan', 'dasar.tenor']);
 
 const ambil = (o, path) => path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
