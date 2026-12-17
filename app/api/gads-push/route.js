@@ -72,6 +72,15 @@ export async function POST(req) {
 
     const peta = await petaCampaign(sql);
     const infoCamp = new Map(camps.map(c => [String(c.nama), c]));
+    // ID campaign Google → nama campaign CRM: dipakai mengenali lead dari tombol WA website (pesan berisi "ref G<id campaign>")
+    try {
+      await sql`CREATE TABLE IF NOT EXISTS mi_gads_campaign (gid text PRIMARY KEY, nama text NOT NULL, akun text, updated_at timestamptz DEFAULT now())`;
+      for (const c of camps) {
+        const gid = String(c.id || '').replace(/[^0-9]/g, ''); if (!gid || !c.nama) continue;
+        await sql`INSERT INTO mi_gads_campaign (gid, nama, akun) VALUES (${gid}, ${String(c.nama)}, ${akunId.replace(/-/g, '')})
+          ON CONFLICT (gid) DO UPDATE SET nama = EXCLUDED.nama, akun = EXCLUDED.akun, updated_at = now()`;
+      }
+    } catch (e) { console.error('gads campaign id', e); }
     // Daftarkan campaign yang sudah mengeluarkan biaya / tayang tetapi belum ada di CRM
     const adaAktivitas = new Set(rows.filter(r => Number(r.spend) > 0 || Number(r.impresi) > 0).map(r => String(r.campaign)));
     let baru = 0;
