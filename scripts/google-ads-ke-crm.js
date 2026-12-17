@@ -10,6 +10,10 @@
  * Versi 2 (Des 2026) — untuk Report Marketing: kata kunci, lokasi klik (kota), pangsa tayang pencarian
  * (impression share, posisi atas, hilang karena budget) dan biaya per jaringan (Search / Display / YouTube).
  * Bagian versi 2 dibungkus pengaman: bila salah satu gagal, data utama tetap terkirim.
+ * Versi 3 (Des 2026) — penanda CRM otomatis: setiap campaign yang belum punya penanda di Final URL suffix
+ * dipasangi crm_gcid={campaignid}. Skrip website (Google Tag Manager) membaca penanda ini dan menambahkan
+ * "ref G<id campaign>" ke pesan tombol WhatsApp, sehingga chat dari iklan langsung tercatat ke campaign-nya di CRM.
+ * Campaign baru ikut terpasang otomatis pada jadwal berikutnya — staf tidak perlu memasang kode apa pun.
  */
 
 // 1) Alamat CRM — samakan dengan alamat yang dipakai membuka CRM di browser
@@ -19,7 +23,12 @@ var KUNCI = 'GANTI_DENGAN_GADS_PUSH_SECRET';
 // 3) Berapa hari ke belakang yang dikirim ulang (angka Google bisa berubah beberapa hari setelah tayang)
 var HARI = 30;
 
+// 4) Penanda CRM di URL iklan (versi 3). Ubah ke false bila ingin menonaktifkan pemasangan otomatis.
+var PASANG_PENANDA = true;
+var PENANDA = 'crm_gcid={campaignid}';
+
 function main() {
+  if (PASANG_PENANDA) { try { pasangPenanda(); } catch (e) { Logger.log('Penanda CRM dilewati — ' + e); } }
   var akun = AdsApp.currentAccount();
   var tz = akun.getTimeZone();
   var sampai = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
@@ -131,4 +140,24 @@ function angka(v) {
   var s = String(v).replace('%', '').replace('<', '').replace('>', '').trim();
   var n = Number(s); if (isNaN(n)) return null;
   return n > 1 ? n / 100 : n;
+}
+
+// Pasang penanda CRM di Final URL suffix tiap campaign yang belum punya (suffix lama tetap dipertahankan)
+function pasangPenanda() {
+  var jenis = [['Search/Display', function () { return AdsApp.campaigns(); }],
+    ['Performance Max', function () { return AdsApp.performanceMaxCampaigns(); }],
+    ['Video', function () { return AdsApp.videoCampaigns(); }]];
+  var n = 0;
+  jenis.forEach(function (j) {
+    try {
+      var it = j[1]().withCondition("campaign.status != 'REMOVED'").get();
+      while (it.hasNext()) {
+        var c = it.next(), u = c.urls(), lama = u.getFinalUrlSuffix() || '';
+        if (lama.indexOf('crm_gcid') !== -1) continue;
+        u.setFinalUrlSuffix(lama ? lama + '&' + PENANDA : PENANDA); n++;
+        Logger.log('Penanda CRM dipasang: ' + c.getName());
+      }
+    } catch (e) { Logger.log('Penanda ' + j[0] + ' dilewati — ' + e); }
+  });
+  Logger.log('Penanda CRM baru dipasang di ' + n + ' campaign');
 }

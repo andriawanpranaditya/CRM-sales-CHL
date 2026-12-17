@@ -1,0 +1,42 @@
+<!--
+  Website (biodistrictofficial.com) → CRM: penanda iklan Google di tombol WhatsApp
+  Dipasang di Google Tag Manager sebagai tag "Custom HTML", pemicu: All Pages.
+  Cara kerja:
+   · Klik iklan Google membawa crm_gcid / gad_campaignid (id campaign) dan gclid / gbraid / wbraid di URL.
+   · Penanda disimpan 30 hari di browser pengunjung (pindah halaman / kembali lagi nanti tetap terbawa).
+   · Saat tombol WA diklik, pesan pembuka ditambah " (ref G<id campaign>)" — CRM membaca ini dan
+     membuat lead bersumber Google Ads dengan campaign-nya. Tanpa klik iklan Google, tombol WA tidak diubah.
+-->
+<script>
+(function () {
+  var KUNCI = 'crm_gref', HARI = 30;
+  try {
+    var q = new URLSearchParams(location.search);
+    var gid = (q.get('crm_gcid') || q.get('gad_campaignid') || '').replace(/[^0-9]/g, '');
+    var klik = q.get('gclid') || q.get('gbraid') || q.get('wbraid') || (q.get('gad_source') ? '1' : '');
+    if (gid || klik) localStorage.setItem(KUNCI, JSON.stringify({ g: gid, t: Date.now() }));
+  } catch (e) {}
+  function ref() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KUNCI) || 'null');
+      if (!d || Date.now() - d.t > HARI * 86400000) return '';
+      return ' (ref G' + (d.g || '') + ')';
+    } catch (e) { return ''; }
+  }
+  function tandai(a) {
+    var r = ref(); if (!r || !a || !a.href) return;
+    if (!/wa\.me|api\.whatsapp\.com|whatsapp:\/\//i.test(a.href)) return;
+    try {
+      var u = new URL(a.href), teks = u.searchParams.get('text') || '';
+      if (/\bref\s+G/i.test(teks)) return;
+      u.searchParams.set('text', (teks ? teks : 'Halo, saya mau info BIO District') + r);
+      // Spasi ditulis %20 (bukan +) supaya pesan WhatsApp tampil rapi di semua aplikasi
+      var qs = []; u.searchParams.forEach(function (v, k) { qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); });
+      a.href = a.href.split(/[?#]/)[0] + '?' + qs.join('&') + u.hash;
+    } catch (e) {}
+  }
+  // Ubah saat diklik (berlaku juga untuk tombol di popup Elementor yang muncul belakangan)
+  document.addEventListener('click', function (ev) { var a = ev.target && ev.target.closest && ev.target.closest('a'); if (a) tandai(a); }, true);
+  document.addEventListener('auxclick', function (ev) { var a = ev.target && ev.target.closest && ev.target.closest('a'); if (a) tandai(a); }, true);
+})();
+</script>
