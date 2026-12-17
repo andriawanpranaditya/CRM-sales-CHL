@@ -217,9 +217,9 @@ export async function GET(req) {
         SELECT DISTINCT ON (t.lead_code, COALESCE(t.project, ''), COALESCE(NULLIF(t.unit, ''), 'x' || t.id)) t.*
         FROM transactions t
         ORDER BY t.lead_code, COALESCE(t.project, ''), COALESCE(NULLIF(t.unit, ''), 'x' || t.id), t.tgl DESC NULLS LAST, t.id DESC)
-      SELECT a.lead_code, a.jenis, a.unit, a.tgl AS tgl_trx, l.tgl AS tgl_lead, (a.tgl - l.tgl)::int AS hari,
+      SELECT a.lead_code, a.jenis, a.unit, a.tgl AS tgl_trx, COALESCE(m2.tgl, l.tgl) AS tgl_lead, (a.tgl - COALESCE(m2.tgl, l.tgl))::int AS hari, m2.lead_code AS lead_marketing,
         COALESCE(NULLIF(a.nilai_jual, 0), a.nilai, 0)::numeric AS nilai, COALESCE(a.nilai, 0)::numeric AS nilai_res,
-        COALESCE(NULLIF(l.campaign, ''), '(tanpa data)') AS campaign, COALESCE(NULLIF(l.sumber, ''), '(tanpa data)') AS sumber,
+        COALESCE(NULLIF(l.campaign, ''), NULLIF(m2.campaign, ''), '(tanpa data)') AS campaign, COALESCE(NULLIF(m2.sumber, ''), NULLIF(l.sumber, ''), '(tanpa data)') AS sumber,
         COALESCE(l.walkin_info, '') AS walkin_info, COALESCE(l.sales, '') AS sales,
         COALESCE(NULLIF(l.konten, ''), '') AS konten, l.created_by,
         COALESCE(NULLIF(l.domisili, ''), '(kosong)') AS domisili, COALESCE(NULLIF(l.tujuan, ''), '-') AS tujuan, COALESCE(NULLIF(l.tipe, ''), '-') AS tipe,
@@ -227,15 +227,27 @@ export async function GET(req) {
         (EXISTS (SELECT 1 FROM users u WHERE u.username = l.created_by AND u.role = 'markom')
           OR COALESCE(l.campaign, '') <> ''
           OR (COALESCE(l.sumber, '') !~* 'walk' AND COALESCE(l.sumber, '') ~* '(facebook|instagram|google|tiktok|website|meta|marketplace|banner|spanduk|billboard|pameran|event)')
-          OR (COALESCE(l.sumber, '') ~* 'walk' AND COALESCE(l.walkin_info, '') ~* '(facebook|instagram|google|tiktok|website|meta|marketplace|banner|spanduk|billboard|pameran|event)')) AS marketing
+          OR (COALESCE(l.sumber, '') ~* 'walk' AND COALESCE(l.walkin_info, '') ~* '(facebook|instagram|google|tiktok|website|meta|marketplace|banner|spanduk|billboard|pameran|event)')
+          OR m2.lead_code IS NOT NULL) AS marketing
       FROM akhir a JOIN leads l ON l.lead_code = a.lead_code
+      -- Booking diinput di lead lain (dobel: sales/agent membuat lead baru saat booking) tetapi nomor WA-nya sama dengan lead marketing
+      -- yang masuk lebih dulu → tetap diakui hasil marketing, dengan tanggal lead & sumber dari lead marketing itu
+      LEFT JOIN LATERAL (
+        SELECT l2.lead_code, l2.tgl, l2.sumber, l2.campaign FROM leads l2
+        WHERE length(regexp_replace(COALESCE(l.wa, ''), '[^0-9]', '', 'g')) >= 9 AND l2.lead_code <> l.lead_code AND l2.tgl <= a.tgl
+          AND right(regexp_replace(COALESCE(l2.wa, ''), '[^0-9]', '', 'g'), 9) = right(regexp_replace(COALESCE(l.wa, ''), '[^0-9]', '', 'g'), 9)
+          AND NOT (EXISTS (SELECT 1 FROM users u WHERE u.username = l.created_by AND u.role = 'markom') OR COALESCE(l.campaign, '') <> ''
+            OR (COALESCE(l.sumber, '') !~* 'walk' AND COALESCE(l.sumber, '') ~* '(facebook|instagram|google|tiktok|website|meta|marketplace|banner|spanduk|billboard|pameran|event)'))
+          AND (EXISTS (SELECT 1 FROM users u WHERE u.username = l2.created_by AND u.role = 'markom') OR COALESCE(l2.campaign, '') <> ''
+            OR (COALESCE(l2.sumber, '') !~* 'walk' AND COALESCE(l2.sumber, '') ~* '(facebook|instagram|google|tiktok|website|meta|marketplace|banner|spanduk|billboard|pameran|event)'))
+        ORDER BY l2.tgl LIMIT 1) m2 ON true
       WHERE a.jenis IN ('Reserved', 'Booking', 'Closing')
         AND (${d1}::date IS NULL OR a.tgl >= ${d1}::date) AND (${d2}::date IS NULL OR a.tgl <= ${d2}::date)
         AND (${proj}::text IS NULL OR COALESCE(NULLIF(a.project, ''), l.project) = ${proj})`;
     const jual = trxP.filter(j => j.jenis !== 'Reserved' && j.marketing);
     const resM = trxP.filter(j => j.jenis === 'Reserved' && j.marketing);
     bookingLain = trxP.filter(j => j.jenis !== 'Reserved' && !j.marketing).length;
-    bookingDetail = jual.map(j => ({ lead_code: j.lead_code, unit: j.unit, sales: j.sales, sumber: j.sumber, walkin_info: j.walkin_info,
+    bookingDetail = jual.map(j => ({ lead_code: j.lead_code, lead_marketing: j.lead_marketing || undefined, unit: j.unit, sales: j.sales, sumber: j.sumber, walkin_info: j.walkin_info,
       campaign: j.campaign, tgl_lead: j.tgl_lead, tgl_booking: j.tgl_trx, hari: j.hari, nfu: j.nfu, nilai: Number(j.nilai) || 0 }))
       .sort((x, y) => String(y.tgl_booking).localeCompare(String(x.tgl_booking)));
     const lm = await sql`SELECT count(*)::int AS n FROM leads l
