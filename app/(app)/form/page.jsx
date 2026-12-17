@@ -4,7 +4,7 @@ import PilihLead from '@/components/PilihLead';
 import FotoKunjungan from '@/components/FotoKunjungan';
 import IsianOther, { cekOtherKlien, kirimOther } from '@/components/IsianOther';
 import Toast, { toast } from '@/components/Toast';
-import { api, waLink, bukaWA, todayISO, fmtDate, reminder, BADGE } from '@/components/util';
+import { api, waLink, bukaWA, todayISO, fmtDate, reminder, BADGE, apiLead } from '@/components/util';
 import InputRupiah from '@/components/InputRupiah';
 import { kualitasLead, RENCANA_BELI, teksKriteria } from '@/lib/kualitas-lead';
 import { muatPriceList } from '@/components/usePriceList';
@@ -210,10 +210,10 @@ export default function FormPage() {
     setBusy(true);
     try {
       if (editId) {
-        const r = await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: editId, ...lead, sales: lead.sales === '__other__' ? undefined : lead.sales, other: lead.sales === '__other__' ? kirimOther(lead.other) : undefined }) });
+        const r = await apiLead('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: editId, ...lead, sales: lead.sales === '__other__' ? undefined : lead.sales, other: lead.sales === '__other__' ? kirimOther(lead.other) : undefined }) });
         toast(r.menunggu ? `Perubahan data (${r.menunggu} kolom) dikirim ke Manager untuk disetujui — data lainnya sudah tersimpan` : 'Lead berhasil diperbarui');
       } else {
-        const d = await api('/api/leads', { method: 'POST', body: JSON.stringify({ ...lead, sales: lead.sales === '__other__' ? '' : lead.sales, other: lead.sales === '__other__' ? kirimOther(lead.other) : undefined, foto: lead.foto ? { data: lead.foto.data } : undefined }) });
+        const d = await apiLead('/api/leads', { method: 'POST', body: JSON.stringify({ ...lead, sales: lead.sales === '__other__' ? '' : lead.sales, other: lead.sales === '__other__' ? kirimOther(lead.other) : undefined, foto: lead.foto ? { data: lead.foto.data } : undefined }) });
         toast(d.visitorLama ? d.pesan : 'Lead tersimpan — ' + d.lead_code + (d.dibagi ? ' · dibagi otomatis ke ' + d.dibagi : '') + (d.visitor ? ' · tercatat di daily visitor' : ''));
       }
       setEditId(null); setDup(null);
@@ -345,7 +345,7 @@ Lead sudah dikabari bahwa ${salesName || 'Anda'} akan menghubungi dari nomor ini
     if (!diHP) { try { winWA = window.open('', '_blank'); } catch {} }
     setBusy(true);
     try {
-      if (!konteksSaja) await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: lObj.id, sales: l2s.sales }) });
+      if (!konteksSaja) await apiLead('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: lObj.id, sales: l2s.sales }) });
       await api('/api/followups', { method: 'POST', body: JSON.stringify({ lead_code: l2s.lead_code, tgl: l2s.tgl, detail: (konteksSaja ? 'Konteks dari Marcom → ' : 'Leads to Sales → ') + l2s.sales + ' · Konteks: ' + l2s.konteks.trim(), wa_pesan: l2s.pesan }) });
       toast(konteksSaja ? 'Konteks dikirim ke ' + l2s.sales + ' — WhatsApp terbuka, tinggal kirim 📲' : 'Lead dioper ke ' + l2s.sales + ' — WhatsApp terbuka, tinggal kirim 📲');
       muatAntri();
