@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Toast, { toast } from '@/components/Toast';
-import { api, fmtDate } from '@/components/util';
+import { api, fmtDate, apiLead } from '@/components/util';
 
 // ===== Inbox WhatsApp: chat tim lewat WhatsApp Cloud API tanpa Meta Business Suite =====
 const TEMPLATE = [
@@ -73,7 +73,7 @@ export default function WaInbox() {
   async function oper() {
     const l = th?.lead; if (!l) return toast('Lead belum terbentuk untuk nomor ini');
     const nama = window.prompt('Oper lead ke sales (ketik nama sales persis seperti di CRM):', l.sales || ''); if (!nama) return;
-    try { await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: l.id, sales: nama.trim() }) }); toast('Lead dioper ke ' + nama.trim()); muatThread(wa, true); muatDaftar(); } catch (e) { toast(e.message); }
+    try { await apiLead('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: l.id, sales: nama.trim() }) }); toast('Lead dioper ke ' + nama.trim()); muatThread(wa, true); muatDaftar(); } catch (e) { toast(e.message); }
   }
   const aiAktif = l => l && !l.sales && l.ai_status && !['diambil_tim', 'nonaktif'].includes(l.ai_status);
 
