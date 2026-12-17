@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, daftarAkun, faktorUang, bacaBatas, simpanBatas, BATAS_BAWAAN,
   siapkanMedia, situsWp, wp, teksKeHtml } from '@/lib/digital';
+import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, ambilContoh, susunSpec, unggahGambar, pratinjau, tayangkan } from '@/lib/iklan-meta';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -192,6 +193,51 @@ export async function POST(req) {
       const iklan = await mPost(`act_${akun}/ads`, { name: nama, adset_id: adset, creative: { creative_id: kreatif.id }, status: 'PAUSED' });
       await log('Input', `iklan baru (masih MATI): ${nama} · ad set ${adset} · contoh: ${src.name}`);
       return Response.json({ ok: true, id: iklan.id });
+    }
+
+    // ===== Pasang iklan dari materi: unggah → preview → tayang =====
+    if (b.aksi === 'unggah_gambar') { // satu gambar per panggilan (dikecilkan di browser)
+      const akun = idAkun(b.akun); if (!akun) return galat('Akun iklan belum dipilih'); if (!b.gambar) return galat('Gambar kosong');
+      return Response.json({ ok: true, ...(await unggahGambar(akun, b.gambar)) });
+    }
+    if (b.aksi === 'video_potong') { // video diunggah bertahap dari browser (2,5 MB per potongan), disimpan sementara
+      const kunci = String(b.kunci || '').replace(/[^a-z0-9-]/gi, '').slice(0, 60), urut = Math.round(Number(b.urut));
+      if (!kunci || !(urut >= 0) || !b.data) return galat('Potongan video tidak lengkap');
+      if ((urut + 1) * UKURAN_POTONG > MAKS_VIDEO + UKURAN_POTONG) return galat('Ukuran video maksimal 100 MB');
+      await simpanPotongan(sql, kunci, urut, String(b.data));
+      return Response.json({ ok: true });
+    }
+    if (b.aksi === 'video_kirim') { // teruskan video ke Meta; dipanggil berulang sampai selesai
+      const akun = idAkun(b.akun), kunci = String(b.kunci || '').replace(/[^a-z0-9-]/gi, '').slice(0, 60);
+      if (!akun || !kunci) return galat('Data video tidak lengkap');
+      const r = await kirimVideo(sql, tokenAds(), { akun, kunci, ukuran: Math.round(Number(b.ukuran) || 0), judul: b.judul });
+      if (r.selesai) await log('Input', `unggah video materi iklan · ${String(b.judul || '').slice(0, 80)} · video ${r.video_id}`);
+      return Response.json({ ok: true, ...r });
+    }
+    if (b.aksi === 'video_status') {
+      const id = idObj(b.video_id); if (!id) return galat('Video belum diunggah');
+      return Response.json({ ok: true, ...(await statusVideo(id)) });
+    }
+    if (b.aksi === 'pratinjau' || b.aksi === 'tayangkan') {
+      const contoh = await ambilContoh(idObj(b.contoh_id));
+      if (contoh.akun !== idAkun(b.akun)) return galat('Iklan contoh harus dari akun iklan yang dipilih');
+      if (b.materi?.jenis === 'video' && b.materi.video_id) { const v = await statusVideo(idObj(b.materi.video_id)); if (!v.siap) return galat(v.galat || 'Video masih diproses Meta' + (v.persen != null ? ` (${v.persen}%)` : '') + ' — tunggu sebentar lalu coba lagi'); }
+      const spec = susunSpec(contoh.spec, b.materi || {}, b.teks || {});
+      if (b.aksi === 'pratinjau') return Response.json({ ok: true, pratinjau: await pratinjau(contoh.akun, spec), contoh: contoh.ad.name });
+      const nama = String(b.nama || '').trim().slice(0, 120); if (!nama) return galat('Nama iklan belum diisi');
+      const t = b.tempat || {}, mu = await mataUangAkun(contoh.akun);
+      if (t.mode === 'baru') {
+        const harian = Math.round(Number(t.harian) || 0), batas = await bacaBatas(sql);
+        if (!(harian > 0)) return galat('Anggaran harian campaign baru belum diisi');
+        if (harian > batas) return galat(`Anggaran ${rp(harian)} melebihi batas harian ${rp(batas)}. Naikkan batas dulu di tab Riwayat & Pengaturan bila memang disengaja.`);
+        if (!String(t.nama_campaign || '').trim()) return galat('Nama campaign baru belum diisi');
+      } else {
+        const id = idObj(t.adset_id) || contoh.ad.adset_id;
+        if (id !== contoh.ad.adset_id) { const a = await mGet(id, { fields: 'account_id' }); if (idAkun(a.account_id) !== contoh.akun) return galat('Ad set tujuan harus di akun iklan yang sama'); }
+      }
+      const r = await tayangkan({ contoh, spec, nama, tempat: t, mataUang: mu });
+      await log('Input', `TAYANGKAN iklan ${b.materi?.jenis || ''}: ${nama}` + (r.campaignBaru ? ` · campaign baru "${t.nama_campaign}" ${rp(t.harian)}/hari` : ` · ad set ${r.adset_id}`) + ` · contoh: ${contoh.ad.name}`);
+      return Response.json({ ok: true, ...r });
     }
 
     // ---- hapus iklan (hanya iklan yang saklarnya MATI) ----
