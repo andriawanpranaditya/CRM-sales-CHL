@@ -552,9 +552,11 @@ export default function MarcomPage() {
       const rJanji = totFunnel.l2 ? Math.min(1, (T.dibuat || 0) / totFunnel.l2) : null;
       add('Kunjungan', 'Lead berkualitas yang dijadwalkan visit (janji temu ÷ L2)', rJanji, rJanji !== null ? `${pct(rJanji)} (${T.dibuat || 0} dari ${totFunnel.l2})` : '—', 'bagus ≥40% · cukup ≥20%', v(rJanji, 0.4, 0.2),
         'Setiap lead Warm/Hot diajak memilih hari kunjungan (Sabtu/Minggu wajib ada janji temu); buat janjinya di menu Janjian & Visitor, bukan hanya dicatat di follow up.');
-      const tj = (T.datang || 0) + (T.batal || 0) + (T.belum || 0);
-      const rDatang = tj ? (T.datang || 0) / tj : null;
-      add('Kunjungan', 'Janji temu yang benar-benar datang (show-up rate)', rDatang, rDatang !== null ? `${pct(rDatang)} (${T.datang || 0} datang · ${T.batal || 0} batal · ${T.belum || 0} belum di-update)` : '—', 'bagus ≥60% · cukup ≥40% (min. 5 janji)', tj < 5 ? '⚪' : v(rDatang, 0.6, 0.4),
+      // Show-up dihitung per lead (lead yang punya janji temu di periode ini); lead yang tercatat berkunjung ±7 hari dari janjinya dihitung datang
+      const SU = ekstra.janji.showup || { janji: (T.datang || 0) + (T.batal || 0) + (T.belum || 0), datang: T.datang || 0, batal: T.batal || 0, belum: T.belum || 0 };
+      const tj = SU.janji;
+      const rDatang = tj ? SU.datang / tj : null;
+      add('Kunjungan', 'Lead dengan janji temu yang benar-benar datang (show-up rate)', rDatang, rDatang !== null ? `${pct(rDatang)} (${SU.datang} datang · ${SU.batal} batal · ${SU.belum} belum di-update, dari ${tj} lead)` : '—', 'bagus ≥60% · cukup ≥40% (min. 5 lead)', tj < 5 ? '⚪' : v(rDatang, 0.6, 0.4),
         'Ingatkan H-1 dan pagi hari-H via WA (tombol "Ingatkan via WA"), tawarkan petunjuk rute ke Bio District (3 menit dari Stasiun Serpong), dan pastikan sales mengisi hasil janji temu hari itu juga.');
       if (T.belum) add('Kunjungan', 'Janji temu belum di-update hasilnya', T.belum, `${T.belum} janji`, 'bagus 0 · cukup ≤2', v(T.belum, 0, 2, true),
         'Hasil kunjungan (datang / reschedule / batal + alasan) diisi maksimal 1 jam setelah jam janji; Manager memantau di beranda "Perlu perhatian".');
