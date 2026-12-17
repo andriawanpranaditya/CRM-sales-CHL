@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { ringkasStok } from '@/lib/stok';
 import { siapkanKpr, sinkronKpr, statusKpr } from '@/lib/kpr';
-import { siapkanJanjian, perluUpdate, sekarangWIB, namaHari, hitungVisitor, ringkasVisitor } from '@/lib/janjian';
+import { siapkanJanjian, perluUpdate, sekarangWIB, namaHari, hitungVisitor, ringkasVisitor, hitungShowUp } from '@/lib/janjian';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,9 +120,8 @@ async function raporSales(sql, { nama, pp, hariIni, awalBulan, user, jj, due, ju
     // Lead Hot/Warm yang punya janji temu (terjadwal atau datang 30 hari terakhir)
     sql`SELECT count(*)::int AS n, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM janjian j WHERE j.lead_code = l.lead_code AND (j.status = 'Terjadwal' OR (j.status = 'Datang' AND j.tgl >= (${hariIni}::date - 30)))))::int AS ada
         FROM leads l WHERE (${nama}::text IS NULL OR l.sales = ${nama}) AND l.status IN ('Hot', 'Warm') AND (${pp}::text[] IS NULL OR l.project = ANY(${pp}::text[]))`.catch(() => [{ n: 0, ada: 0 }]),
-    // Janji temu bertanggal bulan ini s.d. hari ini
-    sql`SELECT status, count(*)::int AS n FROM janjian j WHERE (${nama}::text IS NULL OR j.sales = ${nama}) AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[]))
-          AND j.tgl >= ${awalBulan}::date AND j.tgl <= ${hariIni}::date GROUP BY status`.catch(() => []),
+    // Lead dengan janji temu bertanggal bulan ini s.d. hari ini — show-up dihitung per lead (lihat hitungShowUp)
+    hitungShowUp(sql, { dari: awalBulan, sampai: hariIni, pp, sales: nama }).catch(e => { console.error('show-up', e); return []; }),
     // Kunjungan 90 hari terakhir yang berlanjut ke Booking
     sql`SELECT count(DISTINCT j.lead_code)::int AS n, count(DISTINCT j.lead_code) FILTER (WHERE EXISTS (SELECT 1 FROM transactions t WHERE t.lead_code = j.lead_code AND t.jenis IN ('Booking', 'Closing') AND t.tgl >= j.tgl))::int AS book
         FROM janjian j WHERE j.status = 'Datang' AND j.tgl >= (${hariIni}::date - 90) AND (${nama}::text IS NULL OR j.sales = ${nama}) AND (${pp}::text[] IS NULL OR j.project = ANY(${pp}::text[]))`.catch(() => [{ n: 0, book: 0 }]),
@@ -157,9 +156,9 @@ async function raporSales(sql, { nama, pp, hariIni, awalBulan, user, jj, due, ju
   const h0 = hw[0] || { n: 0, ada: 0 }, rJanji = h0.n ? h0.ada / h0.n : null;
   add('Kunjungan', 'Lead Hot/Warm yang sudah dijadwalkan visit', rJanji, h0.n ? `${pct(rJanji)} (${h0.ada} dari ${h0.n})` : '—', 'bagus ≥50% · cukup ≥30%', h0.n < 2 ? '⚪' : v(rJanji, 0.5, 0.3),
     'Setiap lead Hot/Warm ditawari dua pilihan waktu kunjungan (mis. Sabtu pagi atau Minggu siang) dan langsung dibuatkan janji di menu Janjian & Visitor.');
-  const jb = Object.fromEntries(janjiBln.map(x => [x.status, x.n])); const datang = jb['Datang'] || 0, batal = jb['Batal'] || 0;
-  const belum = jj.filter(j => j.perlu_update).length, tj = datang + batal + belum, rShow = tj ? datang / tj : null;
-  add('Kunjungan', 'Janji temu yang benar-benar datang', rShow, tj ? `${pct(rShow)} (${datang} datang · ${batal} batal)` : '—', 'bagus ≥60% · cukup ≥40% (min. 3 janji)', tj < 3 ? '⚪' : v(rShow, 0.6, 0.4),
+  const datang = janjiBln.filter(x => x.hasil === 'Datang').length, batal = janjiBln.filter(x => x.hasil === 'Batal').length;
+  const belum = jj.filter(j => j.perlu_update).length, tj = janjiBln.length, rShow = tj ? datang / tj : null;
+  add('Kunjungan', 'Lead dengan janji temu yang benar-benar datang', rShow, tj ? `${pct(rShow)} (${datang} datang · ${batal} batal, dari ${tj} lead)` : '—', 'bagus ≥60% · cukup ≥40% (min. 3 lead)', tj < 3 ? '⚪' : v(rShow, 0.6, 0.4),
     'Konfirmasi H-1 dan pagi hari-H lewat tombol "Ingatkan via WA", kirim lokasi & patokan jalan, dan tawarkan jadwal pengganti saat itu juga bila konsumen berhalangan.');
   add('Kunjungan', 'Janji temu belum di-update hasilnya', belum, `${belum} janji`, 'bagus 0 · cukup ≤1', v(belum, 0, 1, true),
     'Isi hasil janji temu (datang / reschedule / batal + alasan) paling lambat 1 jam setelah jam janji.');
