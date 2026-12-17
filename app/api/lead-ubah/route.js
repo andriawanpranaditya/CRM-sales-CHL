@@ -5,9 +5,15 @@ import { siapkanLeadUbah, terapkanUbah, LABEL_FIELD } from '@/lib/lead-ubah';
 export const dynamic = 'force-dynamic';
 
 // Manager: daftar perubahan data lead dari sales yang menunggu persetujuan · Sales: ajuan miliknya
-export async function GET() {
+export async function GET(req) {
   const { user, err } = await requireUser(['manager', 'sales']); if (err) return err;
   const sql = db(); await siapkanLeadUbah(sql);
+  // Manager: riwayat semua ajuan perubahan satu lead (nilai lama & baru, termasuk yang sudah disetujui / ditolak) — untuk menelusuri & mengembalikan data
+  const riwayat = new URL(req.url).searchParams.get('riwayat');
+  if (riwayat && user.role === 'manager') {
+    const rows = await sql`SELECT a.* FROM lead_ubah a WHERE a.lead_code = ${riwayat} ORDER BY a.created_at`;
+    return Response.json({ lead_code: riwayat, riwayat: rows, label: LABEL_FIELD });
+  }
   const rows = user.role === 'manager'
     ? await sql`SELECT a.*, l.nama AS nama_lead, l.project, l.sales FROM lead_ubah a LEFT JOIN leads l ON l.lead_code = a.lead_code WHERE a.status = 'Menunggu' ORDER BY a.created_at`
     : await sql`SELECT a.*, l.nama AS nama_lead FROM lead_ubah a LEFT JOIN leads l ON l.lead_code = a.lead_code WHERE a.diajukan_oleh = ${user.username} AND a.created_at > now() - interval '30 days' ORDER BY a.created_at DESC LIMIT 50`;
