@@ -74,6 +74,18 @@ export async function api(url, opts) {
   sibuk++; umumkan();
   try { return await apiInti(url, opts); } finally { sibuk = Math.max(0, sibuk - 1); umumkan(); }
 }
+// Simpan / oper lead: bila Marcom mengoper lead yang data kualifikasinya belum 3 dari 5, tampilkan kekurangannya
+// dan beri pilihan menulis alasan (mis. konsumen belum mau menjawab) supaya tetap bisa dioper — alasannya tercatat di riwayat follow up
+export async function apiLead(url, opts) {
+  try { return await api(url, opts); }
+  catch (e) {
+    if (!e.data?.kualifikasi || typeof window === 'undefined') throw e;
+    const alasan = window.prompt(e.message + '\n\nLengkapi datanya dulu (Batal), atau tulis alasan data belum lengkap untuk tetap mengoper:', '');
+    if (!alasan || alasan.trim().length < 10) throw new Error(alasan ? 'Alasan minimal 10 huruf — lead belum dioper' : 'Lengkapi data kualifikasi lead sebelum dioper ke sales');
+    const body = JSON.parse(opts?.body || '{}');
+    return api(url, { ...opts, body: JSON.stringify({ ...body, kual_lewati: alasan.trim() }) });
+  }
+}
 async function apiInti(url, opts) {
   let res;
   try {
