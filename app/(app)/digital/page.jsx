@@ -47,8 +47,14 @@ export default function DigitalMarketing() {
   const [dMati, setDMati] = useState(null);  // campaign yang mati — dimuat hanya bila diminta
   const [buka, setBuka] = useState({});      // campaign / ad set yang dibentangkan
   const [sibuk, setSibuk] = useState(false);
+  const [platform, setPlatform] = useState('meta'); // Pasang Iklan Baru: meta | google
 
   useEffect(() => { api('/api/auth/me').then(setMe).catch(() => setMe({})); }, []);
+  useEffect(() => { // kembali dari halaman izin Google (Sambungkan Google Ads)
+    const q = new URLSearchParams(window.location.search), g = q.get('google'); if (!g) return;
+    setTab('atur'); setTimeout(() => toast(g === 'ok' ? 'Google Ads tersambung ✅' : 'Google Ads gagal disambungkan: ' + (q.get('pesan') || '')), 300);
+    window.history.replaceState(null, '', '/digital');
+  }, []);
   const muatStatus = () => api('/api/digital?bagian=status').then(r => { setSt(r); setAkun(a => a || r.akun?.[0]?.id || ''); }).catch(e => { toast(e.message); setSt({ galat: e.message, akun: [], wp: [] }); });
   useEffect(() => { if (me && bolehDigital(me)) muatStatus(); }, [me]); // eslint-disable-line
   const alamatIklan = mati => '/api/digital?bagian=iklan&akun=' + akun + '&mu=' + (st?.akun.find(a => a.id === akun)?.mata_uang || 'IDR') + (mati ? '&mati=1' : '');
@@ -85,14 +91,21 @@ export default function DigitalMarketing() {
       {TAB.map(([k, l]) => <button key={k} className={'sort-btn' + (tab === k ? ' active' : '')} onClick={() => setTab(k)}>{l}</button>)}
     </div>
 
-    {(tab === 'iklan' || tab === 'baru') && <div className="fu-toolbar">
+    {tab === 'baru' && <div className="fu-toolbar">
+      <span className="hint">Pasang di:</span>
+      <button className={'chip-proyek' + (platform === 'meta' ? ' active' : '')} onClick={() => setPlatform('meta')}>Meta (Facebook & Instagram)</button>
+      <button className={'chip-proyek' + (platform === 'google' ? ' active' : '')} onClick={() => setPlatform('google')}>Google Ads</button>
+    </div>}
+
+    {(tab === 'iklan' || (tab === 'baru' && platform === 'meta')) && <div className="fu-toolbar">
       {st.akun.map(a => <button key={a.id} className={'chip-proyek' + (akun === a.id ? ' active' : '')} onClick={() => setAkun(a.id)}>{a.project || a.nama}</button>)}
       {akunDipilih && <span className="hint">Akun iklan: {akunDipilih.nama} ({akunDipilih.id}){akunDipilih.galat ? ' · ' + akunDipilih.galat : ''}</span>}
       <button className="sort-btn" onClick={muatIklan} disabled={!akun}>Muat ulang</button>
     </div>}
 
     {tab === 'iklan' && <TabIklan d={d} dMati={dMati} muatMati={muatMati} tempat={tempat} muatTempat={muatTempat} buka={buka} setBuka={setBuka} sibuk={sibuk} jalankan={jalankan} batas={st.batas} />}
-    {tab === 'baru' && <TabBaru d={d} sibuk={sibuk} jalankan={jalankan} keIklan={() => setTab('iklan')} akun={akun} batas={st.batas} />}
+    {tab === 'baru' && platform === 'google' && <TabBaruGoogle sibuk={sibuk} jalankan={jalankan} keAtur={() => setTab('atur')} />}
+    {tab === 'baru' && platform === 'meta' && <TabBaru d={d} sibuk={sibuk} jalankan={jalankan} keIklan={() => setTab('iklan')} akun={akun} batas={st.batas} />}
     {tab === 'organik' && <TabOrganik sibuk={sibuk} setSibuk={setSibuk} punya={punya} />}
     {tab === 'web' && <TabWeb situs={st.wp} sibuk={sibuk} setSibuk={setSibuk} />}
     {tab === 'atur' && <TabAtur st={st} muatStatus={muatStatus} sibuk={sibuk} jalankan={jalankan} />}
@@ -509,10 +522,212 @@ function TabAtur({ st, muatStatus, sibuk, jalankan }) {
         {cek(st.akun.length > 0, <>Akun iklan: {st.akun.map(a => `${a.project || a.nama} (${a.id})`).join(' · ') || 'belum ada'}</>)}
         {cek(st.wp.length > 0, <>Website: {st.wp.map(s => `${s.project} — ${s.url}`).join(' · ') || 'belum disambungkan (WP_BIO_URL, WP_BIO_USER, WP_BIO_APP_PASSWORD)'}</>)}
       </div></div>
+    <KartuGoogle sibuk={sibuk} jalankan={jalankan} />
     <div className="card"><h2>Riwayat perubahan (40 terakhir)</h2>
       {!rw ? <div className="loading">Memuat…</div> : !rw.length ? <p className="hint">Belum ada perubahan dari menu ini.</p> :
         rw.map((r, i) => (<div key={i} style={{ padding: '6px 0', borderTop: i ? '1px solid var(--line)' : 'none', fontSize: 13 }}>
           <span className="hint">{new Date(r.waktu).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })} · {r.nama}</span><br />{r.detail}</div>))}
     </div>
   </>);
+}
+
+function KartuGoogle({ sibuk, jalankan }) {
+  const [g, setG] = useState(null);
+  const muat = () => { setG(null); api('/api/digital?bagian=google').then(setG).catch(e => setG({ galat: e.message, akun: [] })); };
+  useEffect(() => { muat(); }, []);
+  async function pasangJson(e) {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+    let json; try { json = JSON.parse(await f.text()); } catch { return toast('File bukan JSON yang valid'); }
+    if (!(json.web || json.installed)?.client_secret) return toast('Ini bukan file JSON client OAuth Google (client_secret tidak ada)');
+    jalankan(null, 'google_klien', { json }, 'File JSON client terpasang ✅ — lanjut klik Sambungkan Google Ads', muat);
+  }
+  const label = { SEARCH: 'Search', PERFORMANCE_MAX: 'Performance Max', DEMAND_GEN: 'Demand Gen', DISPLAY: 'Display', VIDEO: 'Video (YouTube)', MULTI_CHANNEL: 'App' };
+  const status = { ENABLED: '🟢 aktif', PAUSED: '⏸️ jeda' };
+  return (<div className="card" style={{ marginBottom: 12 }}>
+    <h2>Google Ads</h2>
+    {!g ? <div className="loading">Memuat…</div> : g.galat ? <p className="hint">{g.galat}</p> : <>
+      <div className="ai-cek">
+        <div>{g.secret ? '✅' : '❌'} File JSON client OAuth "CRM Sales CHL"{g.secret ? ' — terpasang (' + g.sumberKlien + ')' : ' — belum dipasang'}</div>
+        <div>{g.tersambung ? '✅' : '❌'} Sambungan akun Google{g.tersambung ? <> — {g.email || 'tersambung'} · {g.oleh} · {new Date(g.sejak).toLocaleDateString('id-ID')}</> : ' — belum disambungkan'}</div>
+        <div>✅ Akun manager: Bio District ({g.login}) · akses API Explorer (project Google Cloud "CRM Bio District")</div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
+        <label className={'btn' + (g.secret ? '' : ' btn-primary')} style={{ cursor: 'pointer' }}>{g.secret ? 'Ganti file JSON' : '1. Pasang file JSON client'}
+          <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={pasangJson} /></label>
+        <a className={'btn btn-primary' + (g.secret ? '' : ' disabled')} href={g.secret ? '/api/gads-oauth' : undefined} aria-disabled={!g.secret}>{g.tersambung ? 'Sambungkan ulang' : (g.secret ? '' : '2. ') + 'Sambungkan Google Ads'}</a>
+        {g.tersambung && <button className="btn" disabled={sibuk} onClick={() => jalankan('Putuskan sambungan Google Ads? CRM tidak bisa membaca/memasang iklan Google sampai disambungkan lagi.', 'google_putus', {}, 'Sambungan Google Ads diputus', muat)}>Putuskan</button>}
+        <button className="sort-btn" onClick={muat}>Muat ulang</button>
+      </div>
+      <p className="hint">File JSON = file yang diunduh saat membuat OAuth client di Google Cloud (isi rahasianya disimpan di server, tidak ditampilkan lagi). Saat menyambungkan, masuk dengan akun Google yang memegang akun Google Ads (marketing@biodistrictofficial.com). Staff tetap bisa memasang iklan langsung di Google Ads seperti biasa.</p>
+      {g.akun.map(a => (<div key={a.id} style={{ marginTop: 10 }}>
+        <b>{a.nama || 'Akun iklan'} ({a.id}){a.mataUang ? ' · ' + a.mataUang : ''}</b>
+        {a.galat ? <p className="hint" style={{ color: 'var(--red)' }}>{a.galat}</p> : !a.kampanye.length ? <p className="hint">Belum ada kampanye.</p> :
+          <div style={{ fontSize: 13 }}>{a.kampanye.map(c => (<div key={c.id} style={{ padding: '5px 0', borderTop: '1px solid var(--line)' }}>
+            {status[c.status] || c.status} · <b>{c.nama}</b> <span className="hint">· {label[c.tipe] || c.tipe}{c.budget ? ' · Rp' + c.budget.toLocaleString('id-ID') + '/hari' : ''}
+              {c.grup.length ? ' · ' + c.grup.length + ' ad group' : ''}{c.aset.length ? ' · ' + c.aset.length + ' asset group' : ''}</span></div>))}</div>}
+      </div>))}
+    </>}
+  </div>);
+}
+
+// ===================== PASANG IKLAN BARU — GOOGLE =====================
+const PANJANG_G = t => [...String(t || '')].reduce((n, c) => n + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(c) ? 2 : 1), 0);
+const barisG = t => String(t || '').split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const POTONG_G = [['MARKETING_IMAGE', 'Lanskap 1,91:1', 1200, 628], ['SQUARE_MARKETING_IMAGE', 'Persegi 1:1', 1200, 1200], ['PORTRAIT_MARKETING_IMAGE', 'Potret 4:5', 960, 1200]];
+function potongG(file, w, h) { // potong tengah ke rasio tujuan + kecilkan → JPEG
+  return new Promise((ok, gagal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = w / h, sr = img.width / img.height; let sw = img.width, sh = img.height, sx = 0, sy = 0;
+      if (sr > r) { sw = img.height * r; sx = (img.width - sw) / 2; } else { sh = img.width / r; sy = (img.height - sh) / 2; }
+      const cw = Math.min(w, Math.round(sw)), ch = Math.round(cw / r);
+      if (cw < (r > 1.5 ? 600 : 300)) { URL.revokeObjectURL(url); return gagal(new Error(`Gambar "${file.name}" terlalu kecil — minimal lebar ${r > 1.5 ? 600 : 300} px setelah dipotong`)); }
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch; c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+      URL.revokeObjectURL(url); const dd = c.toDataURL('image/jpeg', 0.88); ok({ pratinjau: dd, data: dd.split(',')[1], lebar: cw, tinggi: ch });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibaca')); };
+    img.src = url;
+  });
+}
+function DaftarTeksG({ label, nilai, setNilai, min, maks, batas, catatan }) {
+  const b = barisG(nilai);
+  return (<div className="field"><label>{label} <span className="req">*</span> <span className="hint">({min}–{maks}, satu per baris, maks. {batas} karakter{catatan ? ' · ' + catatan : ''})</span></label>
+    <textarea rows={Math.min(8, Math.max(3, b.length + 1))} value={nilai} onChange={e => setNilai(e.target.value)} />
+    <div className="hint">{b.length}/{maks}{b.length < min ? ` · kurang ${min - b.length}` : ''}
+      {b.map((t, i) => { const n = PANJANG_G(t); return n > batas ? <span key={i} style={{ color: 'var(--red)' }}> · baris {i + 1} kelebihan {n - batas} karakter ({n})</span> : null; })}</div></div>);
+}
+function TabBaruGoogle({ sibuk, jalankan, keAtur }) {
+  const [t, setT] = useState(null);
+  const [akun, setAkun] = useState('');
+  const [kamp, setKamp] = useState('');
+  const kosong = { grup: '', namaGrup: '', kataKunci: '', judul: '', judulPanjang: '', deskripsi: '', path1: '', path2: '', url: '', youtube: '' };
+  const [f, setF] = useState(kosong);
+  const [gambar, setGambar] = useState([]); // [{jenis, label, pratinjau, data, aset?}]
+  const [nyalakan, setNyalakan] = useState(false);
+  const [cek, setCek] = useState(null);
+  const [kerja, setKerja] = useState('');
+  const muat = a => { setT(null); api('/api/digital?bagian=google_tempat' + (a ? '&akun=' + a : '')).then(r => { setT(r); setAkun(r.akun); }).catch(e => setT({ galat: e.message })); };
+  useEffect(() => { muat(); }, []);
+  useEffect(() => { setCek(null); }, [kamp, f, gambar, nyalakan]);
+  if (!t) return <div className="loading">Memuat kampanye Google Ads…</div>;
+  if (t.galat) return <div className="note" style={{ borderLeft: '4px solid var(--red)' }}><b>Google Ads belum bisa dipakai:</b> {t.galat}<br />
+    <button className="sort-btn" style={{ marginTop: 8 }} onClick={keAtur}>Buka Riwayat & Pengaturan → Google Ads</button></div>;
+  const c = t.kampanye.find(x => x.id === kamp);
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  function pilihKamp(id) {
+    setKamp(id); setGambar([]); setNyalakan(false);
+    const k = t.kampanye.find(x => x.id === id);
+    setF({ ...kosong, grup: k?.jenis === 'search' ? (k.grup.find(g => g.status === 'ENABLED')?.id || k.grup[0]?.id || 'baru') : '',
+      url: k?.aset.find(a => a.url)?.url || 'https://biodistrictofficial.com/' });
+  }
+  async function tambahGambar(e) {
+    const files = [...(e.target.files || [])]; e.target.value = '';
+    const out = [];
+    for (const file of files.slice(0, 5)) for (const [jenis, label, w, h] of POTONG_G) {
+      if (jenis === 'PORTRAIT_MARKETING_IMAGE' && !f.potret) continue;
+      try { out.push({ jenis, label, ...(await potongG(file, w, h)) }); } catch (x) { toast(x.message); }
+    }
+    setGambar(g => [...g, ...out].slice(0, 20));
+  }
+  async function unggah() { // gambar yang belum jadi aset Google diunggah sekali
+    const out = [];
+    for (const g of gambar) { if (g.aset) { out.push(g); continue; } const r = await kirim('google_gambar', { akun, data: g.data, nama: `CRM ${g.label} ${new Date().toISOString().slice(0, 16)}` }); out.push({ ...g, aset: r.aset }); }
+    setGambar(out); return out;
+  }
+  async function data() {
+    const g = c?.jenis === 'pmax' ? await unggah() : [];
+    return { akun, kampanye: kamp, nyalakanKampanye: nyalakan, url: f.url, judul: barisG(f.judul), deskripsi: barisG(f.deskripsi),
+      ...(c?.jenis === 'search' ? { grup: f.grup, namaGrup: f.namaGrup, kataKunci: f.kataKunci, path1: f.path1, path2: f.path2 }
+        : { namaGrup: f.namaGrup, judulPanjang: barisG(f.judulPanjang), youtube: barisG(f.youtube), gambar: g.map(x => ({ aset: x.aset, jenis: x.jenis })) }) };
+  }
+  async function periksa() {
+    setKerja('cek');
+    try { const r = await kirim('google_cek', await data()); setCek(r.ringkas); toast('Lolos pemeriksaan Google ✅'); } catch (x) { toast(x.message); setCek(null); } finally { setKerja(''); }
+  }
+  async function tayang() {
+    const dt = await data().catch(x => { toast(x.message); return null; }); if (!dt) return;
+    const tujuan = c.jenis === 'search' ? (f.grup === 'baru' ? `ad group BARU "${f.namaGrup}"` : `ad group "${c.grup.find(g => g.id === f.grup)?.nama}"`) : `asset group BARU "${f.namaGrup}"`;
+    const r = await jalankan(`Tayangkan iklan Google di kampanye "${c.nama}" › ${tujuan}?${nyalakan ? '\n\nKampanye juga DINYALAKAN dan mulai memakai anggaran Rp' + c.budget.toLocaleString('id-ID') + '/hari.' : c.status !== 'ENABLED' ? '\n\nKampanye masih JEDA — iklan baru tayang setelah kampanye dinyalakan.' : ''}\n\nIklan langsung aktif setelah lolos peninjauan Google.`,
+      'google_tayang', dt, 'Iklan Google terpasang ✅ (menunggu peninjauan Google)', () => muat(akun));
+    if (r?.ok) { setF(kosong); setKamp(''); setGambar([]); setCek(null); setNyalakan(false); }
+  }
+  const b = { judul: barisG(f.judul), desk: barisG(f.deskripsi), jp: barisG(f.judulPanjang) };
+  const urlTampil = (() => { try { return new URL(f.url).hostname.replace(/^www\./, ''); } catch { return 'biodistrictofficial.com'; } })();
+  const siap = c && !kerja && (c.jenis === 'search' ? (f.grup && (f.grup !== 'baru' || (f.namaGrup.trim() && f.kataKunci.trim())) && b.judul.length >= 3 && b.desk.length >= 2)
+    : (f.namaGrup.trim() && b.judul.length >= 3 && b.jp.length >= 1 && b.desk.length >= 2 && gambar.some(g => g.jenis === 'MARKETING_IMAGE') && gambar.some(g => g.jenis === 'SQUARE_MARKETING_IMAGE')));
+  const statusK = { ENABLED: '🟢', PAUSED: '⏸️' };
+
+  return (<div className="card">
+    <h2>Pasang iklan Google Ads</h2>
+    <p className="hint" style={{ marginBottom: 12 }}>Pilih kampanye, isi materi, klik <b>Cek ke Google</b> (Google memeriksa tanpa membuat apa pun), lalu <b>Tayangkan</b>. Anggaran, lokasi, bahasa & strategi bidding mengikuti kampanye yang dipilih. Staff tetap bisa memasang iklan langsung di Google Ads seperti biasa.</p>
+    {t.daftarAkun.length > 1 && <div className="fu-toolbar">{t.daftarAkun.map(a => <button key={a} className={'chip-proyek' + (akun === a ? ' active' : '')} onClick={() => { setKamp(''); muat(a); }}>{a}</button>)}</div>}
+
+    <h3 style={{ margin: '4px 0 6px' }}>1 · Kampanye tujuan</h3>
+    <div className="field"><select value={kamp} onChange={e => pilihKamp(e.target.value)}><option value="">— pilih kampanye —</option>
+      {[['search', 'Search (iklan teks di Google Penelusuran)'], ['pmax', 'Performance Max (gambar/video di YouTube, Display, Gmail, Discover, Search)']].map(([j, l]) => {
+        const isi = t.kampanye.filter(x => x.jenis === j); return isi.length ? <optgroup key={j} label={l}>{isi.map(x => <option key={x.id} value={x.id}>{statusK[x.status] || ''} {x.nama} · Rp{x.budget.toLocaleString('id-ID')}/hari{x.status !== 'ENABLED' ? ' (JEDA)' : ''}</option>)}</optgroup> : null; })}
+    </select>
+    {!t.kampanye.length && <div className="hint">Belum ada kampanye Search / Performance Max di akun ini. Buat kampanyenya dulu di Google Ads (anggaran, lokasi, bidding), lalu iklan berikutnya bisa dipasang dari sini.</div>}
+    {c && c.status !== 'ENABLED' && <label className="hint" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6 }}><input type="checkbox" checked={nyalakan} onChange={e => setNyalakan(e.target.checked)} style={{ width: 'auto' }} />
+      Kampanye ini sedang jeda — nyalakan sekalian (Rp{c.budget.toLocaleString('id-ID')}/hari{c.budget > t.batas ? ', DI ATAS batas pengaman' : ''})</label>}
+    </div>
+
+    {c?.jenis === 'search' && <>
+      <div className="form-grid">
+        <div className="field"><label>Ad group <span className="req">*</span></label><select value={f.grup} onChange={e => set('grup', e.target.value)}>
+          {c.grup.map(g => <option key={g.id} value={g.id}>{g.nama}{g.status !== 'ENABLED' ? ' (JEDA)' : ''}</option>)}
+          <option value="baru">+ Ad group baru (dengan kata kunci sendiri)</option></select></div>
+        {f.grup === 'baru' && <div className="field"><label>Nama ad group baru <span className="req">*</span></label><input value={f.namaGrup} maxLength={120} onChange={e => set('namaGrup', e.target.value)} placeholder="mis. Rumah Serpong Cicilan" /></div>}
+      </div>
+      {f.grup === 'baru' && <div className="field"><label>Kata kunci <span className="req">*</span> <span className="hint">(satu per baris · <code>[rumah serpong]</code> = persis · <code>"rumah serpong"</code> = frasa · tanpa tanda = luas)</span></label>
+        <textarea rows={5} value={f.kataKunci} onChange={e => set('kataKunci', e.target.value)} placeholder={'"rumah di serpong"\n[bio district]\nperumahan dekat bsd'} /></div>}
+      {f.grup && f.grup !== 'baru' && c.grup.find(g => g.id === f.grup)?.status !== 'ENABLED' && <div className="hint" style={{ color: 'var(--red)' }}>Ad group ini sedang jeda — iklan baru baru tayang setelah ad group dinyalakan di Google Ads.</div>}
+    </>}
+    {c?.jenis === 'pmax' && <div className="field"><label>Nama asset group baru <span className="req">*</span></label><input value={f.namaGrup} maxLength={120} onChange={e => set('namaGrup', e.target.value)} placeholder="mis. Promo Desember Tipe C" />
+      {c.pedomanMerek ? <div className="hint">Nama bisnis & logo memakai pengaturan merek di kampanye.</div> : <div className="hint">Nama bisnis & logo otomatis disalin dari asset group yang sudah ada di kampanye ini.</div>}</div>}
+
+    {c && <>
+      <h3 style={{ margin: '14px 0 6px' }}>2 · Materi iklan</h3>
+      {c.jenis === 'pmax' && <div className="field"><label>Gambar <span className="req">*</span> <span className="hint">(maks. 5 file · tiap gambar otomatis dipotong tengah jadi versi lanskap 1,91:1 dan persegi 1:1)</span></label>
+        <input type="file" accept="image/*" multiple onChange={tambahGambar} />
+        <label className="hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={!!f.potret} onChange={e => set('potret', e.target.checked)} style={{ width: 'auto' }} /> buat juga versi potret 4:5 (untuk gambar berikutnya)</label>
+        {gambar.length > 0 && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>{gambar.map((g, i) => (
+          <div key={i} style={{ width: 160 }}><img src={g.pratinjau} alt={g.label} style={{ width: 160, height: 110, objectFit: 'contain', background: 'var(--line)', borderRadius: 8 }} />
+            <div className="hint">{g.label}{g.aset ? ' ✅' : ''}</div>
+            <button type="button" className="sort-btn" onClick={() => setGambar(gs => gs.filter((_, j) => j !== i))}>Hapus</button></div>))}</div>}
+        <div className="hint">Pastikan bagian penting gambar ada di tengah (tidak terpotong) — cek hasil potongan di atas.</div></div>}
+      {c.jenis === 'pmax' && <div className="field"><label>Video YouTube <span className="hint">(opsional, maks. 5 link · video harus sudah di YouTube, boleh unlisted · kosong = Google membuat video otomatis dari gambar)</span></label>
+        <textarea rows={2} value={f.youtube} onChange={e => set('youtube', e.target.value)} placeholder="https://youtu.be/…" /></div>}
+      <DaftarTeksG label="Judul (headline)" nilai={f.judul} setNilai={v => set('judul', v)} min={3} maks={15} batas={30} />
+      {c.jenis === 'pmax' && <DaftarTeksG label="Judul panjang" nilai={f.judulPanjang} setNilai={v => set('judulPanjang', v)} min={1} maks={5} batas={90} />}
+      <DaftarTeksG label="Deskripsi" nilai={f.deskripsi} setNilai={v => set('deskripsi', v)} min={2} maks={c.jenis === 'pmax' ? 5 : 4} batas={90} catatan={c.jenis === 'pmax' ? 'minimal satu ≤ 60 karakter' : ''} />
+      <div className="form-grid">
+        <div className="field"><label>Alamat tujuan (URL) <span className="req">*</span></label><input value={f.url} onChange={e => set('url', e.target.value)} /></div>
+        {c.jenis === 'search' && <div className="field"><label>Path tampilan <span className="hint">(opsional, maks. 15)</span></label><div style={{ display: 'flex', gap: 6 }}>
+          <input value={f.path1} maxLength={15} placeholder="rumah" onChange={e => set('path1', e.target.value)} /><input value={f.path2} maxLength={15} placeholder="serpong" onChange={e => set('path2', e.target.value)} /></div></div>}
+      </div>
+
+      <h3 style={{ margin: '14px 0 6px' }}>3 · Contoh tampilan</h3>
+      {c.jenis === 'search' ? (<div style={{ maxWidth: 560, border: '1px solid var(--line)', borderRadius: 12, padding: 14, background: '#fff', color: '#202124', fontFamily: 'Arial, sans-serif' }}>
+        <div style={{ fontSize: 12 }}><b>Bersponsor</b></div>
+        <div style={{ fontSize: 13, color: '#4d5156' }}>{urlTampil}{f.path1 ? ' › ' + f.path1 : ''}{f.path2 ? ' › ' + f.path2 : ''}</div>
+        <div style={{ fontSize: 19, color: '#1a0dab', margin: '3px 0' }}>{(b.judul.slice(0, 3).join(' | ')) || 'Judul 1 | Judul 2 | Judul 3'}</div>
+        <div style={{ fontSize: 14, color: '#4d5156' }}>{b.desk.slice(0, 2).join(' ') || 'Deskripsi iklan…'}</div>
+      </div>) : (<div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        {gambar.filter(g => g.jenis !== 'PORTRAIT_MARKETING_IMAGE').slice(0, 2).map((g, i) => (<div key={i} style={{ width: 260, border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden', background: '#fff', color: '#202124', fontFamily: 'Arial, sans-serif' }}>
+          <img src={g.pratinjau} alt="" style={{ width: '100%', display: 'block' }} />
+          <div style={{ padding: 10 }}><div style={{ fontSize: 15, fontWeight: 700 }}>{b.jp[0] || b.judul[0] || 'Judul panjang'}</div><div style={{ fontSize: 12, color: '#4d5156', marginTop: 4 }}>{b.desk.find(x => PANJANG_G(x) <= 60) || b.desk[0] || 'Deskripsi'}</div>
+            <div style={{ fontSize: 11, color: '#4d5156', marginTop: 6 }}>Iklan · {urlTampil}</div></div></div>))}
+        {!gambar.length && <div className="hint">Upload gambar untuk melihat contoh.</div>}
+      </div>)}
+      <div className="hint" style={{ marginTop: 6 }}>Contoh perkiraan — Google menggabungkan judul, deskripsi & gambar secara otomatis sesuai tempat tayang.</div>
+
+      <h3 style={{ margin: '14px 0 6px' }}>4 · Cek & tayang</h3>
+      <div className="form-foot">
+        <button type="button" className="sort-btn" disabled={!siap || sibuk} onClick={periksa}>{kerja === 'cek' ? (c.jenis === 'pmax' && gambar.some(g => !g.aset) ? 'Mengunggah gambar & memeriksa…' : 'Memeriksa…') : '✔️ Cek ke Google'}</button>
+        <button type="button" className="btn btn-primary" style={{ width: 'auto' }} disabled={!siap || sibuk || !cek} onClick={tayang} title={cek ? '' : 'Cek ke Google dulu'}>{sibuk ? 'Menayangkan…' : '🚀 Tayangkan'}</button>
+        {!cek ? <span className="hint">Cek ke Google dulu sebelum menayangkan.</span> : <span className="hint" style={{ color: 'var(--green, #15803d)' }}>Lolos pemeriksaan Google ✅</span>}
+      </div>
+    </>}
+  </div>);
 }
