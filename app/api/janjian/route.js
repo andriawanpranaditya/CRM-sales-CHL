@@ -3,7 +3,7 @@ import { periodeLaporan } from '@/lib/periode-laporan';
 import { requireUser, lihatBaris, pesanProyek } from '@/lib/auth';
 import { denganLog } from '@/lib/log';
 import { siapkanJanjian, lokasiJanjian, perluUpdate, sekarangWIB, namaHari, JENIS_JANJIAN, HASIL_VISIT, LOKASI_DEFAULT,
-  NAIK_KE_APPOINTMENT, NAIK_KE_SITEVISIT, hitungVisitor, ringkasVisitor, JENIS_TANPA_JANJI } from '@/lib/janjian';
+  NAIK_KE_APPOINTMENT, NAIK_KE_SITEVISIT, hitungVisitor, ringkasVisitor, JENIS_TANPA_JANJI, tutupJanjiDatang, hitungShowUp } from '@/lib/janjian';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,7 +100,11 @@ export async function GET(req) {
       ...akan.map(j => ({ waktu: j.tgl + 'T' + j.jam, tgl: j.tgl, jam: j.jam, lead_code: j.lead_code, nama: j.nama, project: j.project, sales: j.sales, jenis: j.jenis, lokasi: j.lokasi, status: 'Akan datang', ket: [j.peserta, j.catatan].filter(Boolean).join(' · ') })),
     ].sort((a, b) => String(a.waktu).localeCompare(String(b.waktu)));
     const total = Object.values(per).reduce((t, p) => { Object.keys(p).forEach(k => { if (k !== 'sales') t[k] = (t[k] || 0) + p[k]; }); return t; }, {});
-    return Response.json({ dari, sampai, now, perSales: Object.values(per).sort((a, b) => b.visitor - a.visitor || b.dibuat - a.dibuat), total, rincian });
+    // Show-up rate per lead (bukan per kejadian): lead yang punya janji temu di periode ini, datang atau tidak (dari sumber kunjungan mana pun)
+    const showup = (await hitungShowUp(sql, { dari, sampai, pp, sales: salesSaya, now })).filter(ok);
+    const su = { janji: showup.length, datang: showup.filter(x => x.hasil === 'Datang').length, batal: showup.filter(x => x.hasil === 'Batal').length,
+      belum: showup.filter(x => x.hasil === 'Belum di-update').length, rincian: showup };
+    return Response.json({ dari, sampai, now, perSales: Object.values(per).sort((a, b) => b.visitor - a.visitor || b.dibuat - a.dibuat), total, rincian, showup: su });
   }
 
   // ===== Per sales: semua janji temu + visitor dalam satu periode, dikelompokkan per sales, lengkap dengan keterangannya =====
@@ -251,6 +255,13 @@ async function _POST(req) {
     if (!lihatBaris(user, lv[0])) return Response.json({ error: pesanProyek(user) }, { status: 403 });
     const now = sekarangWIB();
     const jamD = jamOk(b.jam_datang) ? b.jam_datang : now.jam;
+    // Masih punya janji temu Terjadwal (7 hari ke belakang s.d. 14 hari ke depan) → janji itu yang ditandai Datang, bukan baris baru
+    const idJ = await tutupJanjiDatang(sql, lv[0].lead_code, { jam: jamD, catatan: b.catatan || '', oleh: user.username, unit: b.unit_dilihat || '', sumber: 'Catat visitor' });
+    if (idJ) {
+      if (NAIK_KE_SITEVISIT.includes(lv[0].status)) await sql`UPDATE leads SET status = 'Site Visit', updated_at = now() WHERE lead_code = ${lv[0].lead_code}`;
+      await catatFU(sql, user, lv[0].lead_code, `Konsumen datang (${jamD}) · janji temu ditandai datang` + (b.unit_dilihat ? ' · unit: ' + b.unit_dilihat : '') + (b.catatan ? ' · ' + b.catatan : ''));
+      return Response.json({ ok: true, lead_code: lv[0].lead_code, nama: lv[0].nama, aksi: 'Datang (janji temu)' });
+    }
     const r = await sql`INSERT INTO janjian (lead_code, project, sales, jenis, lokasi, tgl, jam, status, jam_datang, unit_dilihat, hasil_catatan, created_by)
       VALUES (${lv[0].lead_code}, ${lv[0].project || ''}, ${lv[0].sales || ''}, ${JENIS_TANPA_JANJI}, ${b.lokasi || ''}, ${now.tgl}, ${jamD}, 'Datang', ${jamD},
               ${b.unit_dilihat || ''}, ${b.catatan || ''}, ${user.username}) RETURNING id`;
