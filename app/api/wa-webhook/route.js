@@ -134,6 +134,18 @@ async function prosesPesan(sql, m, namaProfil, project, phoneId) {
       }
     } catch {}
   }
+  // Tombol WA di website dari klik iklan Google: skrip website menambahkan "ref G<id campaign Google>" (atau "ref G" bila id tidak terbaca)
+  const refG = !campaign && !(ref && ref.source_type === 'ad') ? /\bref\s+G(\d{5,20})?\b/i.exec(isi) : null;
+  if (refG) {
+    sumber = 'Google Ads';
+    if (refG[1]) {
+      try {
+        const g = await sql`SELECT g.nama FROM mi_gads_campaign g WHERE g.gid = ${refG[1]} LIMIT 1`;
+        if (g.length) { const c = await sql`SELECT nama FROM mi_campaigns WHERE lower(nama) = lower(${g[0].nama}) LIMIT 1`; campaign = c.length ? c[0].nama : g[0].nama; }
+      } catch {}
+      konten = 'Website · G' + refG[1];
+    } else konten = 'Website';
+  }
   if (ref && ref.source_type === 'ad') {
     // Chat dari iklan Click-to-WhatsApp: Meta menyertakan ID iklan -> campaign terisi otomatis tanpa kode
     sumber = /instagram/i.test(ref.source_url || '') ? 'Instagram' : 'Facebook Ads';
