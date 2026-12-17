@@ -343,14 +343,17 @@ export default function MarcomPage() {
       R.perbaiki.push(`Campaign ${r.kunci} sudah menghabiskan ${rp(spendMap[r.kunci])} tapi belum menghasilkan satu pun lead berkualitas — evaluasi audiens & kreatifnya, atau hentikan.`);
     });
     const tujuanOf = k => infoCamp(k).tujuan || 'leads';
+    const campGoogle = k => { const c = infoCamp(k); return c.sumber === 'google-api' || /google/i.test(c.platform || ''); };
     const hp = data.hasilPlat || {};
     const tanpaLead = Object.entries(spendMap).filter(([k, v]) => v > 0 && k !== '(tanpa data)' && !camp.find(r => r.kunci === k));
     const atas = tanpaLead.filter(([k]) => ['traffic', 'awareness', 'engagement'].includes(tujuanOf(k)) && !(hp[k] > 0));
     tanpaLead.filter(([k]) => !atas.find(([a]) => a === k)).forEach(([k, v]) => {
       if (!layakNilai(k)) { ditahan++; return; }
+      // Campaign Google: penanda campaign terpasang otomatis (script Google Ads + tag website), tidak perlu kode manual
+      if (campGoogle(k)) { R.perbaiki.push(`Campaign Google ${k} berbelanja ${rp(v)} tapi belum ada lead yang tercatat — penanda campaign terpasang otomatis; cek apakah iklannya mengarah ke biodistrictofficial.com dan tombol WA-nya ke nomor official (chat ke nomor pribadi sales tidak terbaca).`); return; }
       R.perbaiki.push(hp[k] > 0
-        ? `Campaign ${k} (${rp(v)}): platform mencatat ${hp[k]} percakapan/lead, tapi belum ada satu pun lead CRM yang ditandai ke campaign ini — untuk iklan baru, pakai kode iklan WA dari tombol 🔗 Link agar lead bisa ditandai otomatis.`
-        : `Campaign ${k} berbelanja ${rp(v)} tapi tidak ada satu pun lead yang tercatat dengannya — cek apakah link iklannya sudah pakai UTM atau kode iklan WA dari tombol 🔗 Link.`);
+        ? `Campaign ${k} (${rp(v)}): platform mencatat ${hp[k]} percakapan/lead, tapi belum ada satu pun lead CRM yang ditandai ke campaign ini — pastikan iklannya Click-to-WhatsApp ke nomor official (ID iklan terbaca otomatis di Inbox WhatsApp).`
+        : `Campaign ${k} berbelanja ${rp(v)} tapi tidak ada satu pun lead yang tercatat dengannya — pastikan iklannya mengarah ke nomor WA official (Click-to-WhatsApp terbaca otomatis; banner/TikTok/QR memakai kode dari tombol 🔗 Link).`);
     });
     if (atas.length) R.ringkas.push(`${atas.length} campaign funnel atas (traffic/awareness/engagement) menghabiskan ${rp(atas.reduce((a, [, v]) => a + v, 0))} — tugasnya mendatangkan kunjungan & jangkauan, jadi dinilai dari klik/biaya per klik, bukan jumlah lead.`);
     if (ditahan) R.ringkas.push(`Penilaian ${ditahan} campaign ditahan dulu — periode baru berjalan ${hariPeriode} hari dan spend-nya masih kecil. Penilaian muncul setelah periode ≥ 14 hari atau spend campaign ≥ Rp500 rb (atau campaign sudah selesai: biayanya tetap dihitung, tanpa peringatan).`);
@@ -493,7 +496,7 @@ export default function MarcomPage() {
       const leadGoogle = Math.max((data.bySumber || []).filter(r => /google/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0), (data.byCampaign || []).filter(r => namaGoog.has(r.kunci)).reduce((a, r) => a + (r.l0 || 0), 0));
       const rGoog = gHasil ? Math.min(1, leadGoogle / gHasil) : null;
       add('Niat beli', 'Konversi Google Ads yang tercatat jadi lead', rGoog, gHasil ? `${pct(rGoog)} (${leadGoogle} dari ${gHasil})` : '—', 'bagus ≥70% · cukup ≥40%', gHasil < 10 ? '⚪' : v(rGoog, 0.7, 0.4),
-        'Pasang kode campaign Google (tombol 🔗 Link di Daftar Campaign) sebagai pesan pembuka tombol WA di landing page iklan. Chat ke nomor official yang tersambung Inbox WhatsApp otomatis menjadi lead bersumber "Google Ads" dengan campaign terisi; chat yang masuk ke nomor pribadi sales tetap diinput manual. Cek juga setelan konversi Google: klik telepon/form ikut terhitung sebagai konversi.');
+        'Penanda campaign Google sudah otomatis: script Google Ads memasang penanda di URL setiap campaign (termasuk campaign baru) dan tag website menambahkannya ke pesan tombol WA, sehingga chat ke nomor official langsung jadi lead "Google Ads" dengan campaign terisi. Bila angka ini rendah, cek: iklan mengarah ke biodistrictofficial.com, tombol WA ke nomor official (chat ke nomor pribadi sales tetap diinput manual), dan setelan konversi Google (klik telepon/form ikut terhitung sebagai konversi).');
     }
     // Audiens organik & retensi Reels (Fase 3)
     {
@@ -616,7 +619,7 @@ export default function MarcomPage() {
     const camp = Object.entries(data.fit?.byCampaign || {}).filter(([k]) => k !== '(tanpa data)' && spendMap[k]).map(([k, r]) => ({ k, sp: spendMap[k], cocok: r.cocok, bpc: r.cocok ? spendMap[k] / r.cocok : null }));
     const campLead = camp.filter(c => !offline(c.k) && !nonLead(c.k));
     campLead.filter(c => c.bpc !== null).sort((a, b) => a.bpc - b.bpc).slice(0, 2).forEach(c => L.iklan.push(`Naikkan budget: ${c.k} — ${fmtRp(Math.round(c.bpc))} per lead cocok persona.`));
-    campLead.filter(c => !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Hentikan atau ganti materi: ${c.k} — ${fmtRp(Math.round(c.sp))} tanpa satu pun lead cocok persona. Sebelum memutuskan, pastikan iklan/tombol WA-nya sudah memakai kode campaign — lead tanpa kode tidak terhitung ke campaign ini.`));
+    campLead.filter(c => !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Hentikan atau ganti materi: ${c.k} — ${fmtRp(Math.round(c.sp))} tanpa satu pun lead cocok persona. Sebelum memutuskan, pastikan lead dari iklan ini tercatat ke campaign-nya${(() => { const ci = (data.campaigns || []).find(x => x.nama === c.k) || {}; return ci.sumber === 'google-api' || /google/i.test(ci.platform || ''); })() ? ' (Google: otomatis lewat tombol WA website ke nomor official)' : ' (iklan Click-to-WhatsApp ke nomor official terbaca otomatis)'}.`));
     const nl = camp.filter(c => !offline(c.k) && nonLead(c.k));
     if (nl.length) L.iklan.push(`Campaign jangkauan/kunjungan (${nl.map(c => `${c.k} ${fmtRp(Math.round(c.sp))}`).join(' · ')}) dinilai dari biaya per kunjungan profil/view dan pertumbuhan follower dalam usia persona, bukan dari jumlah lead — jaga porsinya ≤30% dari total spend.`);
     camp.filter(c => offline(c.k) && !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Offline ${c.k} — ${fmtRp(Math.round(c.sp))} biaya berjalan tanpa lead tercatat: isi "tahu dari mana" di setiap lead Walk In dan tandai campaign ini pada lead yang menyebut banner/billboard (Tandai Lead Massal), baru evaluasi perpanjangan kontrak.`));
@@ -956,7 +959,7 @@ export default function MarcomPage() {
                 <button className="sort-btn" onClick={() => salin(kodeWA, 'Kode iklan')}>📋 Salin Kode</button>
                 <button className="sort-btn" onClick={() => setLk(null)}>Tutup</button>
               </div>
-              <span className="hint">Satu kode per iklan: naikkan Nomor Iklan untuk tiap iklan baru di campaign yang sama. Saat lead masuk, sales cukup ketik kode {kodeWA} di kolom <b>Kode Iklan</b> pada Form Input — campaign & kreatif terisi otomatis.</span>
+              <span className="hint">Satu kode per iklan: naikkan Nomor Iklan untuk tiap iklan baru di campaign yang sama. Chat ke nomor WA official yang membawa kode {kodeWA} otomatis menjadi lead dengan campaign & kreatif terisi.</span>
             </>) : (<>
               <div className="form-grid">
                 <div className="field"><label>URL Tujuan (landing page)</label><input value={lk.url} onChange={e => setLk({ ...lk, url: e.target.value })} placeholder="https://…" /></div>
@@ -1115,7 +1118,7 @@ export default function MarcomPage() {
                     const bukaEdit = () => { setCEdit(x.id); setC({ nama: x.nama, platform: x.platform || 'Meta (FB+IG)', project: x.project || '', tujuan: x.tujuan || 'leads', bulan: bulanIni, extra: '', budget: x.budget || '', status: x.status || 'Aktif', catatan: x.catatan || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
                     const bukaGab = () => { setGb({ dari: x.nama, ke: '' }); setTimeout(() => { const el = document.getElementById('panel-gabung'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); };
                     return (<span className="mc-aksi">
-                      {(!oto || aktif) && <button className="sort-btn" style={{ color: 'var(--brass)' }} title="Buat kode iklan WA / link UTM agar lead tercatat ke campaign ini" onClick={bukaLink}>🔗 Link</button>}
+                      {!oto && !/google/i.test(x.platform || '') && <button className="sort-btn" style={{ color: 'var(--brass)' }} title="Buat kode iklan WA / link UTM agar lead tercatat ke campaign ini" onClick={bukaLink}>🔗 Link</button>}
                       <button className="sort-btn" title={oto ? 'Ubah budget / project / catatan' : 'Ubah campaign'} onClick={bukaEdit}>Edit</button>
                       {!oto && bolehHapus && <button className="sort-btn" style={{ color: 'var(--red)' }} onClick={() => hapus('campaign', x.id, x.nama)}>Hapus</button>}
                       {oto && mgr && <details className="mc-lain"><summary className="sort-btn" title="Aksi lain">⋯</summary>
