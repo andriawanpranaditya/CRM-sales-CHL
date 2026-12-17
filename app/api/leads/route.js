@@ -79,6 +79,8 @@ async function _POST(req) {
   }
   // Markom boleh input lead tanpa sales — PIC ditetapkan nanti via Leads to Sales
   if (!sales && user.role !== 'markom') return Response.json({ error: 'Sales / PIC wajib dipilih' }, { status: 400 });
+  // Markom langsung mengoper lead baru ke sales → data kualifikasi minimal 3 dari 5 (atau alasan dilewati)
+  if (sales && user.role === 'markom' && !otherInfo) { const { cekKualOper } = await import('@/lib/kualifikasi-lead'); const e = cekKualOper(b, b.kual_lewati); if (e) return Response.json({ error: e, kualifikasi: true }, { status: 400 }); }
   const sql = db();
   // Sales hanya boleh nama akun Sales yang aktif (menu Pengguna)
   if (sales && user.role !== 'sales' && !(bolehDigital(user) && sales === user.name)) {
@@ -231,6 +233,12 @@ async function _PATCH(req) {
     m.sales = String(b.sales).trim().slice(0, 120);
   }
   if (!m.nama) return Response.json({ error: 'Nama tidak boleh kosong' }, { status: 400 });
+  // Markom mengoper lead ke sales → data kualifikasi minimal 3 dari 5 (atau alasan dilewati)
+  if (operKe && user.role === 'markom' && !otherBaru) {
+    const { cekKualOper } = await import('@/lib/kualifikasi-lead');
+    const e = cekKualOper({ ...m, ...Object.fromEntries(['domisili', 'budget', 'bayar', 'usia', 'tujuan'].filter(k => k in b).map(k => [k, b[k]])) }, b.kual_lewati);
+    if (e) return Response.json({ error: e, kualifikasi: true }, { status: 400 });
+  }
   // Sales mengubah data KRUSIAL lead (nama, WA & kontak tambahan, tanggal, sumber, project) → perlu persetujuan Manager. Field profil lain, status, jadwal FU & catatan langsung tersimpan.
   let ajuan = null;
   if (user.role === 'sales') {
@@ -285,6 +293,10 @@ async function _PATCH(req) {
     try {
       await sql`INSERT INTO lead_assign (lead_code, dari, ke, oleh) VALUES (${cur.lead_code}, ${cur.sales || ''}, ${operKe}, ${user.username})`;
     } catch (e) { /* tabel riwayat belum ada — lewati */ }
+    if (user.role === 'markom' && String(b.kual_lewati || '').trim()) {
+      try { await sql`INSERT INTO followups (lead_code, tgl, detail, objection, next_action, next_tgl, wa_pesan, created_by)
+        VALUES (${cur.lead_code}, ${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())}, ${'Dioper ke ' + operKe + ' dengan data kualifikasi belum lengkap · alasan: ' + String(b.kual_lewati).trim().slice(0, 300)}, '', '', null, '', ${user.username})`; } catch (e) { console.error('fu kual', e); }
+    }
     // Standar FU wajib: lead dioper ke sales → jadwal wajib dimulai hari ini (Hari 1, maks. 1 jam)
     if (!otherBaru && !['Booking', 'Closing', 'Drop', 'Batal'].includes(m.status || 'New')) { try { await mulaiJadwalBaru(sql, cur.lead_code); } catch (e) { console.error('jadwal fu', e); } }
     // Distribusi lead: oper manual tetap diukur waktu respon sales penerimanya
