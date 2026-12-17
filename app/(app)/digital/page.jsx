@@ -92,7 +92,7 @@ export default function DigitalMarketing() {
     </div>}
 
     {tab === 'iklan' && <TabIklan d={d} dMati={dMati} muatMati={muatMati} tempat={tempat} muatTempat={muatTempat} buka={buka} setBuka={setBuka} sibuk={sibuk} jalankan={jalankan} batas={st.batas} />}
-    {tab === 'baru' && <TabBaru d={d} sibuk={sibuk} jalankan={jalankan} keIklan={() => setTab('iklan')} />}
+    {tab === 'baru' && <TabBaru d={d} sibuk={sibuk} jalankan={jalankan} keIklan={() => setTab('iklan')} akun={akun} batas={st.batas} />}
     {tab === 'organik' && <TabOrganik sibuk={sibuk} setSibuk={setSibuk} punya={punya} />}
     {tab === 'web' && <TabWeb situs={st.wp} sibuk={sibuk} setSibuk={setSibuk} />}
     {tab === 'atur' && <TabAtur st={st} muatStatus={muatStatus} sibuk={sibuk} jalankan={jalankan} />}
@@ -195,35 +195,171 @@ function TabIklan({ d, dMati, muatMati, tempat, muatTempat, buka, setBuka, sibuk
 }
 
 // ===================== PASANG IKLAN BARU =====================
-function TabBaru({ d, sibuk, jalankan, keIklan }) {
-  const [f, setF] = useState({ contoh_id: '', nama: '', judul: '', caption: '' });
-  const [gambar, setGambar] = useState(null);
-  const contohList = useMemo(() => (d?.iklan || []).filter(i => !/VIDEO/i.test(i.jenis || '')), [d]);
+function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
+  const kosong = { nama: '', caption: '', judul: '', deskripsi: '' };
+  const [jenis, setJenis] = useState('gambar');
+  const [f, setF] = useState(kosong);
+  const [gambar, setGambar] = useState([]);          // [{pratinjau, data, lebar, tinggi, hash?, judul?}]
+  const [video, setVideo] = useState(null);           // {nama, ukuran, persen, tahap, video_id, sampul:{...}, galat}
+  const [mode, setMode] = useState('adset');
+  const [adsetId, setAdsetId] = useState('');
+  const [baruC, setBaruC] = useState({ nama_campaign: '', harian: '', usia_min: '', usia_maks: '', gender: 'tetap', dari: '' });
+  const [prev, setPrev] = useState(null);
+  const [kerja, setKerja] = useState('');
+  useEffect(() => { setPrev(null); }, [jenis, f.caption, f.judul, f.deskripsi, gambar, video?.video_id, adsetId, baruC.dari]);
   if (!d) return <div className="loading">Memuat iklan dari Meta…</div>;
   if (d.galat) return <div className="note" style={{ borderLeft: '4px solid var(--red)' }}>Gagal memuat iklan: {d.galat}</div>;
-  const contoh = d.iklan.find(i => i.id === f.contoh_id), set = contoh && d.adset.find(a => a.id === contoh.adset_id), camp = contoh && d.campaign.find(c => c.id === contoh.campaign_id);
-  const siap = f.contoh_id && f.nama.trim() && f.caption.trim() && gambar;
+  const setDenganIklan = d.adset.filter(a => d.iklan.some(i => i.adset_id === a.id));
+  const namaCamp = id => d.campaign.find(c => c.id === id)?.nama || '';
+  const setTujuan = mode === 'adset' ? d.adset.find(a => a.id === adsetId) : d.adset.find(a => a.id === baruC.dari);
+  const contoh = setTujuan && (d.iklan.filter(i => i.adset_id === setTujuan.id).sort((a, b) => (b.nyala - a.nyala))[0]);
+  const materiSiap = jenis === 'video' ? !!(video?.video_id && video?.sampul) : jenis === 'carousel' ? gambar.length >= 2 : gambar.length === 1;
+  const tempatSiap = mode === 'adset' ? !!adsetId : !!(baruC.dari && baruC.nama_campaign.trim() && Number(baruC.harian) > 0);
+  const siap = materiSiap && tempatSiap && f.caption.trim() && contoh && !kerja;
+
+  async function tambahGambar(e) {
+    const files = [...(e.target.files || [])]; e.target.value = '';
+    const maks = jenis === 'carousel' ? 10 : 1, out = [];
+    for (const file of files.slice(0, maks)) { try { out.push(await kecilkan(file)); } catch (x) { toast(x.message); } }
+    setGambar(g => (jenis === 'carousel' ? [...g, ...out].slice(0, 10) : out.slice(0, 1)));
+  }
+  function sampulVideo(file) { // ambil satu bingkai (detik ke-1) sebagai gambar sampul
+    return new Promise((ok, gagal) => {
+      const v = document.createElement('video'), url = URL.createObjectURL(file);
+      v.muted = true; v.preload = 'auto'; v.src = url;
+      v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+      v.onseeked = () => { const s = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        const dd = c.toDataURL('image/jpeg', 0.88); URL.revokeObjectURL(url); ok({ pratinjau: dd, data: dd.split(',')[1], lebar: c.width, tinggi: c.height, durasi: v.duration }); };
+      v.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('Video tidak bisa dibaca browser — pakai format MP4')); };
+    });
+  }
+  const bacaB64 = blob => new Promise((ok, gagal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => gagal(new Error('Gagal membaca video')); r.readAsDataURL(blob); });
+  async function pilihVideo(e) {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    if (file.size > 100 * 1024 * 1024) return toast('Ukuran video maksimal 100 MB — kompres dulu');
+    const kunci = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), P = 2621440, total = Math.ceil(file.size / P);
+    let sampul;
+    try { sampul = await sampulVideo(file); } catch (x) { return toast(x.message); }
+    setVideo({ nama: file.name, ukuran: file.size, persen: 0, tahap: 'Mengunggah ke CRM', sampulLokal: sampul });
+    try {
+      for (let i = 0; i < total; i++) {
+        await kirim('video_potong', { kunci, urut: i, data: await bacaB64(file.slice(i * P, (i + 1) * P)) });
+        setVideo(v => ({ ...v, persen: Math.round((i + 1) / total * 100) }));
+      }
+      setVideo(v => ({ ...v, tahap: 'Mengirim ke Meta', persen: 0 }));
+      let r;
+      do { r = await kirim('video_kirim', { akun, kunci, ukuran: file.size, judul: f.nama || file.name }); if (!r.selesai) setVideo(v => ({ ...v, persen: r.persen || 0 })); } while (!r.selesai);
+      const sp = await kirim('unggah_gambar', { akun, gambar: sampul.data });
+      setVideo(v => ({ ...v, video_id: r.video_id, sampul: sp.hash, tahap: 'Diproses Meta', persen: null }));
+      for (let n = 0; n < 60; n++) { // tunggu Meta selesai memproses (maks ±5 menit)
+        await new Promise(ok => setTimeout(ok, 5000));
+        const st = await kirim('video_status', { video_id: r.video_id });
+        if (st.galat) throw new Error(st.galat);
+        if (st.siap) { setVideo(v => ({ ...v, tahap: 'Siap', persen: 100 })); return; }
+        setVideo(v => ({ ...v, persen: st.persen }));
+      }
+      setVideo(v => ({ ...v, tahap: 'Masih diproses Meta — coba Lihat preview beberapa menit lagi' }));
+    } catch (x) { toast(x.message); setVideo(v => ({ ...(v || {}), galat: x.message, tahap: 'Gagal' })); }
+  }
+  async function hashGambar() { // unggah gambar yang belum punya kode ke Meta (sekali saja)
+    const out = [];
+    for (const g of gambar) { if (g.hash) { out.push(g); continue; } const r = await kirim('unggah_gambar', { akun, gambar: g.data }); out.push({ ...g, hash: r.hash }); }
+    setGambar(out); return out;
+  }
+  async function data() {
+    const g = jenis === 'video' ? [] : await hashGambar();
+    return { akun, contoh_id: contoh.id, nama: f.nama.trim() || `${jenis === 'video' ? 'Video' : jenis === 'carousel' ? 'Carousel' : 'Gambar'} ${new Date().toLocaleDateString('id-ID')}`,
+      materi: { jenis, gambar: g.map(x => x.hash), judulKartu: g.map(x => x.judul || ''), video_id: video?.video_id, sampul: video?.sampul },
+      teks: { caption: f.caption, judul: f.judul, deskripsi: f.deskripsi },
+      tempat: mode === 'adset' ? { mode, adset_id: adsetId } : { mode, ...baruC } };
+  }
+  async function lihatPreview() {
+    setKerja('preview');
+    try { const r = await kirim('pratinjau', await data()); setPrev(r.pratinjau); } catch (x) { toast(x.message); } finally { setKerja(''); }
+  }
+  async function tayang() {
+    const dt = await data().catch(x => { toast(x.message); return null; }); if (!dt) return;
+    const tujuan = mode === 'adset' ? `ad set "${setTujuan?.nama}" (${namaCamp(setTujuan?.campaign_id)})` : `campaign BARU "${baruC.nama_campaign}" · ${rp(baruC.harian)}/hari`;
+    const r = await jalankan(`Tayangkan iklan "${dt.nama}" di ${tujuan}?\n\nIklan langsung AKTIF dan mulai memakai anggaran setelah lolos review Meta.`, 'tayangkan', dt,
+      x => x.campaignBaru ? 'Campaign & iklan baru tayang ✅ (menunggu review Meta)' : 'Iklan tayang ✅ (menunggu review Meta)');
+    if (r?.ok) { setF(kosong); setGambar([]); setVideo(null); setPrev(null); keIklan(); }
+  }
+  const pilihan = (k, l) => <button key={k} type="button" className={'sort-btn' + (jenis === k ? ' active' : '')} onClick={() => { setJenis(k); setGambar([]); setVideo(null); }}>{l}</button>;
+
   return (<div className="card">
     <h2>Pasang iklan baru dari materi</h2>
-    <p className="hint" style={{ marginBottom: 12 }}>Iklan baru dipasang di ad set yang sama dengan <b>iklan contoh</b>, dan menyalin tujuannya (WhatsApp, formulir, tombol) dari iklan itu — yang berganti hanya gambar dan caption.
-      Iklan selalu dibuat dalam keadaan <b>MATI</b>; nyalakan dari tab Kelola Iklan setelah Anda cek.</p>
-    <div className="field"><label>Iklan contoh (menentukan campaign, ad set, target &amp; formulir) <span className="req">*</span></label>
-      <select value={f.contoh_id} onChange={e => setF({ ...f, contoh_id: e.target.value })}>
-        <option value="">— pilih iklan gambar yang sudah ada —</option>
-        {d.campaign.map(c => { const isi = contohList.filter(i => i.campaign_id === c.id); return isi.length ? <optgroup key={c.id} label={c.nama}>{isi.map(i => <option key={i.id} value={i.id}>{i.nama} ({(STATUS[i.status] || [i.status])[0]})</option>)}</optgroup> : null; })}
+    <p className="hint" style={{ marginBottom: 12 }}>Upload materi, tulis caption, pilih tempat tayang, cek preview, lalu satu klik <b>Tayangkan</b>. Halaman Facebook, akun Instagram, tombol WhatsApp ke nomor official, dan pesan sambutannya otomatis disalin dari iklan yang sudah jalan di ad set yang dipilih.</p>
+
+    <h3 style={{ margin: '4px 0 6px' }}>1 · Materi</h3>
+    <div className="fu-toolbar">{pilihan('gambar', '🖼️ Gambar tunggal')}{pilihan('video', '🎬 Video / Reels')}{pilihan('carousel', '🎠 Carousel (2–10 gambar)')}</div>
+    {jenis !== 'video' ? (<div className="field">
+      <input type="file" accept="image/*" multiple={jenis === 'carousel'} onChange={tambahGambar} disabled={jenis === 'carousel' && gambar.length >= 10} />
+      <div className="hint">{jenis === 'carousel' ? `${gambar.length}/10 gambar · urutan kartu sesuai urutan di bawah · paling aman rasio 1:1` : 'Paling aman rasio 1:1 atau 4:5'}</div>
+      {gambar.length > 0 && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>{gambar.map((g, i) => (
+        <div key={i} style={{ width: 150 }}>
+          <img src={g.pratinjau} alt={'Materi ' + (i + 1)} style={{ width: 150, height: 150, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
+          {jenis === 'carousel' && <input value={g.judul || ''} maxLength={40} placeholder={'Judul kartu ' + (i + 1)} onChange={e => setGambar(gs => gs.map((x, j) => j === i ? { ...x, judul: e.target.value } : x))} style={{ marginTop: 4 }} />}
+          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+            {jenis === 'carousel' && i > 0 && <button type="button" className="sort-btn" onClick={() => setGambar(gs => { const c = [...gs]; [c[i - 1], c[i]] = [c[i], c[i - 1]]; return c; })}>◀</button>}
+            <button type="button" className="sort-btn" onClick={() => setGambar(gs => gs.filter((_, j) => j !== i))}>Hapus</button></div>
+        </div>))}</div>}
+    </div>) : (<div className="field">
+      <input type="file" accept="video/mp4,video/quicktime,video/*" onChange={pilihVideo} disabled={!!video && !video.galat && video.tahap !== 'Siap' && !video.video_id} />
+      <div className="hint">MP4 maks. 100 MB · Reels/Story paling bagus rasio 9:16, feed 4:5 atau 1:1 · sampul diambil otomatis dari detik pertama</div>
+      {video && <div style={{ display: 'flex', gap: 10, marginTop: 8, alignItems: 'flex-start' }}>
+        {video.sampulLokal && <img src={video.sampulLokal.pratinjau} alt="Sampul video" style={{ maxWidth: 140, maxHeight: 200, borderRadius: 10, border: '1px solid var(--line)' }} />}
+        <div className="hint"><b>{video.nama}</b> · {(video.ukuran / 1048576).toFixed(1)} MB<br />{video.tahap}{video.persen != null && video.tahap !== 'Siap' ? ` · ${video.persen}%` : ''}{video.tahap === 'Siap' ? ' ✅' : ''}
+          {video.galat && <><br /><span style={{ color: 'var(--red)' }}>{video.galat}</span></>}
+          {(video.galat || video.tahap === 'Siap') && <><br /><button type="button" className="sort-btn" style={{ marginTop: 6 }} onClick={() => setVideo(null)}>Ganti video</button></>}</div>
+      </div>}
+    </div>)}
+
+    <h3 style={{ margin: '14px 0 6px' }}>2 · Teks iklan</h3>
+    <div className="field"><label>Caption / teks utama <span className="req">*</span></label><textarea rows={6} value={f.caption} onChange={e => setF({ ...f, caption: e.target.value })} /></div>
+    <div className="form-grid">
+      <div className="field"><label>Judul <span className="hint">(opsional — kosong = judul iklan contoh)</span></label><input value={f.judul} maxLength={80} onChange={e => setF({ ...f, judul: e.target.value })} /></div>
+      <div className="field"><label>Deskripsi <span className="hint">(opsional)</span></label><input value={f.deskripsi} maxLength={120} onChange={e => setF({ ...f, deskripsi: e.target.value })} /></div>
+      <div className="field"><label>Nama iklan <span className="hint">(untuk internal)</span></label><input value={f.nama} maxLength={120} onChange={e => setF({ ...f, nama: e.target.value })} placeholder="mis. Reels Promo Desember" /></div>
+    </div>
+
+    <h3 style={{ margin: '14px 0 6px' }}>3 · Tayang di mana</h3>
+    <div className="fu-toolbar">
+      <button type="button" className={'sort-btn' + (mode === 'adset' ? ' active' : '')} onClick={() => setMode('adset')}>Ad set yang sudah jalan</button>
+      <button type="button" className={'sort-btn' + (mode === 'baru' ? ' active' : '')} onClick={() => setMode('baru')}>Buat campaign baru</button>
+    </div>
+    {mode === 'adset' ? (<div className="field"><label>Ad set tujuan <span className="req">*</span></label>
+      <select value={adsetId} onChange={e => setAdsetId(e.target.value)}><option value="">— pilih ad set —</option>
+        {d.campaign.map(c => { const isi = setDenganIklan.filter(a => a.campaign_id === c.id); return isi.length ? <optgroup key={c.id} label={c.nama}>{isi.map(a => <option key={a.id} value={a.id}>{a.nama}{a.harian ? ` · ${rp(a.harian)}/hari` : ''}{a.nyala ? '' : ' (MATI)'}</option>)}</optgroup> : null; })}
       </select>
-      {contoh && <div className="hint" style={{ marginTop: 4 }}>Akan dipasang di: {camp?.nama} › {set?.nama}{set?.harian ? ` · ${rp(set.harian)}/hari` : camp?.harian ? ` · ${rp(camp.harian)}/hari (campaign)` : ''}</div>}</div>
-    <div className="field"><label>Nama iklan (untuk Anda, tidak tampil ke publik) <span className="req">*</span></label>
-      <input value={f.nama} maxLength={120} onChange={e => setF({ ...f, nama: e.target.value })} placeholder="mis. Image 2 - Promo November" /></div>
-    <PilihGambar gambar={gambar} setGambar={setGambar} catatan="Paling aman rasio 1:1 atau 4:5. Video belum bisa dipasang dari sini." />
-    <div className="field"><label>Caption / teks utama <span className="req">*</span></label>
-      <textarea rows={6} value={f.caption} onChange={e => setF({ ...f, caption: e.target.value })} /></div>
-    <div className="field"><label>Judul (opsional — kosongkan untuk memakai judul iklan contoh)</label>
-      <input value={f.judul} maxLength={80} onChange={e => setF({ ...f, judul: e.target.value })} /></div>
-    <button className="btn btn-primary" disabled={!siap || sibuk}
-      onClick={() => jalankan(`Pasang iklan "${f.nama}" di ad set "${set?.nama}"?\n\nIklan dibuat dalam keadaan MATI dan belum memakai anggaran.`, 'iklan_baru', { ...f, adset_id: contoh.adset_id, gambar: gambar.data },
-        'Iklan dibuat (masih MATI) ✅ — cek lalu nyalakan di tab Kelola Iklan', () => { setF({ contoh_id: f.contoh_id, nama: '', judul: '', caption: '' }); setGambar(null); keIklan(); })}>
-      {sibuk ? 'Memasang…' : 'Pasang iklan (dibuat MATI dulu)'}</button>
+      {setTujuan && !setTujuan.nyala && <div className="hint" style={{ color: 'var(--red)' }}>Ad set ini sedang mati — iklan baru baru tayang setelah ad set dinyalakan.</div>}
+      {setTujuan && <div className="hint">Target, anggaran & lokasi mengikuti ad set ini{setTujuan.target?.lokasi?.length ? ` (lokasi: ${setTujuan.target.lokasi.join(', ')})` : ''}.</div>}
+    </div>) : (<div className="form-grid">
+      <div className="field" style={{ gridColumn: '1/-1' }}><label>Salin pengaturan dari ad set <span className="req">*</span> <span className="hint">(tujuan WhatsApp, lokasi, minat, penempatan)</span></label>
+        <select value={baruC.dari} onChange={e => setBaruC({ ...baruC, dari: e.target.value })}><option value="">— pilih ad set contoh —</option>
+          {d.campaign.map(c => { const isi = setDenganIklan.filter(a => a.campaign_id === c.id); return isi.length ? <optgroup key={c.id} label={c.nama}>{isi.map(a => <option key={a.id} value={a.id}>{a.nama}</option>)}</optgroup> : null; })}
+        </select>{setTujuan?.target?.lokasi?.length ? <div className="hint">Lokasi ikut: {setTujuan.target.lokasi.join(', ')}</div> : null}</div>
+      <div className="field"><label>Nama campaign baru <span className="req">*</span></label><input value={baruC.nama_campaign} maxLength={150} onChange={e => setBaruC({ ...baruC, nama_campaign: e.target.value })} placeholder="mis. bio_leads_des26_reels" /></div>
+      <div className="field"><label>Anggaran harian (Rp) <span className="req">*</span></label><input type="number" min="10000" value={baruC.harian} onChange={e => setBaruC({ ...baruC, harian: e.target.value })} />
+        <div className="hint">Batas pengaman: {rp(batas)}/hari</div></div>
+      <div className="field"><label>Usia</label><div style={{ display: 'flex', gap: 6 }}>
+        <input type="number" min="18" max="65" placeholder="ikut contoh" value={baruC.usia_min} onChange={e => setBaruC({ ...baruC, usia_min: e.target.value })} />
+        <input type="number" min="18" max="65" placeholder="s.d." value={baruC.usia_maks} onChange={e => setBaruC({ ...baruC, usia_maks: e.target.value })} /></div></div>
+      <div className="field"><label>Gender</label><select value={baruC.gender} onChange={e => setBaruC({ ...baruC, gender: e.target.value })}>
+        <option value="tetap">Ikut ad set contoh</option><option value="semua">Semua</option><option value="pria">Pria</option><option value="wanita">Wanita</option></select></div>
+    </div>)}
+    {setTujuan && !contoh && <div className="note">Ad set ini belum punya iklan untuk dijadikan contoh pengaturan.</div>}
+    {contoh && <div className="hint">Iklan contoh pengaturan: {contoh.nama}</div>}
+
+    <h3 style={{ margin: '14px 0 6px' }}>4 · Preview & tayang</h3>
+    <div className="form-foot">
+      <button type="button" className="sort-btn" disabled={!siap || sibuk} onClick={lihatPreview}>{kerja === 'preview' ? 'Menyiapkan preview…' : '👁️ Lihat preview'}</button>
+      <button type="button" className="btn btn-primary" style={{ width: 'auto' }} disabled={!siap || sibuk || !prev} onClick={tayang} title={prev ? '' : 'Lihat preview dulu'}>{sibuk ? 'Menayangkan…' : '🚀 Tayangkan'}</button>
+      {!prev && <span className="hint">Lihat preview dulu sebelum menayangkan.</span>}
+    </div>
+    {prev && <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 12 }}>{prev.map(p => (
+      <div key={p.label} style={{ minWidth: 280 }}><div className="hint" style={{ fontWeight: 700, marginBottom: 4 }}>{p.label}</div>
+        {p.html ? <div className="dm-preview" dangerouslySetInnerHTML={{ __html: p.html }} /> : <div className="note">Preview tidak tersedia: {p.galat}</div>}</div>))}</div>}
   </div>);
 }
 
