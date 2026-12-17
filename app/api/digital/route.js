@@ -4,6 +4,8 @@ import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, daftarAkun, faktorUang, bacaBatas, simpanBatas, BATAS_BAWAAN,
   siapkanMedia, situsWp, wp, teksKeHtml } from '@/lib/digital';
+import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId } from '@/lib/google-ads';
+import { tempatGoogle, unggahGambarG, susunGoogle, kirimGoogle } from '@/lib/iklan-google';
 import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
 
 export const dynamic = 'force-dynamic';
@@ -118,6 +120,34 @@ export async function GET(req) {
       return Response.json(ad);
     }
 
+    if (bagian === 'google') { // status sambungan Google Ads + ringkasan kampanye (baca saja)
+      const s = await bacaSambungan(sql).catch(() => null);
+      const k = await klien(sql);
+      const out = { secret: !!k.secret, sumberKlien: k.sumber, clientId: k.id, tersambung: !!s, email: s?.email || '', oleh: s?.oleh || '', sejak: s?.updated_at || null, login: formatId(LOGIN_ID()), akun: [] };
+      if (!s || !out.secret) return Response.json(out);
+      for (const id of AKUN_IKLAN()) {
+        const a = { id: formatId(id), nama: '', mataUang: '', kampanye: [], galat: '' };
+        try {
+          const [c] = await cari(sql, id, 'SELECT customer.id, customer.descriptive_name, customer.currency_code FROM customer');
+          a.nama = c?.customer?.descriptiveName || ''; a.mataUang = c?.customer?.currencyCode || '';
+          const camp = await cari(sql, id, "SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.advertising_channel_sub_type, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED' ORDER BY campaign.status, campaign.name");
+          const grup = await cari(sql, id, "SELECT ad_group.id, ad_group.name, ad_group.type, ad_group.status, campaign.id FROM ad_group WHERE ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'").catch(() => []);
+          const aset = await cari(sql, id, "SELECT asset_group.id, asset_group.name, asset_group.status, campaign.id FROM asset_group WHERE asset_group.status != 'REMOVED' AND campaign.status != 'REMOVED'").catch(() => []);
+          a.kampanye = camp.map(r => ({ id: r.campaign.id, nama: r.campaign.name, status: r.campaign.status, tipe: r.campaign.advertisingChannelType, subTipe: r.campaign.advertisingChannelSubType || '',
+            budget: Math.round(Number(r.campaignBudget?.amountMicros || 0) / 1e6),
+            grup: grup.filter(g => g.campaign.id === r.campaign.id).map(g => ({ id: g.adGroup.id, nama: g.adGroup.name, tipe: g.adGroup.type, status: g.adGroup.status })),
+            aset: aset.filter(g => g.campaign.id === r.campaign.id).map(g => ({ id: g.assetGroup.id, nama: g.assetGroup.name, status: g.assetGroup.status })) }));
+        } catch (e) { a.galat = e.message; }
+        out.akun.push(a);
+      }
+      return Response.json(out);
+    }
+
+    if (bagian === 'google_tempat') { // kampanye Search & PMax tujuan iklan Google baru
+      const akun = String(q.get('akun') || AKUN_IKLAN()[0] || '');
+      return Response.json({ akun: formatId(akun.replace(/[^0-9]/g, '')), daftarAkun: AKUN_IKLAN().map(formatId), kampanye: await tempatGoogle(sql, akun), batas: await bacaBatas(sql) });
+    }
+
     if (bagian === 'riwayat') {
       const r = await sql`SELECT waktu, nama, aksi, detail FROM activity_log WHERE modul = ${MODUL} ORDER BY waktu DESC LIMIT 40`.catch(() => []);
       return Response.json({ riwayat: r });
@@ -135,6 +165,25 @@ export async function POST(req) {
   try {
     // ---- batas anggaran harian ----
     if (b.aksi === 'batas') { const n = await simpanBatas(sql, b.harian); await log('Update', 'batas anggaran harian → ' + rp(n)); return Response.json({ ok: true, batas: n }); }
+
+    // ---- putuskan sambungan Google Ads (refresh token dihapus & dicabut di Google) ----
+    if (b.aksi === 'google_klien') { // pasang file JSON client OAuth Google (dibaca di browser, disimpan di server)
+      const r = await simpanKlien(sql, b.json, user.name); await log('Update', 'Pasang file JSON client Google Ads — ' + r.id.split('-')[0]); return Response.json({ ok: true });
+    }
+    if (b.aksi === 'google_gambar') { // satu gambar (sudah dipotong & dikecilkan di browser) → aset Google
+      const aset = await unggahGambarG(sql, b.akun, { data: b.data, nama: b.nama }); return Response.json({ ok: true, aset });
+    }
+    if (b.aksi === 'google_cek' || b.aksi === 'google_tayang') {
+      const susun = await susunGoogle(sql, b, await bacaBatas(sql));
+      const r = await kirimGoogle(sql, susun, b.aksi === 'google_cek');
+      if (b.aksi === 'google_tayang') {
+        const x = susun.ringkas;
+        await log('Create', `Iklan Google ${x.jenis === 'search' ? 'Search' : 'Performance Max'} — ${x.kampanye} › ${x.grupBaru ? (x.jenis === 'search' ? 'ad group baru ' : 'asset group ') + x.grupBaru : x.grup}` +
+          ` (${x.judul} judul, ${x.deskripsi} deskripsi${x.gambar ? ', ' + x.gambar + ' gambar' : ''}${x.video ? ', ' + x.video + ' video' : ''}${x.kataKunci ? ', ' + x.kataKunci + ' kata kunci' : ''})${x.nyalakan ? ' · kampanye dinyalakan' : ''}`);
+      }
+      return Response.json({ ok: true, cek: b.aksi === 'google_cek', ringkas: susun.ringkas, hasil: r.hasil });
+    }
+    if (b.aksi === 'google_putus') { await putuskan(sql); await log('Update', 'Putuskan sambungan Google Ads'); return Response.json({ ok: true }); }
 
     // ---- nyalakan / matikan campaign, ad set, atau iklan ----
     if (b.aksi === 'status') {
