@@ -7,7 +7,7 @@ import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, dafta
 import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId, SCOPE_GMAIL } from '@/lib/google-ads';
 import { ringkasSaldo, catatSaldo, hapusSaldo, simpanAtur } from '@/lib/saldo-iklan';
 import { tempatGoogle, unggahGambarG, susunGoogle, kirimGoogle } from '@/lib/iklan-google';
-import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
+import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, videoDariIG, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -313,6 +313,10 @@ export async function POST(req) {
       const contoh = await ambilContoh(idObj(b.contoh_id));
       if (contoh.akun !== idAkun(b.akun)) return galat('Iklan contoh harus dari akun iklan yang dipilih');
       if (b.materi?.jenis === 'video' && b.materi.video_id) { const v = await statusVideo(idObj(b.materi.video_id)); if (!v.siap) return galat(v.galat || 'Video masih diproses Meta' + (v.persen != null ? ` (${v.persen}%)` : '') + ' — tunggu sebentar lalu coba lagi'); }
+      if (b.materi?.jenis === 'ig_post' && b.materi.video) {
+        const vid = await videoDariIG(sql, contoh.akun, b.materi.media_id), v = await statusVideo(vid);
+        if (!v.siap) return galat(v.galat || 'Meta sedang menyalin video Instagram ini ke Facebook' + (v.persen != null ? ` (${v.persen}%)` : '') + ' — tunggu ±1 menit lalu klik lagi');
+      }
       const kreatif = susunKreatif(contoh, b.materi || {}, b.teks || {});
       if (b.aksi === 'pratinjau') return Response.json({ ok: true, pratinjau: await pratinjau(contoh.akun, kreatif), contoh: contoh.ad.name, bentuk: contoh.bentuk });
       const nama = String(b.nama || '').trim().slice(0, 120); if (!nama) return galat('Nama iklan belum diisi');
