@@ -5,6 +5,7 @@ import { catat } from '@/lib/log';
 import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, daftarAkun, faktorUang, bacaBatas, simpanBatas, BATAS_BAWAAN,
   siapkanMedia, situsWp, wp, teksKeHtml } from '@/lib/digital';
 import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId } from '@/lib/google-ads';
+import { ringkasSaldo, catatSaldo, hapusSaldo, simpanAtur } from '@/lib/saldo-iklan';
 import { tempatGoogle, unggahGambarG, susunGoogle, kirimGoogle } from '@/lib/iklan-google';
 import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
 
@@ -143,6 +144,8 @@ export async function GET(req) {
       return Response.json(out);
     }
 
+    if (bagian === 'saldo') return Response.json(await ringkasSaldo(sql)); // saldo & budget iklan Meta + Google (baca saja)
+
     if (bagian === 'google_tempat') { // kampanye Search & PMax tujuan iklan Google baru
       const akun = String(q.get('akun') || AKUN_IKLAN()[0] || '');
       return Response.json({ akun: formatId(akun.replace(/[^0-9]/g, '')), daftarAkun: AKUN_IKLAN().map(formatId), kampanye: await tempatGoogle(sql, akun), batas: await bacaBatas(sql) });
@@ -169,6 +172,21 @@ export async function POST(req) {
     // ---- putuskan sambungan Google Ads (refresh token dihapus & dicabut di Google) ----
     if (b.aksi === 'google_klien') { // pasang file JSON client OAuth Google (dibaca di browser, disimpan di server)
       const r = await simpanKlien(sql, b.json, user.name); await log('Update', 'Pasang file JSON client Google Ads — ' + r.id.split('-')[0]); return Response.json({ ok: true });
+    }
+    // ---- saldo iklan: catat saldo saat ini / top-up, hapus catatan, pengaturan pengingat ----
+    if (b.aksi === 'saldo_catat') {
+      const r = await catatSaldo(sql, b, user.name);
+      await log('Create', `${r.jenis === 'topup' ? 'Top-up' : 'Saldo'} ${r.platform === 'meta' ? 'Meta' : 'Google'} ${r.akun} · ${rp(r.jumlah)} · ${r.tgl}${b.catatan ? ' · ' + String(b.catatan).slice(0, 80) : ''}`);
+      return Response.json({ ok: true });
+    }
+    if (b.aksi === 'saldo_hapus') {
+      const r = await hapusSaldo(sql, b.id);
+      await log('Delete', `Hapus catatan ${r.jenis === 'topup' ? 'top-up' : 'saldo'} ${r.platform === 'meta' ? 'Meta' : 'Google'} ${r.akun} · ${rp(r.jumlah)} · ${r.tgl}`);
+      return Response.json({ ok: true });
+    }
+    if (b.aksi === 'saldo_atur') {
+      const v = await simpanAtur(sql, b); await log('Update', `Pengingat saldo iklan: proses pengajuan ${v.leadHari} hari kerja, refill untuk ${v.targetHari} hari`);
+      return Response.json({ ok: true, atur: v });
     }
     if (b.aksi === 'google_gambar') { // satu gambar (sudah dipotong & dikecilkan di browser) → aset Google
       const aset = await unggahGambarG(sql, b.akun, { data: b.data, nama: b.nama }); return Response.json({ ok: true, aset });
