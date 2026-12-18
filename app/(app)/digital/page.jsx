@@ -222,16 +222,22 @@ function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
   const [baruC, setBaruC] = useState({ nama_campaign: '', harian: '', usia_min: '', usia_maks: '', gender: 'tetap', dari: '' });
   const [prev, setPrev] = useState(null);
   const [kerja, setKerja] = useState('');
-  useEffect(() => { setPrev(null); }, [jenis, f.caption, f.judul, f.deskripsi, gambar, video?.video_id, adsetId, baruC.dari]);
+  const [igHal, setIgHal] = useState(null);   // halaman FB + akun IG yang bisa dipakai
+  const [igPage, setIgPage] = useState('');
+  const [igList, setIgList] = useState(null); // postingan Instagram
+  const [igPost, setIgPost] = useState(null); // postingan terpilih
+  useEffect(() => { setPrev(null); }, [jenis, f.caption, f.judul, f.deskripsi, gambar, video?.video_id, adsetId, baruC.dari, igPost?.id]);
+  useEffect(() => { if (jenis === 'igpost' && !igHal) api('/api/digital?bagian=halaman').then(r => { const h = (r.halaman || []).filter(x => x.ig); setIgHal(h); setIgPage(p => p || h[0]?.id || ''); }).catch(e => { toast(e.message); setIgHal([]); }); }, [jenis]); // eslint-disable-line
+  useEffect(() => { if (jenis === 'igpost' && igPage) { setIgList(null); setIgPost(null); api('/api/digital?bagian=ig_media&page_id=' + igPage).then(setIgList).catch(e => setIgList({ galat: e.message, media: [] })); } }, [jenis, igPage]);
   if (!d) return <div className="loading">Memuat iklan dari Meta…</div>;
   if (d.galat) return <div className="note" style={{ borderLeft: '4px solid var(--red)' }}>Gagal memuat iklan: {d.galat}</div>;
   const setDenganIklan = d.adset.filter(a => d.iklan.some(i => i.adset_id === a.id));
   const namaCamp = id => d.campaign.find(c => c.id === id)?.nama || '';
   const setTujuan = mode === 'adset' ? d.adset.find(a => a.id === adsetId) : d.adset.find(a => a.id === baruC.dari);
   const contoh = setTujuan && (d.iklan.filter(i => i.adset_id === setTujuan.id).sort((a, b) => (b.nyala - a.nyala))[0]);
-  const materiSiap = jenis === 'video' ? !!(video?.video_id && video?.sampul) : jenis === 'carousel' ? gambar.length >= 2 : gambar.length === 1;
+  const materiSiap = jenis === 'igpost' ? !!igPost : jenis === 'video' ? !!(video?.video_id && video?.sampul) : jenis === 'carousel' ? gambar.length >= 2 : gambar.length === 1;
   const tempatSiap = mode === 'adset' ? !!adsetId : !!(baruC.dari && baruC.nama_campaign.trim() && Number(baruC.harian) > 0);
-  const siap = materiSiap && tempatSiap && f.caption.trim() && contoh && !kerja;
+  const siap = materiSiap && tempatSiap && (jenis === 'igpost' || f.caption.trim()) && contoh && !kerja;
 
   async function tambahGambar(e) {
     const files = [...(e.target.files || [])]; e.target.value = '';
@@ -284,6 +290,9 @@ function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
     setGambar(out); return out;
   }
   async function data() {
+    if (jenis === 'igpost') return { akun, contoh_id: contoh.id,
+      nama: f.nama.trim() || `IG ${new Date(igPost.tgl).toLocaleDateString('id-ID')} · ${(igPost.teks || '').split('\n')[0].slice(0, 60)}`,
+      materi: { jenis: 'ig_post', media_id: igPost.id }, teks: {}, tempat: mode === 'adset' ? { mode, adset_id: adsetId } : { mode, ...baruC } };
     const g = jenis === 'video' ? [] : await hashGambar();
     return { akun, contoh_id: contoh.id, nama: f.nama.trim() || `${jenis === 'video' ? 'Video' : jenis === 'carousel' ? 'Carousel' : 'Gambar'} ${new Date().toLocaleDateString('id-ID')}`,
       materi: { jenis, gambar: g.map(x => x.hash), judulKartu: g.map(x => x.judul || ''), video_id: video?.video_id, sampul: video?.sampul },
@@ -299,17 +308,32 @@ function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
     const tujuan = mode === 'adset' ? `ad set "${setTujuan?.nama}" (${namaCamp(setTujuan?.campaign_id)})` : `campaign BARU "${baruC.nama_campaign}" · ${rp(baruC.harian)}/hari`;
     const r = await jalankan(`Tayangkan iklan "${dt.nama}" di ${tujuan}?\n\nIklan langsung AKTIF dan mulai memakai anggaran setelah lolos review Meta.`, 'tayangkan', dt,
       x => x.campaignBaru ? 'Campaign & iklan baru tayang ✅ (menunggu review Meta)' : 'Iklan tayang ✅ (menunggu review Meta)');
-    if (r?.ok) { setF(kosong); setGambar([]); setVideo(null); setPrev(null); keIklan(); }
+    if (r?.ok) { setF(kosong); setGambar([]); setVideo(null); setPrev(null); setIgPost(null); keIklan(); }
   }
-  const pilihan = (k, l) => <button key={k} type="button" className={'sort-btn' + (jenis === k ? ' active' : '')} onClick={() => { setJenis(k); setGambar([]); setVideo(null); }}>{l}</button>;
+  const pilihan = (k, l) => <button key={k} type="button" className={'sort-btn' + (jenis === k ? ' active' : '')} onClick={() => { setJenis(k); setGambar([]); setVideo(null); setIgPost(null); }}>{l}</button>;
 
   return (<div className="card">
     <h2>Pasang iklan baru dari materi</h2>
     <p className="hint" style={{ marginBottom: 12 }}>Upload materi, tulis caption, pilih tempat tayang, cek preview, lalu satu klik <b>Tayangkan</b>. Halaman Facebook, akun Instagram, tombol WhatsApp ke nomor official, dan pesan sambutannya otomatis disalin dari iklan yang sudah jalan di ad set yang dipilih.</p>
 
     <h3 style={{ margin: '4px 0 6px' }}>1 · Materi</h3>
-    <div className="fu-toolbar">{pilihan('gambar', '🖼️ Gambar tunggal')}{pilihan('video', '🎬 Video / Reels')}{pilihan('carousel', '🎠 Carousel (2–10 gambar)')}</div>
-    {jenis !== 'video' ? (<div className="field">
+    <div className="fu-toolbar">{pilihan('gambar', '🖼️ Gambar tunggal')}{pilihan('video', '🎬 Video / Reels')}{pilihan('carousel', '🎠 Carousel (2–10 gambar)')}{pilihan('igpost', '📷 Postingan Instagram yang sudah ada')}</div>
+    {jenis === 'igpost' ? (<div className="field">
+      {igHal && igHal.length > 1 && <div className="fu-toolbar">{igHal.map(h => <button key={h.id} type="button" className={'chip-proyek' + (igPage === h.id ? ' active' : '')} onClick={() => setIgPage(h.id)}>@{h.ig.nama}</button>)}</div>}
+      <div className="hint">Pilih postingan dari @{igList?.ig || igHal?.find(h => h.id === igPage)?.ig?.nama || '…'} — tanpa upload ulang. Caption, like, komentar & share postingan asli ikut terbawa ke iklan. Angka organik dari Analisa Marcom: jangkauan · rata-rata ditonton · share · save.</div>
+      {!igList ? <div className="loading">Memuat postingan Instagram…</div> : igList.galat ? <div className="hint" style={{ color: 'var(--red)' }}>{igList.galat}</div> :
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginTop: 8, maxHeight: 520, overflowY: 'auto' }}>{igList.media.map(m => {
+          const a = m.angka, dipilih = igPost?.id === m.id;
+          return (<button key={m.id} type="button" onClick={() => setIgPost(m)} style={{ textAlign: 'left', padding: 6, borderRadius: 10, cursor: 'pointer', background: 'var(--card, #fff)',
+            border: dipilih ? '3px solid var(--primary, #1f5135)' : '1px solid var(--line)' }}>
+            {m.gambar ? <img src={m.gambar} alt="" style={{ width: '100%', aspectRatio: m.reels ? '9/16' : '1/1', objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : <div style={{ aspectRatio: '1/1', background: 'var(--line)', borderRadius: 8 }} />}
+            <div style={{ fontSize: 11.5, marginTop: 4 }}><b>{m.reels ? '🎬 Reels' : m.jenis === 'CAROUSEL_ALBUM' ? '🎠 Carousel' : '🖼️ Foto'}</b> · {new Date(m.tgl).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</div>
+            <div className="hint" style={{ fontSize: 11, lineHeight: 1.3, maxHeight: 30, overflow: 'hidden' }}>{(m.teks || '').split('\n')[0]}</div>
+            {a ? <div className="hint" style={{ fontSize: 11 }}>👁 {a.reach ?? '–'}{a.avg_watch ? ` · ⏱ ${Number(a.avg_watch).toFixed(1)} dtk` : ''} · ↗ {a.share_n ?? 0} · 🔖 {a.save_n ?? 0}</div>
+              : <div className="hint" style={{ fontSize: 11 }}>❤ {m.suka ?? '–'} · 💬 {m.komentar ?? '–'}</div>}
+          </button>); })}</div>}
+      {igPost && <div className="hint" style={{ marginTop: 6 }}>Dipilih: <a href={igPost.link} target="_blank" rel="noreferrer">{igPost.link}</a></div>}
+    </div>) : jenis !== 'video' ? (<div className="field">
       <input type="file" accept="image/*" multiple={jenis === 'carousel'} onChange={tambahGambar} disabled={jenis === 'carousel' && gambar.length >= 10} />
       <div className="hint">{jenis === 'carousel' ? `${gambar.length}/10 gambar · urutan kartu sesuai urutan di bawah · paling aman rasio 1:1` : 'Paling aman rasio 1:1 atau 4:5'}</div>
       {gambar.length > 0 && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>{gambar.map((g, i) => (
@@ -332,12 +356,16 @@ function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
     </div>)}
 
     <h3 style={{ margin: '14px 0 6px' }}>2 · Teks iklan</h3>
+    {jenis === 'igpost' ? (<div className="form-grid">
+      <div className="field" style={{ gridColumn: '1/-1' }}><div className="hint">Caption mengikuti postingan Instagram aslinya (tidak bisa diubah di iklan). Tombol "Kirim pesan WhatsApp" & pesan sambutan disalin dari iklan contoh di ad set tujuan.</div></div>
+      <div className="field"><label>Nama iklan <span className="hint">(untuk internal)</span></label><input value={f.nama} maxLength={120} onChange={e => setF({ ...f, nama: e.target.value })} placeholder="kosong = tanggal + awal caption" /></div>
+    </div>) : <>
     <div className="field"><label>Caption / teks utama <span className="req">*</span></label><textarea rows={6} value={f.caption} onChange={e => setF({ ...f, caption: e.target.value })} /></div>
     <div className="form-grid">
       <div className="field"><label>Judul <span className="hint">(opsional — kosong = judul iklan contoh)</span></label><input value={f.judul} maxLength={80} onChange={e => setF({ ...f, judul: e.target.value })} /></div>
       <div className="field"><label>Deskripsi <span className="hint">(opsional)</span></label><input value={f.deskripsi} maxLength={120} onChange={e => setF({ ...f, deskripsi: e.target.value })} /></div>
       <div className="field"><label>Nama iklan <span className="hint">(untuk internal)</span></label><input value={f.nama} maxLength={120} onChange={e => setF({ ...f, nama: e.target.value })} placeholder="mis. Reels Promo Desember" /></div>
-    </div>
+    </div></>}
 
     <h3 style={{ margin: '14px 0 6px' }}>3 · Tayang di mana</h3>
     <div className="fu-toolbar">
