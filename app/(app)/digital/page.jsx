@@ -552,6 +552,7 @@ function KartuGoogle({ sibuk, jalankan }) {
       <div className="ai-cek">
         <div>{g.secret ? '✅' : '❌'} File JSON client OAuth "CRM Sales CHL"{g.secret ? ' — terpasang (' + g.sumberKlien + ')' : ' — belum dipasang'}</div>
         <div>{g.tersambung ? '✅' : '❌'} Sambungan akun Google{g.tersambung ? <> — {g.email || 'tersambung'} · {g.oleh} · {new Date(g.sejak).toLocaleDateString('id-ID')}</> : ' — belum disambungkan'}</div>
+        <div>{g.gmail ? '✅' : '❌'} Baca email konfirmasi pembayaran Google (top-up otomatis di Saldo & Budget){g.tersambung && !g.gmail ? ' — klik Sambungkan ulang & izinkan akses Gmail' : ''}</div>
         <div>✅ Akun manager: Bio District ({g.login}) · akses API Explorer (project Google Cloud "CRM Bio District")</div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
@@ -780,6 +781,10 @@ function TabSaldo({ sibuk, jalankan }) {
         <p style={{ margin: '8px 0', fontWeight: 600, color: warna[a.status || 'belum'] }}>{a.pesan}</p>
         {a.henti && <div className="note" style={{ borderLeft: '4px solid #d97706' }}>⚠️ Kemarin pemakaian Rp0 padahal ada budget aktif {rp(a.budgetHarian)}/hari — iklan kemungkinan berhenti (saldo habis / pembayaran / ditolak). Cek di {a.platform === 'meta' ? 'Ads Manager → Penagihan' : 'Google Ads → Penagihan'}.</div>}
         {a.galatApi && <div className="hint" style={{ color: '#d97706' }}>Google Ads API: {a.galatApi}</div>}
+        {a.platform === 'google' && a.emailPeringatan && <div className="note" style={{ borderLeft: '4px solid var(--red)' }}>📧 Email dari Google ({tgl(a.emailPeringatan.tgl)}): <b>{a.emailPeringatan.subjek}</b></div>}
+        {a.platform === 'google' && a.topupBaru?.length > 0 && <div className="note" style={{ borderLeft: '4px solid ' + warna.hijau }}>📧 Top-up baru tercatat otomatis: {a.topupBaru.map(b => `${rp(b.jumlah)} (${tgl(b.tgl)})`).join(', ')}</div>}
+        {a.platform === 'google' && <div className="hint">{a.gmail ? `📧 Top-up dicatat otomatis dari email "We've received your payment" Google${a.galatEmail ? ' — gagal membaca email: ' + a.galatEmail : ''}` : '📧 Top-up belum otomatis — klik Sambungkan ulang di kartu Google Ads (Riwayat & Pengaturan) supaya CRM bisa membaca email konfirmasi pembayaran Google.'}</div>}
+        {a.platform === 'meta' && a.saldoApi != null && <div className="hint">Saldo dibaca langsung dari Meta — top-up otomatis terlihat; kenaikan saldo besar dicatat otomatis di riwayat.</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, margin: '10px 0' }}>
           {[['Saldo', a.saldo != null ? rp(a.saldo) : 'belum dicatat', a.sumberSaldo],
             ['Budget harian aktif', rp(a.budgetHarian), `${a.budget.filter(b => b.harian).length} campaign/ad set aktif`],
@@ -828,7 +833,7 @@ function TabSaldo({ sibuk, jalankan }) {
       </div>}
       {a.catatan?.length > 0 && <details style={{ marginTop: 8 }}><summary className="hint" style={{ cursor: 'pointer' }}>Riwayat saldo & top-up ({a.catatan.length})</summary>
         <div style={{ fontSize: 13 }}>{a.catatan.map(c => <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '4px 0', borderTop: '1px solid var(--line)' }}>
-          <span>{c.jenis === 'topup' ? '➕ Top-up' : '✏️ Saldo'} {rp(c.jumlah)} · {tgl(c.tgl)}{c.catatan ? ' · ' + c.catatan : ''} <span className="hint">· {c.oleh}</span></span>
+          <span>{c.oleh === 'otomatis' ? '🤖 ' : ''}{c.jenis === 'topup' ? '➕ Top-up' : '✏️ Saldo'} {rp(c.jumlah)} · {tgl(c.tgl)}{c.catatan ? ' · ' + c.catatan : ''} <span className="hint">· {c.oleh}</span></span>
           <button className="sort-btn" disabled={sibuk} onClick={() => jalankan(`Hapus catatan ${c.jenis === 'topup' ? 'top-up' : 'saldo'} ${rp(c.jumlah)} (${c.tgl})?`, 'saldo_hapus', { id: c.id }, 'Catatan dihapus', muat)}>Hapus</button></div>)}</div></details>}
     </div>))}
 
