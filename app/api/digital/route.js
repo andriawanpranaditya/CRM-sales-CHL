@@ -120,10 +120,14 @@ export async function GET(req) {
       const h = await mGet(page, { fields: 'name,access_token,instagram_business_account{id,username}' });
       const ig = h.instagram_business_account?.id; if (!ig || !h.access_token) return galat('Halaman ini belum terhubung ke akun Instagram bisnis');
       const media = (await mGet(`${ig}/media`, { fields: 'id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp,like_count,comments_count', limit: 50 }, h.access_token)).data || [];
-      const links = media.map(m => m.permalink).filter(Boolean);
-      const angka = links.length ? await sql`SELECT DISTINCT ON (link) link, reach, view3, share_n, save_n, avg_watch FROM mi_contents
-        WHERE link = ANY(${links}::text[]) ORDER BY link, m_tgl DESC NULLS LAST`.catch(() => []) : [];
-      const per = Object.fromEntries(angka.map(a => [a.link, a]));
+      const kode = u => { const k = String(u || '').match(/\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/); return k ? k[2] : null; };
+      const kodes = media.map(m => kode(m.permalink)).filter(Boolean);
+      // angka organik terakhir tiap postingan (mi_content_metrics), dicocokkan lewat kode postingan di link
+      const angka = kodes.length ? await sql`SELECT c.link, x.reach, x.view3, x.share_n, x.save_n, x.avg_watch FROM mi_contents c
+        JOIN LATERAL (SELECT reach, view3, share_n, save_n, avg_watch FROM mi_content_metrics WHERE content_id = c.id ORDER BY tgl DESC LIMIT 1) x ON true
+        WHERE c.platform = 'Instagram' AND substring(c.link from '/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)') = ANY(${kodes}::text[])`.catch(() => []) : [];
+      const perKode = Object.fromEntries(angka.map(a => [kode(a.link), a]));
+      const per = Object.fromEntries(media.map(m => [m.permalink, perKode[kode(m.permalink)]]).filter(([, a]) => a));
       return Response.json({ ig: h.instagram_business_account?.username || '', media: media.map(m => ({ id: m.id, jenis: m.media_type, reels: m.media_product_type === 'REELS',
         teks: m.caption || '', tgl: m.timestamp, link: m.permalink || '', gambar: m.thumbnail_url || (m.media_type === 'VIDEO' ? '' : m.media_url) || '',
         suka: m.like_count ?? null, komentar: m.comments_count ?? null, angka: per[m.permalink] || null })) });
