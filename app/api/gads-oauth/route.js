@@ -38,7 +38,7 @@ export async function GET(req) {
     const sql = db();
     const t = await tukarKode(sql, q.get('code'), redirect_uri);
     if (!t.refresh_token) return balik(asal, 'gagal', 'Google tidak memberi refresh token — ulangi Sambungkan Google Ads');
-    await simpanSambungan(sql, { refresh_token: t.refresh_token, email: t.email, oleh: user.name });
+    await simpanSambungan(sql, { refresh_token: t.refresh_token, email: t.email, oleh: user.name, cakupan: t.cakupan });
     await catat(sql, { user, aksi: 'Update', modul: 'Digital Marketing', detail: 'Sambungkan Google Ads' + (t.email ? ' — ' + t.email : ''), req });
     const r = balik(asal, 'ok');
     return new Response(null, { status: 302, headers: { Location: r.headers.get('Location'), 'Set-Cookie': `${KUKI}=; Path=/api/gads-oauth; Max-Age=0` } });
