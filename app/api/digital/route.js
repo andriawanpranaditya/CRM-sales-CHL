@@ -185,7 +185,7 @@ export async function POST(req) {
       return Response.json({ ok: true });
     }
     if (b.aksi === 'saldo_atur') {
-      const v = await simpanAtur(sql, b); await log('Update', `Pengingat saldo iklan: proses pengajuan ${v.leadHari} hari kerja, refill untuk ${v.targetHari} hari`);
+      const v = await simpanAtur(sql, b); await log('Update', `Pengingat saldo iklan: proses pengajuan ${v.leadHari} hari kerja, refill untuk ${v.targetHari} hari, diingatkan ${v.peringatanHari} hari kerja sebelumnya, ${v.libur.length} tanggal merah`);
       return Response.json({ ok: true, atur: v });
     }
     if (b.aksi === 'google_gambar') { // satu gambar (sudah dipotong & dikecilkan di browser) → aset Google
