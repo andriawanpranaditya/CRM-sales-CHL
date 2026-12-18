@@ -292,7 +292,7 @@ function TabBaru({ d, sibuk, jalankan, keIklan, akun, batas }) {
   async function data() {
     if (jenis === 'igpost') return { akun, contoh_id: contoh.id,
       nama: f.nama.trim() || `IG ${new Date(igPost.tgl).toLocaleDateString('id-ID')} · ${(igPost.teks || '').split('\n')[0].slice(0, 60)}`,
-      materi: { jenis: 'ig_post', media_id: igPost.id }, teks: {}, tempat: mode === 'adset' ? { mode, adset_id: adsetId } : { mode, ...baruC } };
+      materi: { jenis: 'ig_post', media_id: igPost.id, video: igPost.jenis === 'VIDEO' }, teks: {}, tempat: mode === 'adset' ? { mode, adset_id: adsetId } : { mode, ...baruC } };
     const g = jenis === 'video' ? [] : await hashGambar();
     return { akun, contoh_id: contoh.id, nama: f.nama.trim() || `${jenis === 'video' ? 'Video' : jenis === 'carousel' ? 'Carousel' : 'Gambar'} ${new Date().toLocaleDateString('id-ID')}`,
       materi: { jenis, gambar: g.map(x => x.hash), judulKartu: g.map(x => x.judul || ''), video_id: video?.video_id, sampul: video?.sampul },
