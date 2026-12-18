@@ -8,7 +8,7 @@ const rp = n => n || n === 0 ? 'Rp' + Math.round(Number(n)).toLocaleString('id-I
 const angka = n => Math.round(Number(n) || 0).toLocaleString('id-ID');
 const STATUS = { ACTIVE: ['Tayang', 'kp-ok'], PAUSED: ['Mati', 'kp-no'], CAMPAIGN_PAUSED: ['Campaign mati', 'kp-no'], ADSET_PAUSED: ['Ad set mati', 'kp-no'],
   IN_PROCESS: ['Diproses', ''], PENDING_REVIEW: ['Direview Meta', ''], WITH_ISSUES: ['Bermasalah', 'kp-no'], DISAPPROVED: ['Ditolak Meta', 'kp-no'] };
-const TAB = [['iklan', 'Kelola Iklan Meta'], ['baru', 'Pasang Iklan Baru'], ['organik', 'Posting Organik'], ['web', 'Artikel Website'], ['atur', 'Riwayat & Pengaturan']];
+const TAB = [['iklan', 'Kelola Iklan Meta'], ['baru', 'Pasang Iklan Baru'], ['saldo', 'Saldo & Budget'], ['organik', 'Posting Organik'], ['web', 'Artikel Website'], ['atur', 'Riwayat & Pengaturan']];
 const kirim = (aksi, data) => api('/api/digital', { method: 'POST', body: JSON.stringify({ aksi, ...data }) });
 
 // Kecilkan gambar di perangkat sebelum dikirim (JPEG, sisi terpanjang maks 1600px) — hemat kuota & lolos batas unggah
@@ -51,7 +51,9 @@ export default function DigitalMarketing() {
 
   useEffect(() => { api('/api/auth/me').then(setMe).catch(() => setMe({})); }, []);
   useEffect(() => { // kembali dari halaman izin Google (Sambungkan Google Ads)
-    const q = new URLSearchParams(window.location.search), g = q.get('google'); if (!g) return;
+    const q = new URLSearchParams(window.location.search), g = q.get('google');
+    if (q.get('tab') && TAB.some(([k]) => k === q.get('tab'))) { setTab(q.get('tab')); window.history.replaceState(null, '', '/digital'); }
+    if (!g) return;
     setTab('atur'); setTimeout(() => toast(g === 'ok' ? 'Google Ads tersambung ✅' : 'Google Ads gagal disambungkan: ' + (q.get('pesan') || '')), 300);
     window.history.replaceState(null, '', '/digital');
   }, []);
@@ -106,6 +108,7 @@ export default function DigitalMarketing() {
     {tab === 'iklan' && <TabIklan d={d} dMati={dMati} muatMati={muatMati} tempat={tempat} muatTempat={muatTempat} buka={buka} setBuka={setBuka} sibuk={sibuk} jalankan={jalankan} batas={st.batas} />}
     {tab === 'baru' && platform === 'google' && <TabBaruGoogle sibuk={sibuk} jalankan={jalankan} keAtur={() => setTab('atur')} />}
     {tab === 'baru' && platform === 'meta' && <TabBaru d={d} sibuk={sibuk} jalankan={jalankan} keIklan={() => setTab('iklan')} akun={akun} batas={st.batas} />}
+    {tab === 'saldo' && <TabSaldo sibuk={sibuk} jalankan={jalankan} />}
     {tab === 'organik' && <TabOrganik sibuk={sibuk} setSibuk={setSibuk} punya={punya} />}
     {tab === 'web' && <TabWeb situs={st.wp} sibuk={sibuk} setSibuk={setSibuk} />}
     {tab === 'atur' && <TabAtur st={st} muatStatus={muatStatus} sibuk={sibuk} jalankan={jalankan} />}
@@ -730,4 +733,109 @@ function TabBaruGoogle({ sibuk, jalankan, keAtur }) {
       </div>
     </>}
   </div>);
+}
+
+// ===================== SALDO & BUDGET IKLAN =====================
+function TabSaldo({ sibuk, jalankan }) {
+  const [r, setR] = useState(null);
+  const [form, setForm] = useState(null); // { platform, akun, nama, jenis, jumlah, tgl, catatan }
+  const [atur, setAtur] = useState(null);
+  const muat = () => { setR(null); api('/api/digital?bagian=saldo').then(x => { setR(x); setAtur({ leadHari: String(x.atur.leadHari), targetHari: String(x.atur.targetHari) }); }).catch(e => setR({ galat: e.message, akun: [] })); };
+  useEffect(() => { muat(); }, []);
+  if (!r) return <div className="loading">Memuat saldo & budget iklan dari Meta dan Google…</div>;
+  if (r.galat) return <div className="note" style={{ borderLeft: '4px solid var(--red)' }}>Gagal memuat: {r.galat}</div>;
+  const warna = { merah: 'var(--red)', kuning: '#d97706', hijau: 'var(--green, #15803d)', belum: 'var(--muted, #888)' };
+  const label = { merah: '🔴 Segera', kuning: '🟡 Siapkan', hijau: '🟢 Aman', belum: '⚪ Belum lengkap' };
+  const tgl = t => t ? new Date(t + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }) : '–';
+  const perlu = r.akun.filter(a => a.status === 'merah' || a.status === 'kuning');
+  const teksAju = (perlu.length ? perlu : r.akun.filter(a => a.refill > 0)).map(a => `• ${a.platform === 'meta' ? 'Meta Ads' : 'Google Ads'} ${a.project || a.nama} (${a.id}): ${rp(a.refill)} — untuk ±${r.atur.targetHari} hari @ ${rp(a.laju)}/hari${a.saldo != null ? `, saldo saat ini ${rp(a.saldo)}, perkiraan habis ${tgl(a.habis)}` : ''}`).join('\n');
+  const totalAju = (perlu.length ? perlu : r.akun.filter(a => a.refill > 0)).reduce((s, a) => s + (a.refill || 0), 0);
+  function simpan() {
+    const f = form; if (!f) return;
+    const n = Number(String(f.jumlah).replace(/[^0-9]/g, ''));
+    if (f.jenis === 'topup' && !n) return toast('Isi jumlah top-up');
+    jalankan(`${f.jenis === 'topup' ? 'Catat top-up' : 'Catat saldo saat ini'} ${f.nama}: ${rp(n)} (${f.tgl})?`, 'saldo_catat', { platform: f.platform, akun: f.akun, jenis: f.jenis, jumlah: n, tgl: f.tgl, catatan: f.catatan },
+      'Tersimpan ✅', () => { setForm(null); muat(); });
+  }
+  const hariIni = r.hariIni;
+
+  return (<>
+    <div className="card" style={{ marginBottom: 12 }}>
+      <h2>Saldo & budget iklan</h2>
+      <p className="hint">Saldo, budget harian yang sedang aktif, pemakaian nyata, perkiraan saldo habis, dan <b>tanggal paling lambat mengajukan refill</b> (sudah dikurangi lama proses pengajuan {r.atur.leadHari} hari kerja). Notifikasi dikirim otomatis tiap pagi 08:30 bila ada akun yang perlu diajukan, saldonya menipis, atau iklannya berhenti.</p>
+      {perlu.length > 0 && <div className="note" style={{ borderLeft: '4px solid var(--red)', marginTop: 8 }}><b>{perlu.length} akun perlu diajukan refill:</b> {perlu.map(a => `${a.platform === 'meta' ? 'Meta' : 'Google'} ${a.project || a.nama}`).join(', ')} · total saran {rp(totalAju)}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+        <button className="sort-btn" onClick={muat}>Muat ulang</button>
+        {teksAju && <button className="sort-btn" onClick={() => { navigator.clipboard?.writeText(`Pengajuan refill dana iklan (${tgl(hariIni)}):\n${teksAju}\nTotal: ${rp(totalAju)}`).then(() => toast('Teks pengajuan disalin ✅')).catch(() => toast('Gagal menyalin')); }}>📋 Salin teks pengajuan</button>}
+      </div>
+    </div>
+
+    {r.akun.map(a => (<div key={a.platform + a.id} className="card" style={{ marginBottom: 12, borderLeft: '5px solid ' + warna[a.status || 'belum'] }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <h2 style={{ margin: 0 }}>{a.platform === 'meta' ? 'Meta Ads' : 'Google Ads'} · {a.project || a.nama}</h2>
+        <span style={{ fontWeight: 700, color: warna[a.status || 'belum'] }}>{label[a.status || 'belum']}</span>
+      </div>
+      <div className="hint">{a.nama} ({a.id}){a.platform === 'google' ? ` · pemakaian dari ${a.sumberPakai}` : ''}</div>
+      {a.galat ? <p className="hint" style={{ color: 'var(--red)' }}>{a.galat}</p> : <>
+        <p style={{ margin: '8px 0', fontWeight: 600, color: warna[a.status || 'belum'] }}>{a.pesan}</p>
+        {a.henti && <div className="note" style={{ borderLeft: '4px solid #d97706' }}>⚠️ Kemarin pemakaian Rp0 padahal ada budget aktif {rp(a.budgetHarian)}/hari — iklan kemungkinan berhenti (saldo habis / pembayaran / ditolak). Cek di {a.platform === 'meta' ? 'Ads Manager → Penagihan' : 'Google Ads → Penagihan'}.</div>}
+        {a.galatApi && <div className="hint" style={{ color: '#d97706' }}>Google Ads API: {a.galatApi}</div>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, margin: '10px 0' }}>
+          {[['Saldo', a.saldo != null ? rp(a.saldo) : 'belum dicatat', a.sumberSaldo],
+            ['Budget harian aktif', rp(a.budgetHarian), `${a.budget.filter(b => b.harian).length} campaign/ad set aktif`],
+            ['Pemakaian rata-rata', rp(a.rata7) + '/hari', '7 hari terakhir'],
+            ['Kemarin · hari ini', `${rp(a.kemarin)} · ${rp(a.hariIniPakai)}`, 'hari ini masih berjalan'],
+            ['Perkiraan habis', a.habis ? tgl(a.habis) : '–', a.sisaHari != null ? `±${a.sisaHari.toFixed(1)} hari @ ${rp(a.laju)}/hari` : ''],
+            ['Ajukan paling lambat', a.ajukan ? tgl(a.ajukan) : '–', `proses ${r.atur.leadHari} hari kerja`],
+            ['Saran refill', rp(a.refill), `cukup ±${r.atur.targetHari} hari`],
+          ].map(([k, v, h]) => (<div key={k} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
+            <div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>{k}</div><div style={{ fontWeight: 700, fontSize: 17 }}>{v}</div>{h && <div className="hint" style={{ fontSize: 11 }}>{h}</div>}</div>))}
+          {a.batasAkun && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Batas belanja akun</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>sisa {rp(a.batasAkun.sisa)}</div><div className="hint" style={{ fontSize: 11 }}>{rp(a.batasAkun.terpakai)} dari {rp(a.batasAkun.batas)}</div></div>}
+          {a.batasHarianAkun && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Batas belanja harian akun</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>{rp(a.batasHarianAkun)}</div><div className="hint" style={{ fontSize: 11 }}>{a.budgetHarian > a.batasHarianAkun ? 'budget aktif MELEBIHI batas ini' : 'ditetapkan Meta'}</div></div>}
+          {a.tagihan != null && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Tagihan berjalan</div><div style={{ fontWeight: 700, fontSize: 17 }}>{rp(a.tagihan)}</div><div className="hint" style={{ fontSize: 11 }}>akun pascabayar</div></div>}
+        </div>
+        {a.teksSaldo && <div className="hint">Info pembayaran dari Meta: {a.teksSaldo}</div>}
+        {a.grafik?.length > 0 && (() => { const maks = Math.max(1, ...a.grafik.map(g => g.pakai), a.budgetHarian); return (<div style={{ margin: '10px 0' }}>
+          <div className="hint" style={{ marginBottom: 4 }}>Pemakaian 14 hari{a.budgetHarian ? ` · garis = budget harian aktif ${rp(a.budgetHarian)}` : ''}</div>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 3, height: 90, borderBottom: '1px solid var(--line)' }}>
+            {a.budgetHarian > 0 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: (a.budgetHarian / maks * 90) + 'px', borderTop: '1px dashed ' + warna.kuning }} />}
+            {a.grafik.map(g => <div key={g.tgl} title={`${tgl(g.tgl)}: ${rp(g.pakai)}`} style={{ flex: 1, height: Math.max(2, g.pakai / maks * 90) + 'px', background: g.pakai ? 'var(--primary, #1f5135)' : 'var(--red)', opacity: g.tgl === hariIni ? 0.5 : 1, borderRadius: '3px 3px 0 0' }} />)}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }} className="hint"><span>{tgl(a.grafik[0].tgl)}</span><span>hari ini</span></div></div>); })()}
+        {a.budget.length > 0 && <details><summary className="hint" style={{ cursor: 'pointer' }}>Rincian budget aktif ({a.budget.length})</summary>
+          <div style={{ fontSize: 13 }}>{a.budget.map((b, i) => <div key={i} style={{ padding: '3px 0', borderTop: '1px solid var(--line)' }}>{b.nama} — {b.harian ? rp(b.harian) + '/hari' : b.total ? 'anggaran total ' + rp(b.total) : '–'}</div>)}</div></details>}
+      </>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        {(a.platform === 'google' || a.saldoApi == null) && <button className="sort-btn" onClick={() => setForm({ platform: a.platform, akun: a.idAngka || a.id, nama: (a.platform === 'meta' ? 'Meta ' : 'Google ') + (a.project || a.nama), jenis: 'kalibrasi', jumlah: '', tgl: hariIni, catatan: '' })}>✏️ Catat saldo saat ini</button>}
+        <button className="sort-btn" onClick={() => setForm({ platform: a.platform, akun: a.idAngka || a.id, nama: (a.platform === 'meta' ? 'Meta ' : 'Google ') + (a.project || a.nama), jenis: 'topup', jumlah: '', tgl: hariIni, catatan: '' })}>➕ Catat top-up</button>
+      </div>
+      {form && form.platform === a.platform && String(form.akun) === String(a.idAngka || a.id) && <div style={{ marginTop: 10, padding: 10, border: '1px solid var(--line)', borderRadius: 10 }}>
+        <b>{form.jenis === 'topup' ? 'Catat top-up' : 'Catat saldo saat ini'} — {form.nama}</b>
+        <p className="hint">{form.jenis === 'topup' ? 'Isi saat dana sudah masuk ke akun iklan.' + (a.saldoApi != null ? ' Saldo Meta tetap dibaca langsung dari akun; catatan ini untuk riwayat pengajuan.' : ' Ditambahkan ke saldo hitungan CRM.')
+          : `Lihat angka saldo di ${a.platform === 'meta' ? 'Ads Manager → Penagihan' : 'Google Ads → Penagihan → Ringkasan ("Saldo Anda")'}, lalu isi di sini. Pemakaian sesudahnya dikurangi otomatis.`}</p>
+        <div className="form-grid">
+          <div className="field"><label>Jumlah (Rp) <span className="req">*</span></label><input inputMode="numeric" value={form.jumlah} onChange={e => setForm({ ...form, jumlah: e.target.value.replace(/[^0-9]/g, '') })} />
+            {form.jumlah && <div className="hint">{rp(form.jumlah)}</div>}</div>
+          <div className="field"><label>{form.jenis === 'topup' ? 'Tanggal dana masuk' : 'Saldo per tanggal'}</label><input type="date" max={hariIni} value={form.tgl} onChange={e => setForm({ ...form, tgl: e.target.value })} />
+            {form.jenis === 'kalibrasi' && form.tgl !== hariIni && <div className="hint">Tanggal lampau = saldo di akhir hari itu.</div>}</div>
+          <div className="field"><label>Catatan <span className="hint">(mis. no. IOM)</span></label><input value={form.catatan} maxLength={200} onChange={e => setForm({ ...form, catatan: e.target.value })} /></div>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}><button className="btn btn-primary" style={{ width: 'auto' }} disabled={sibuk} onClick={simpan}>Simpan</button><button className="sort-btn" onClick={() => setForm(null)}>Batal</button></div>
+      </div>}
+      {a.catatan?.length > 0 && <details style={{ marginTop: 8 }}><summary className="hint" style={{ cursor: 'pointer' }}>Riwayat saldo & top-up ({a.catatan.length})</summary>
+        <div style={{ fontSize: 13 }}>{a.catatan.map(c => <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '4px 0', borderTop: '1px solid var(--line)' }}>
+          <span>{c.jenis === 'topup' ? '➕ Top-up' : '✏️ Saldo'} {rp(c.jumlah)} · {tgl(c.tgl)}{c.catatan ? ' · ' + c.catatan : ''} <span className="hint">· {c.oleh}</span></span>
+          <button className="sort-btn" disabled={sibuk} onClick={() => jalankan(`Hapus catatan ${c.jenis === 'topup' ? 'top-up' : 'saldo'} ${rp(c.jumlah)} (${c.tgl})?`, 'saldo_hapus', { id: c.id }, 'Catatan dihapus', muat)}>Hapus</button></div>)}</div></details>}
+    </div>))}
+
+    {atur && <div className="card"><h2>Pengaturan pengingat</h2>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="field" style={{ margin: 0, minWidth: 220 }}><label>Lama proses pengajuan sampai dana masuk (hari kerja)</label><input inputMode="numeric" value={atur.leadHari} onChange={e => setAtur({ ...atur, leadHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
+        <div className="field" style={{ margin: 0, minWidth: 200 }}><label>Sekali refill untuk berapa hari</label><input inputMode="numeric" value={atur.targetHari} onChange={e => setAtur({ ...atur, targetHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
+        <button className="btn btn-primary" style={{ width: 'auto' }} disabled={sibuk || (Number(atur.leadHari) === r.atur.leadHari && Number(atur.targetHari) === r.atur.targetHari)}
+          onClick={() => jalankan(null, 'saldo_atur', { leadHari: Number(atur.leadHari), targetHari: Number(atur.targetHari) }, 'Pengaturan disimpan ✅', muat)}>Simpan</button>
+      </div></div>}
+  </>);
 }
