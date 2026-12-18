@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, daftarAkun, faktorUang, bacaBatas, simpanBatas, BATAS_BAWAAN,
   siapkanMedia, situsWp, wp, teksKeHtml } from '@/lib/digital';
-import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId } from '@/lib/google-ads';
+import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId, SCOPE_GMAIL } from '@/lib/google-ads';
 import { ringkasSaldo, catatSaldo, hapusSaldo, simpanAtur } from '@/lib/saldo-iklan';
 import { tempatGoogle, unggahGambarG, susunGoogle, kirimGoogle } from '@/lib/iklan-google';
 import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
@@ -124,7 +124,7 @@ export async function GET(req) {
     if (bagian === 'google') { // status sambungan Google Ads + ringkasan kampanye (baca saja)
       const s = await bacaSambungan(sql).catch(() => null);
       const k = await klien(sql);
-      const out = { secret: !!k.secret, sumberKlien: k.sumber, clientId: k.id, tersambung: !!s, email: s?.email || '', oleh: s?.oleh || '', sejak: s?.updated_at || null, login: formatId(LOGIN_ID()), akun: [] };
+      const out = { gmail: !!(s && String(s.cakupan || '').includes(SCOPE_GMAIL)), secret: !!k.secret, sumberKlien: k.sumber, clientId: k.id, tersambung: !!s, email: s?.email || '', oleh: s?.oleh || '', sejak: s?.updated_at || null, login: formatId(LOGIN_ID()), akun: [] };
       if (!s || !out.secret) return Response.json(out);
       for (const id of AKUN_IKLAN()) {
         const a = { id: formatId(id), nama: '', mataUang: '', kampanye: [], galat: '' };
