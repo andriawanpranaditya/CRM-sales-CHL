@@ -740,7 +740,7 @@ function TabSaldo({ sibuk, jalankan }) {
   const [r, setR] = useState(null);
   const [form, setForm] = useState(null); // { platform, akun, nama, jenis, jumlah, tgl, catatan }
   const [atur, setAtur] = useState(null);
-  const muat = () => { setR(null); api('/api/digital?bagian=saldo').then(x => { setR(x); setAtur({ leadHari: String(x.atur.leadHari), targetHari: String(x.atur.targetHari) }); }).catch(e => setR({ galat: e.message, akun: [] })); };
+  const muat = () => { setR(null); api('/api/digital?bagian=saldo').then(x => { setR(x); setAtur({ leadHari: String(x.atur.leadHari), targetHari: String(x.atur.targetHari), peringatanHari: String(x.atur.peringatanHari || 5), libur: (x.atur.libur || []).join('\n') }); }).catch(e => setR({ galat: e.message, akun: [] })); };
   useEffect(() => { muat(); }, []);
   if (!r) return <div className="loading">Memuat saldo & budget iklan dari Meta dan Google…</div>;
   if (r.galat) return <div className="note" style={{ borderLeft: '4px solid var(--red)' }}>Gagal memuat: {r.galat}</div>;
@@ -762,7 +762,7 @@ function TabSaldo({ sibuk, jalankan }) {
   return (<>
     <div className="card" style={{ marginBottom: 12 }}>
       <h2>Saldo & budget iklan</h2>
-      <p className="hint">Saldo, budget harian yang sedang aktif, pemakaian nyata, perkiraan saldo habis, dan <b>tanggal paling lambat mengajukan refill</b> (sudah dikurangi lama proses pengajuan {r.atur.leadHari} hari kerja). Notifikasi dikirim otomatis tiap pagi 08:30 bila ada akun yang perlu diajukan, saldonya menipis, atau iklannya berhenti.</p>
+      <p className="hint">Saldo, budget harian yang sedang aktif, pemakaian nyata, perkiraan saldo habis, dan <b>tanggal paling lambat mengajukan refill</b> (sudah dikurangi lama proses pengajuan {r.atur.leadHari} hari kerja{(r.atur.libur || []).length ? ` & ${r.atur.libur.length} tanggal merah` : ''}). Notifikasi dikirim otomatis tiap pagi 08:30 mulai {r.atur.peringatanHari || 5} hari kerja sebelum batas pengajuan, saat saldo menipis, atau saat iklan berhenti.</p>
       {perlu.length > 0 && <div className="note" style={{ borderLeft: '4px solid var(--red)', marginTop: 8 }}><b>{perlu.length} akun perlu diajukan refill:</b> {perlu.map(a => `${a.platform === 'meta' ? 'Meta' : 'Google'} ${a.project || a.nama}`).join(', ')} · total saran {rp(totalAju)}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         <button className="sort-btn" onClick={muat}>Muat ulang</button>
@@ -785,13 +785,15 @@ function TabSaldo({ sibuk, jalankan }) {
             ['Budget harian aktif', rp(a.budgetHarian), `${a.budget.filter(b => b.harian).length} campaign/ad set aktif`],
             ['Pemakaian rata-rata', rp(a.rata7) + '/hari', '7 hari terakhir'],
             ['Kemarin · hari ini', `${rp(a.kemarin)} · ${rp(a.hariIniPakai)}`, 'hari ini masih berjalan'],
+            ['Ajukan saat saldo ≤', a.ambang ? rp(a.ambang) : '–', `cukup ±${a.lamaKalender || '–'} hari selama proses ${r.atur.leadHari} hari kerja`],
             ['Perkiraan habis', a.habis ? tgl(a.habis) : '–', a.sisaHari != null ? `±${a.sisaHari.toFixed(1)} hari @ ${rp(a.laju)}/hari` : ''],
             ['Ajukan paling lambat', a.ajukan ? tgl(a.ajukan) : '–', `proses ${r.atur.leadHari} hari kerja`],
-            ['Saran refill', rp(a.refill), `cukup ±${r.atur.targetHari} hari`],
+            ['Saran refill', rp(a.refill), `cukup ±${r.atur.targetHari} hari setelah dana masuk`],
           ].map(([k, v, h]) => (<div key={k} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
             <div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>{k}</div><div style={{ fontWeight: 700, fontSize: 17 }}>{v}</div>{h && <div className="hint" style={{ fontSize: 11 }}>{h}</div>}</div>))}
-          {a.batasAkun && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Batas belanja akun</div>
-            <div style={{ fontWeight: 700, fontSize: 17 }}>sisa {rp(a.batasAkun.sisa)}</div><div className="hint" style={{ fontSize: 11 }}>{rp(a.batasAkun.terpakai)} dari {rp(a.batasAkun.batas)}</div></div>}
+          {a.batasAkun && <div style={{ border: '1px solid ' + (a.olehBatas ? warna.kuning : 'var(--line)'), borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Batas belanja akun</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>sisa {rp(a.batasAkun.sisa)}</div><div className="hint" style={{ fontSize: 11 }}>{rp(a.batasAkun.terpakai)} dari {rp(a.batasAkun.batas)}{a.habisBatas ? ` · tercapai ±${tgl(a.habisBatas)}` : ''}{a.olehBatas ? ' — lebih dulu dari saldo, iklan berhenti di sini' : ''}</div>
+            {a.naikBatas > 0 && <div className="hint" style={{ fontSize: 11, color: warna.kuning }}>naikkan ±{rp(a.naikBatas)} (atau hapus batas) agar tidak mendahului saldo + refill berikutnya</div>}</div>}
           {a.batasHarianAkun && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Batas belanja harian akun</div>
             <div style={{ fontWeight: 700, fontSize: 17 }}>{rp(a.batasHarianAkun)}</div><div className="hint" style={{ fontSize: 11 }}>{a.budgetHarian > a.batasHarianAkun ? 'budget aktif MELEBIHI batas ini' : 'ditetapkan Meta'}</div></div>}
           {a.tagihan != null && <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}><div className="hint" style={{ fontSize: 11, textTransform: 'uppercase' }}>Tagihan berjalan</div><div style={{ fontWeight: 700, fontSize: 17 }}>{rp(a.tagihan)}</div><div className="hint" style={{ fontSize: 11 }}>akun pascabayar</div></div>}
@@ -830,12 +832,19 @@ function TabSaldo({ sibuk, jalankan }) {
           <button className="sort-btn" disabled={sibuk} onClick={() => jalankan(`Hapus catatan ${c.jenis === 'topup' ? 'top-up' : 'saldo'} ${rp(c.jumlah)} (${c.tgl})?`, 'saldo_hapus', { id: c.id }, 'Catatan dihapus', muat)}>Hapus</button></div>)}</div></details>}
     </div>))}
 
-    {atur && <div className="card"><h2>Pengaturan pengingat</h2>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <div className="field" style={{ margin: 0, minWidth: 220 }}><label>Lama proses pengajuan sampai dana masuk (hari kerja)</label><input inputMode="numeric" value={atur.leadHari} onChange={e => setAtur({ ...atur, leadHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
-        <div className="field" style={{ margin: 0, minWidth: 200 }}><label>Sekali refill untuk berapa hari</label><input inputMode="numeric" value={atur.targetHari} onChange={e => setAtur({ ...atur, targetHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
-        <button className="btn btn-primary" style={{ width: 'auto' }} disabled={sibuk || (Number(atur.leadHari) === r.atur.leadHari && Number(atur.targetHari) === r.atur.targetHari)}
-          onClick={() => jalankan(null, 'saldo_atur', { leadHari: Number(atur.leadHari), targetHari: Number(atur.targetHari) }, 'Pengaturan disimpan ✅', muat)}>Simpan</button>
-      </div></div>}
+    {atur && (() => { const liburArr = (atur.libur.match(/\d{4}-\d{2}-\d{2}/g) || []).sort(), sama = Number(atur.leadHari) === r.atur.leadHari && Number(atur.targetHari) === r.atur.targetHari
+      && Number(atur.peringatanHari) === (r.atur.peringatanHari || 5) && liburArr.join(',') === (r.atur.libur || []).join(',');
+      return (<div className="card"><h2>Pengaturan pengingat</h2>
+      <div className="form-grid">
+        <div className="field"><label>Lama proses pengajuan sampai dana masuk (hari kerja)</label><input inputMode="numeric" value={atur.leadHari} onChange={e => setAtur({ ...atur, leadHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
+        <div className="field"><label>Sekali refill cukup untuk (hari, setelah dana masuk)</label><input inputMode="numeric" value={atur.targetHari} onChange={e => setAtur({ ...atur, targetHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
+        <div className="field"><label>Mulai diingatkan (hari kerja sebelum batas ajukan)</label><input inputMode="numeric" value={atur.peringatanHari} onChange={e => setAtur({ ...atur, peringatanHari: e.target.value.replace(/[^0-9]/g, '') })} /></div>
+      </div>
+      <div className="field"><label>Tanggal merah & cuti bersama <span className="hint">(format 2026-12-25, satu per baris — tidak dihitung sebagai hari kerja)</span></label>
+        <textarea rows={4} value={atur.libur} onChange={e => setAtur({ ...atur, libur: e.target.value })} placeholder={'2026-12-25\n2027-01-01'} />
+        <div className="hint">{liburArr.length} tanggal terbaca</div></div>
+      <button className="btn btn-primary" style={{ width: 'auto' }} disabled={sibuk || sama}
+        onClick={() => jalankan(null, 'saldo_atur', { leadHari: Number(atur.leadHari), targetHari: Number(atur.targetHari), peringatanHari: Number(atur.peringatanHari), libur: liburArr }, 'Pengaturan disimpan ✅', muat)}>Simpan</button>
+    </div>); })()}
   </>);
 }
