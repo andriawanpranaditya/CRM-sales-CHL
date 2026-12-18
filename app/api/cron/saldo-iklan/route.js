@@ -23,7 +23,7 @@ export async function GET(req) {
   const nama = a => `${a.platform === 'meta' ? 'Meta' : 'Google'} ${a.project || a.nama || a.id}`;
   const baris = [];
   for (const a of r.akun) {
-    if (a.status === 'merah' || a.status === 'kuning') baris.push(`${a.status === 'merah' ? '🔴' : '🟡'} ${nama(a)}: ${a.pesan}${a.saldo != null ? ' Saldo ' + rp(a.saldo) + '.' : ''} Saran refill ${rp(a.refill)}.`);
+    if (a.status === 'merah' || a.status === 'kuning') baris.push(`${a.status === 'merah' ? '🔴' : '🟡'} ${nama(a)}: ${a.pesan}${a.saldo != null ? ' Saldo ' + rp(a.saldo) + (a.ambang ? ' (ajukan saat ≤ ' + rp(a.ambang) + ')' : '') + '.' : ''} ${a.refill ? 'Saran refill ' + rp(a.refill) + '.' : ''}${a.olehBatas && a.naikBatas ? ' Naikkan batas belanja akun ±' + rp(a.naikBatas) + '.' : ''}`);
     else if (a.henti) baris.push(`⚠️ ${nama(a)}: iklan tidak jalan kemarin (Rp0) padahal budget aktif ${rp(a.budgetHarian)}/hari — cek saldo/pembayaran.`);
   }
   let terkirim = 0;
