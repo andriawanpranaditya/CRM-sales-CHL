@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/pengingat-sales",
       "schedule": "0 9 * * 1-6"
+    },
+    {
+      "path": "/api/cron/saldo-iklan",
+      "schedule": "30 1 * * *"
     }
   ]
 }
