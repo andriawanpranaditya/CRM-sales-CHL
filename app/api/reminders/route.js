@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { gabungPosisi } from '@/lib/posisi-bawaan';
 import { requireUser, lihatBaris } from '@/lib/auth';
 import { siapkanJanjian, perluUpdate, sekarangWIB } from '@/lib/janjian';
 import { siapkanFuWajib, riwayatFU } from '@/lib/fuwajib-db';
@@ -112,7 +113,7 @@ export async function GET() {
       WHERE t.unit IS NOT NULL AND t.unit <> ''
       ORDER BY t.id`;
     const manual = await sql`SELECT project, unit, status FROM unit_manual`;
-    const posRows = await sql`SELECT project, unit FROM unit_positions`;
+    const posRows = gabungPosisi(await sql`SELECT project, unit FROM unit_positions`);
     const posSet = new Set(posRows.map(p => p.project + '|' + p.unit));
     const m = {};
     trx.forEach(t => {
