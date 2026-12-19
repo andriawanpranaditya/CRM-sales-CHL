@@ -3,6 +3,7 @@ import { requireUser, bolehProyek, pesanProyek } from '@/lib/auth';
 import { denganLog } from '@/lib/log';
 import { bolehDigital } from '@/lib/digital-akses';
 import { statusUnit } from '@/lib/stok';
+import { gabungPosisi } from '@/lib/posisi-bawaan';
 import { gabungJenis, gabungHold, kunciUnit, LABEL_JENIS } from '@/lib/jenis-unit';
 
 const bacaHold = async sql => { try { const r = await sql`SELECT items FROM settings WHERE key = 'unit_hold'`; return (r[0] && r[0].items && typeof r[0].items === 'object') ? r[0].items : {}; } catch { return {}; } };
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const { user, err } = await requireUser(); if (err) return err;
   const sql = db();
-  const positions = await sql`SELECT project, unit, x, y FROM unit_positions`;
+  const positions = gabungPosisi(await sql`SELECT project, unit, x, y FROM unit_positions`); // + titik bawaan untuk unit yang belum ditempel
   const manual = await sql`SELECT project, unit, status, nama, sales, nilai FROM unit_manual`;
   const status = await statusUnit(sql, manual);
   // Akun per project: hanya peta & status unit project yang diizinkan
