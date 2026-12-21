@@ -334,8 +334,8 @@ Lead sudah dikabari bahwa ${salesName || 'Anda'} akan menghubungi dari nomor ini
   async function kirimL2S() {
     if (!l2s.lead_code) return toast('Pilih ID Lead dulu');
     if (!l2s.sales) return toast('Pilih Sales tujuan dulu');
-    if (!(l2s.konteks || '').trim()) return toast('Isi dulu apa yang ditanyakan lead — sales butuh konteks untuk melanjutkan chat');
     const lObj = leads.find(x => x.lead_code === l2s.lead_code);
+    if (String(lObj?.wa || '').replace(/\D/g, '').length < 9) return toast('Isi No. WhatsApp konsumen dulu sebelum lead dioper ke sales');
     const sObj = salesWA.find(x => x.name === l2s.sales);
     if (!sObj || !sObj.wa) return toast('Sales ini belum punya No. WA — minta manager mengisinya di menu Pengguna');
     const konteksSaja = !!(lObj?.sales && lObj.sales === l2s.sales);
@@ -346,7 +346,7 @@ Lead sudah dikabari bahwa ${salesName || 'Anda'} akan menghubungi dari nomor ini
     setBusy(true);
     try {
       if (!konteksSaja) await apiLead('/api/leads', { method: 'PATCH', body: JSON.stringify({ id: lObj.id, sales: l2s.sales }) });
-      await api('/api/followups', { method: 'POST', body: JSON.stringify({ lead_code: l2s.lead_code, tgl: l2s.tgl, detail: (konteksSaja ? 'Konteks dari Marcom → ' : 'Leads to Sales → ') + l2s.sales + ' · Konteks: ' + l2s.konteks.trim(), wa_pesan: l2s.pesan }) });
+      await api('/api/followups', { method: 'POST', body: JSON.stringify({ lead_code: l2s.lead_code, tgl: l2s.tgl, detail: (konteksSaja ? 'Konteks dari Marcom → ' : 'Leads to Sales → ') + l2s.sales + (l2s.konteks.trim() ? ' · Konteks: ' + l2s.konteks.trim() : ''), wa_pesan: l2s.pesan }) });
       toast(konteksSaja ? 'Konteks dikirim ke ' + l2s.sales + ' — WhatsApp terbuka, tinggal kirim 📲' : 'Lead dioper ke ' + l2s.sales + ' — WhatsApp terbuka, tinggal kirim 📲');
       muatAntri();
       if (diHP) setTimeout(() => { bukaWA(sObj.wa, l2s.pesan); }, 350);
@@ -812,7 +812,7 @@ Lead sudah dikabari bahwa ${salesName || 'Anda'} akan menghubungi dari nomor ini
                 return !lp || !Array.isArray(u2.projects) || !u2.projects.length || u2.projects.includes(lp);
               }).map(u2 => <option key={u2.id} value={u2.name}>{u2.name}{u2.wa ? '' : ' (belum ada No. WA)'}</option>)}
             </select></div>
-          <div className="field" style={{ gridColumn: '1/-1' }}><label>Yang Ditanyakan / Diminati Lead <span className="req">*</span> <span className="hint">(konteks agar sales melanjutkan obrolan, bukan mulai dari awal)</span></label>
+          <div className="field" style={{ gridColumn: '1/-1' }}><label>Yang Ditanyakan / Diminati Lead <span className="hint">(opsional · konteks agar sales melanjutkan obrolan, bukan mulai dari awal)</span></label>
             <input value={l2s.konteks} onChange={e => {
               const l = leads.find(x => x.lead_code === l2s.lead_code);
               const oto = !l2s.pesan.trim() || l2s.pesan.startsWith('Halo ');
