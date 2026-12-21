@@ -11,7 +11,7 @@ import { GET as getPresentasi } from '@/app/api/presentasi/route';
 import { GET as getSettings } from '@/app/api/settings/route';
 import { GET as getStock } from '@/app/api/stock/route';
 import { susunTargetLead } from '@/lib/laporan-bulanan';
-import { ambilTargetTahunan, simpanTargetTahunan } from '@/lib/target-lead';
+import { ambilTargetTahunan, simpanTargetTahunan, simpanMixKanal, KANAL_PILIHAN } from '@/lib/target-lead';
 import { SLIDES_TARGET_LEAD, sisipSetelah, nomoriUlang, isiTargetLeadRakor } from '@/lib/rakor-target-lead';
 
 export const dynamic = 'force-dynamic';
@@ -78,7 +78,15 @@ export async function GET(req) {
         susunTargetLead(sql, { project: 'PERMAI INDAH', tahunLaporan: thT, targetUnit: Number(V['tg.basePm']) || null }),
       ]);
       isiTargetLeadRakor(V, tlB, tlP);
-      targetInfo = { tahun: thT, bio: Number(V['tg.baseBio']) || 0, pm: Number(V['tg.basePm']) || 0, manual: { bio: tSimpan['BIO DISTRICT'] != null, pm: tSimpan['PERMAI INDAH'] != null } };
+      // Data editor 📊 Mix kanal: per kanal lead & biaya per lead tahun dasar, rencana otomatis, dan mix tersimpan (semua per bulan)
+      const infoMix = T => { const k = T?.kanal; if (!T?.cukup || !k) return null;
+        const nama = [...new Set([...k.baris.map(b => b.kanal), ...KANAL_PILIHAN])];
+        return { aktif: !!k.mix, butuh: k.butuhMkt / 12, oto: k.mix ? { lead: k.otomatis.lead / 12, biaya: k.otomatis.biaya / 12 } : { lead: k.total.lead / 12, biaya: k.total.biaya / 12 },
+          kanal: nama.map(n => { const b = k.baris.find(x => x.kanal === n);
+            return { kanal: n, lead0: b?.dasar?.lead || 0, rv: b?.rv ?? null, cpl0: (k.mix ? b?.cplDasar : b?.cpl) ?? null,
+              oto: (k.mix ? b?.oto?.lead : b?.lead) / 12 || 0, lead: k.mix ? (b?.lead || 0) / 12 : null, cpl: k.mix && b?.cplRencana ? b.cpl : null }; }) }; };
+      targetInfo = { tahun: thT, bio: Number(V['tg.baseBio']) || 0, pm: Number(V['tg.basePm']) || 0, manual: { bio: tSimpan['BIO DISTRICT'] != null, pm: tSimpan['PERMAI INDAH'] != null },
+        mix: { 'BIO DISTRICT': infoMix(tlB), 'PERMAI INDAH': infoMix(tlP) } };
     } catch (e) { console.error('rakor target lead', e); }
   } catch (e) {
     console.error('presentasi rakor', e);
@@ -107,6 +115,11 @@ export async function POST(req) {
     if (unit != null && (!Number.isFinite(unit) || unit < 0)) return Response.json({ error: 'Target unit tidak valid' }, { status: 400 });
     const semua = await simpanTargetTahunan(db(), b.tahun, b.project, unit);
     return Response.json({ ok: true, target: semua });
+  }
+  // 📊 Mix kanal: lead per bulan & biaya per lead rencana per kanal — mix kosong / null = kembali ke pola kanal tahun dasar
+  if (b.aksi === 'mix' && /^\d{4}$/.test(String(b.tahun || '')) && ['BIO DISTRICT', 'PERMAI INDAH'].includes(b.project)) {
+    const semua = await simpanMixKanal(db(), b.tahun, b.project, b.mix || null);
+    return Response.json({ ok: true, mix: semua });
   }
   if (!ISI[b.f]) return Response.json({ error: 'Materi tidak ditemukan' }, { status: 404 });
   const sql = db();
