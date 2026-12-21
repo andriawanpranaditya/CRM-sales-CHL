@@ -808,7 +808,7 @@ function hpCek(x){
 }
 /* ---------- daftar hanya saat dibutuhkan ---------- */
 const ALASAN = {
-  buy: ['Ajukan booking', 'Daftar singkat supaya pengajuan Anda tercatat dan sales kami bisa menyiapkan langkah berikutnya.'],
+  buy: ['Hubungi Tim Bio', 'Daftar singkat supaya permintaan Anda tercatat dan tim kami bisa menyiapkan langkah berikutnya.'],
   ask: ['Konsultasi dengan sales', 'Daftar singkat supaya sales kami bisa menyiapkan simulasi yang pas untuk Anda.'],
   visit: ['Jadwalkan kunjungan', 'Daftar singkat supaya jadwal kunjungan atau video call Anda tercatat dan dikonfirmasi sales.'],
   orders: ['Pengajuan saya', 'Masuk dengan nomor WhatsApp Anda untuk melihat pengajuan booking Anda.'],
@@ -851,7 +851,7 @@ function bbarSegar(){
   bb.hidden = !show; document.body.classList.toggle('has-bbar', show);
   if (!show) return;
   if (p){ const c = simCalc(p);
-    bb.innerHTML = `<div class="bb-t"><span>${esc(SKEMA[c.k].lbl)}</span><b class="num">${c.k === 'keras' ? rpShort(c.H) : rpShort(c.c.per) + '/bln'}</b></div><button type="button" data-bb="ask">Tanya</button><button type="button" class="go" data-bb="buy">Ajukan</button>`; }
+    bb.innerHTML = `<div class="bb-t"><span>${esc(SKEMA[c.k].lbl)}</span><b class="num">${c.k === 'keras' ? rpShort(c.H) : rpShort(c.c.per) + '/bln'}</b></div><button type="button" data-bb="ask">Tanya</button><button type="button" class="go" data-bb="buy">Hubungi Tim</button>`; }
   else { const m = Math.min(...PRODUCTS.map(x => annuity(x.price - CONFIG.utjIA, CONFIG.rate, 25)));
     bb.innerHTML = `<div class="bb-t"><span>KPR tanpa DP mulai</span><b class="num">${rpShort(m)}/bln</b></div><button type="button" data-bb="ask">Tanya</button><button type="button" class="go" data-bb="budget">Hitung budget</button>`; }
 }
@@ -1643,7 +1643,7 @@ function ctaHTML(p){
   if (!selOf(p).unit) return `<div class="statusline end">Belum ada unit tersedia untuk tipe ini.</div>
     <button type="button" class="cta alt" data-act="ask">Tanya unit berikutnya</button>`;
   const k = kontakChat();
-  return `<button type="button" class="cta wa" data-act="buy">Ajukan booking via WhatsApp</button>
+  return `<button type="button" class="cta wa" data-act="buy">Hubungi Tim Bio via WhatsApp</button>
     <p class="terms" style="margin-top:10px">Dikirim ke ${k.nama === 'Bio District' ? 'WhatsApp resmi Bio District' : 'sales Anda, ' + esc(k.nama)} beserta simulasinya. Unit terkunci setelah UTJ ${rpShort(simCalc(p).c.utj)} diterima.</p>`;
 }
 // Harga di halaman tipe: harga jual unit pilihan + harga jual all in
@@ -1758,7 +1758,7 @@ function teksAjukan(p, c){
 }
 function openOrder(p){
   const c = simCalc(p), k = kontakChat(), teks = teksAjukan(p, c);
-  dlgBody.innerHTML = `<h2>Ajukan booking ${p.name}</h2>
+  dlgBody.innerHTML = `<h2>Hubungi Tim Bio · ${p.name}</h2>
     <dl class="sum num"><dt>Unit</dt><dd>${esc(c.s.unit)}</dd>
       <dt>Harga ${c.allin ? 'jual all in' : 'jual'}</dt><dd>${rp(c.H)}</dd>
       <dt>Cara bayar</dt><dd>${SKEMA[c.k].no} · ${SKEMA[c.k].lbl}</dd>
@@ -1769,7 +1769,7 @@ function openOrder(p){
       <dt>Atas nama</dt><dd>${esc(state.user.nama)} · ${esc(state.user.hp)}</dd></dl>
     <p style="margin:0;font-size:14px">Pengajuan ini dikirim lewat WhatsApp ke ${k.nama === 'Bio District' ? 'nomor resmi Bio District' : '<b>' + esc(k.nama) + '</b>'} (+${esc(k.wa)}) dan tercatat di tim kami. Unit belum terkunci sampai UTJ diterima. ${HADIAH_SERAH}</p>
     <div class="err" id="oErr" role="alert"></div>
-    <a class="cta wa" style="margin-top:0" href="${chatLink(teks)}" target="_blank" rel="noopener" id="oKirim">Kirim pengajuan ke WhatsApp</a>
+    <a class="cta wa" style="margin-top:0" href="${chatLink(teks)}" target="_blank" rel="noopener" id="oKirim">Hubungi Tim Bio via WhatsApp</a>
     <button type="button" class="ghost" data-close>Batal</button>`;
   dlg.showModal();
   $('#oKirim').addEventListener('click', () => {   // WhatsApp dibuka langsung; pencatatan ke CRM berjalan di belakang
@@ -1845,7 +1845,7 @@ function showOrders(){
       const st = o.status || 'diajukan';
       return `<div class="order"><b>${esc(o.unit || '')}</b> · Bio District ${esc(o.product)}<br><span class="spec num">${rp(o.price)} · ${esc(o.bayar || '')}${o.gift ? ' · hadiah ' + esc(o.gift) : ''}</span><br><span class="st st-${st}">${STATUS[st] || st}</span> <span class="spec">${o.code}</span>${st === 'batal' && o.alasan ? `<br><span class="spec">${esc(o.alasan)}</span>` : ''}</div>`;
     }).join('')
-    : `<p style="margin:0;color:var(--muted)">Belum ada pengajuan. Pilih tipe rumah, tentukan unit dan cara bayarnya, lalu tekan Ajukan booking via WhatsApp.</p>`) +
+    : `<p style="margin:0;color:var(--muted)">Belum ada pengajuan. Pilih tipe rumah, tentukan unit dan cara bayarnya, lalu tekan Hubungi Tim Bio via WhatsApp.</p>`) +
     `<button type="button" class="ghost" data-close>Tutup</button>`;
   if (!dlg.open) dlg.showModal();
 }
