@@ -67,6 +67,19 @@ export default function PresentasiRakorPage() {
       if (ubah) { toast('Target tersimpan — menghitung ulang…'); setMuat(x => x + 1); }
     } catch (e) { toast(e.message); }
   }
+  // 📊 Mix kanal: target lead per bulan & biaya per lead rencana tiap kanal marketing (per project) — budget Rakor & Report Marketing ikut dari sini
+  const [mixBuka, setMixBuka] = useState(null); // { project, baris: [{ kanal, lead0, rv, cpl0, oto, lead, cpl }] }
+  function bukaMix(project) {
+    const M = data?.target?.mix?.[project]; if (!M) { toast('Data kanal belum tersedia'); return; }
+    setMixBuka({ project, info: M, baris: M.kanal.map(k => ({ ...k, lead: k.lead != null ? String(Math.round(k.lead * 10) / 10) : (M.aktif ? '' : String(Math.round(k.oto))), cpl: k.cpl != null ? String(Math.round(k.cpl)) : '' })) });
+  }
+  async function simpanMix(kosong) {
+    const M = mixBuka; if (!M) return;
+    const mix = kosong ? null : Object.fromEntries(M.baris.filter(b => Number(b.lead) > 0 || b.cpl !== '').map(b => [b.kanal, { lead: Number(b.lead) || 0, cpl: b.cpl === '' ? null : Number(b.cpl) }]));
+    try { await api('/api/materi-rapat', { method: 'POST', body: JSON.stringify({ aksi: 'mix', f, tahun: data.target.tahun, project: M.project, mix }) });
+      setMixBuka(null); toast(kosong ? 'Kembali ke pola kanal otomatis — menghitung ulang…' : 'Mix kanal tersimpan — menghitung ulang…'); setMuat(x => x + 1);
+    } catch (e) { toast(e.message); }
+  }
   const panggung = useRef(null);
   const materi = MATERI.find(x => x.id === f) || MATERI[0];
 
@@ -152,6 +165,7 @@ export default function PresentasiRakorPage() {
           <option value="bio">🎨 Gaya: Bio Premier</option><option value="standar">🎨 Gaya: Standar</option></select>
         <button className="sort-btn" disabled={!data} onClick={() => setMuat(x => x + 1)}>↻ Perbarui angka</button>
         <button className="sort-btn" disabled={!data?.target} onClick={aturTarget} title="Target penjualan tahun depan per project — dasar hitung target lead Rakor & target bulanan Report Marketing">🎯 Target {data?.target ? `${data.target.tahun}: Bio ${data.target.bio} · Permai ${data.target.pm}` : ''}</button>
+        <button className="sort-btn" disabled={!data?.target?.mix} onClick={() => bukaMix('BIO DISTRICT')} title="Target lead per kanal marketing & biaya per lead — budget per kanal di Rakor dan Report Marketing dihitung dari sini">📊 Mix kanal</button>
         <button className={'sort-btn' + (edit ? ' on' : '')} disabled={!slides.length} onClick={() => setEdit(x => !x)} style={edit ? { background: '#C99C4F', color: '#10251E', borderColor: '#C99C4F', fontWeight: 700 } : undefined}>{edit ? '✓ Selesai edit' : '✎ Edit kalimat'}</button>
         {materi?.demo && <a className="sort-btn" href={materi.demo.href} target="_blank" rel="noopener">🏡 {materi.demo.label}</a>}
         <button className="sort-btn" disabled={!terlihat.length || !!pdfJalan} onClick={unduhPdf}>{pdfJalan ? '⏳ ' + pdfJalan : '⬇ Unduh PDF'}</button>
@@ -175,6 +189,26 @@ export default function PresentasiRakorPage() {
       </div></div>}
     {cetak && <div className="rk-cetak">{terlihat.map(x => <Slide key={x.id} s={x} diam teks={data?.teks} tema={tema} />)}</div>}
     {pilih && <PanelUbah key={pilih.el ? 'p' : ''} pilih={pilih} teks={data?.teks} simpan={simpanTeks} tutup={() => setPilih(null)} />}
+    {mixBuka && (() => { const M = mixBuka, I = M.info, rp = n => 'Rp' + (n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : Math.round(n / 1e3).toLocaleString('id-ID') + ' rb');
+      const tot = M.baris.reduce((a, b) => { const l = Number(b.lead) || 0, c = b.cpl !== '' ? Number(b.cpl) || 0 : b.cpl0 || 0; return { lead: a.lead + l, biaya: a.biaya + l * c, vis: a.vis + l * (b.rv || 0) }; }, { lead: 0, biaya: 0, vis: 0 });
+      const ubahB = (i, k, v) => setMixBuka(x => ({ ...x, baris: x.baris.map((b, j) => j === i ? { ...b, [k]: v.replace(/[^\d.,]/g, '').replace(',', '.') } : b) }));
+      const nm = { 'BIO DISTRICT': 'Bio District', 'PERMAI INDAH': 'Permai Indah' };
+      return <div className="pz-modal" onClick={() => setMixBuka(null)}><div className="card" style={{ width: 'min(860px,100%)', maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}><h3 style={{ margin: 0, marginRight: 'auto' }}>📊 Mix kanal {data.target.tahun}</h3>
+          {Object.keys(nm).map(p => <button key={p} className={'sort-btn' + (M.project === p ? ' on' : '')} onClick={() => bukaMix(p)}>{nm[p]}</button>)}</div>
+        <div className="hint" style={{ marginBottom: 8 }}>Isi target lead per bulan tiap kanal. Biaya per lead kosong = pakai biaya per lead 2026. Visitor dihitung dari tingkat kunjungan kanal 2026. {I.aktif ? 'Mix ini sedang dipakai.' : 'Belum diatur — angka awal = pola kanal otomatis.'}</div>
+        <table className="table" style={{ width: '100%', fontSize: 14 }}><thead><tr><th>Kanal</th><th className="num">Lead 2026</th><th className="num">Datang</th><th className="num">Biaya/lead 2026</th><th className="num">Otomatis/bln</th><th className="num">Lead/bln</th><th className="num">Biaya/lead rencana</th><th className="num">Budget/bln</th></tr></thead>
+          <tbody>{M.baris.map((b, i) => { const l = Number(b.lead) || 0, c = b.cpl !== '' ? Number(b.cpl) || 0 : b.cpl0 || 0;
+            return <tr key={b.kanal}><td>{b.kanal}</td><td className="num">{b.lead0 || '—'}</td><td className="num">{b.rv != null ? Math.round(b.rv * 100) + '%' : '—'}</td><td className="num">{b.cpl0 ? rp(b.cpl0) : '—'}</td><td className="num">{b.oto ? Math.round(b.oto) : '—'}</td>
+              <td className="num"><input value={b.lead} onChange={e => ubahB(i, 'lead', e.target.value)} inputMode="decimal" style={{ width: 64, textAlign: 'right' }} /></td>
+              <td className="num"><input value={b.cpl} onChange={e => ubahB(i, 'cpl', e.target.value)} placeholder={b.cpl0 ? String(Math.round(b.cpl0)) : '0'} inputMode="numeric" style={{ width: 96, textAlign: 'right' }} /></td>
+              <td className="num">{l && c ? rp(l * c) : '—'}</td></tr>; })}</tbody>
+          <tfoot><tr><td><b>Total</b></td><td /><td /><td /><td className="num">{Math.round(I.oto.lead)}</td><td className="num"><b>{Math.round(tot.lead)}</b></td><td /><td className="num"><b>{rp(tot.biaya)}</b></td></tr></tfoot></table>
+        <div className="hint" style={{ marginTop: 8 }}>Kebutuhan lead marketing ±<b>{Math.round(I.butuh)}</b>/bln {tot.lead < I.butuh * 0.95 ? <span style={{ color: '#A9472F' }}>· masih kurang {Math.round(I.butuh - tot.lead)}</span> : <span style={{ color: '#1E6B47' }}>· terpenuhi</span>} · perkiraan visitor {tot.vis.toLocaleString('id-ID', { maximumFractionDigits: 1 })}/bln · pola otomatis {rp(I.oto.biaya)}/bln{I.oto.biaya ? ` · ${tot.biaya <= I.oto.biaya ? 'hemat' : 'lebih mahal'} ${Math.abs(Math.round((1 - tot.biaya / I.oto.biaya) * 100))}%` : ''}</div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
+          {I.aktif && <button className="sort-btn" style={{ marginRight: 'auto' }} onClick={() => simpanMix(true)}>↺ Kembali ke pola otomatis</button>}
+          <button className="sort-btn" onClick={() => setMixBuka(null)}>Batal</button>
+          <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => simpanMix(false)}>Simpan {nm[M.project]}</button></div></div></div>; })()}
     {sunting && <div className="pz-modal" onClick={() => setSunting(null)}><div className="card" onClick={e => e.stopPropagation()}>
       <h3 style={{ marginTop: 0 }}>{sunting.catatan ? 'Ubah catatan pembicara' : sunting.dihapus ? 'Kalimat ini sedang dihapus' : 'Ubah kalimat'}</h3>
       <textarea autoFocus rows={sunting.catatan ? 8 : 5} value={sunting.isi} onChange={e => setSunting(x => ({ ...x, isi: e.target.value }))} />
