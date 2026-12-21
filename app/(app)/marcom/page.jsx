@@ -391,7 +391,7 @@ export default function MarcomPage() {
       const metaChat = Object.entries(data.hasilPlat || {}).filter(([k]) => infoCamp(k).sumber === 'meta-api').reduce((a, [, v]) => a + (Number(v) || 0), 0);
       const leadMeta = (data.bySumber || []).filter(r => /facebook|instagram|whatsapp|meta/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
       if (metaChat - leadMeta >= 5 && leadMeta < metaChat * 0.7) R.perbaiki.push(`Iklan Meta mencatat ${metaChat} percakapan WA, tapi lead Facebook Ads/Instagram/WhatsApp yang tercatat di CRM hanya ${leadMeta} — sekitar ${metaChat - leadMeta} chat kemungkinan belum dibalas atau belum diinput. Cek WA tim marcom & sales, input semua lead yang masuk.`);
-      const klikWA = webOk ? (data.ga4 || []).reduce((a, r) => a + Number(r.key_events || 0), 0) : 0;
+      const klikWA = webOk ? (data.ga4 || []).filter(r => !/cpc|ppc|paid|\bads?\b/i.test(r.source_medium || '')).reduce((a, r) => a + Number(r.key_events || 0), 0) : 0;
       const leadWeb = (data.bySumber || []).filter(r => /website/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
       if (klikWA >= 5 && leadWeb < klikWA * 0.3) R.perbaiki.push(`Website mencatat ${klikWA} klik WA, tapi lead bersumber Website di CRM hanya ${leadWeb}. Sebagian klik bisa berulang dari orang yang sama, tapi selisih sebesar ini menandakan ada chat dari website yang belum diinput.`);
     }
@@ -458,7 +458,7 @@ export default function MarcomPage() {
     const v = (n, bagus, cukup, kecilLebihBaik) => n === null || n === undefined || isNaN(n) ? '⚪' : kecilLebihBaik ? (n <= bagus ? '🟢' : n <= cukup ? '🟡' : '🔴') : (n >= bagus ? '🟢' : n >= cukup ? '🟡' : '🔴');
     const rp0 = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
     const rows = [];
-    const add = (lapis, indikator, nilai, txt, patokan, vonis, saran) => rows.push({ lapis, indikator, nilai, txt, patokan, vonis, saran });
+    const add = (lapis, indikator, nilai, txt, patokan, vonis, saran, kurang) => rows.push({ lapis, indikator, nilai, txt, patokan, vonis, saran, kurang });
     // Jangkauan
     add('Jangkauan', 'Reach rate Reels', rrRata.reels, rrRata.reels !== null ? pct(rrRata.reels) : '—', 'bagus ≥30% · cukup ≥15% follower', v(rrRata.reels, 0.30, 0.15),
       'Perkuat hook 3 detik pertama (gerak + teks besar), pakai audio yang sedang ramai, durasi 15–30 detik, unggah di jam engagement terbaik.');
@@ -506,10 +506,15 @@ export default function MarcomPage() {
       const dalam = totU && prA ? du.filter(r => dalamUsiaPersona(String(r.kunci).replace('+', '-99').replace('-99', '+'), prA)).reduce((a, r) => a + r.nilai, 0) / totU : null;
       add('Jangkauan', 'Follower dalam usia persona', dalam, dalam !== null ? pct(dalam) : '—', 'bagus ≥50% · cukup ≥30%', v(dalam, 0.5, 0.3),
         'Audiens organik belum sesuai persona: angkat topik keluarga, KPR rumah pertama, dan rute kerja ke Jakarta; kolaborasi dengan akun lifestyle keluarga Serpong–BSD.');
-      const ret = (data.contents || []).filter(x => /reels|video/i.test(x.format || '') && Number(x.avg_watch) && parseFloat(x.durasi)).map(x => Number(x.avg_watch) / parseFloat(x.durasi));
+      const reelsP = (data.contents || []).filter(x => /reels|video/i.test(x.format || ''));
+      const ret = reelsP.filter(x => Number(x.avg_watch) && parseFloat(x.durasi)).map(x => Math.min(1, Number(x.avg_watch) / parseFloat(x.durasi)));
       const retR = ret.length ? ret.reduce((a, n) => a + n, 0) / ret.length : null;
-      add('Algoritma & engagement', 'Retensi Reels (rata-rata ditonton ÷ durasi)', retR, retR !== null ? pct(retR) : '—', 'bagus ≥50% · cukup ≥30% (isi Durasi di CRM)', v(retR, 0.5, 0.3),
-        'Penonton keluar sebelum pesan utama: taruh hal paling menarik di 3 detik pertama, potong pembuka yang lambat, tampilkan harga atau hadiah sebelum detik ke-5.');
+      const tanpaDur = reelsP.filter(x => Number(x.avg_watch) && !parseFloat(x.durasi)).length;
+      add('Algoritma & engagement', 'Retensi Reels (rata-rata ditonton ÷ durasi)', retR, retR !== null ? `${pct(retR)} (${ret.length} Reels)` : '—', 'bagus ≥50% · cukup ≥30%', v(retR, 0.5, 0.3),
+        'Penonton keluar sebelum pesan utama: taruh hal paling menarik di 3 detik pertama, potong pembuka yang lambat, tampilkan harga atau hadiah sebelum detik ke-5.',
+        !reelsP.length ? 'Belum ada Reels di periode ini.'
+          : tanpaDur ? `${tanpaDur} Reels belum ada durasinya — terisi otomatis di tarikan Instagram berikutnya (atau isi Durasi lewat Edit konten).`
+          : 'Rata-rata waktu tonton Reels belum tersedia dari Instagram.');
     }
     // Targeting iklan terhadap persona (Fase 2)
     {
@@ -535,11 +540,13 @@ export default function MarcomPage() {
     const rMeta = metaChat ? leadMeta / metaChat : null;
     add('Niat beli', 'Chat iklan Meta yang tercatat jadi lead', rMeta === null ? null : Math.min(1, rMeta), metaChat ? `${pct(Math.min(1, rMeta))} (${leadMeta} dari ${metaChat})` : '—', 'bagus ≥70% · cukup ≥40%', metaChat < 10 ? '⚪' : v(rMeta, 0.7, 0.4),
       'Arahkan iklan Click-to-WhatsApp ke nomor official yang tersambung Inbox WhatsApp: chat otomatis menjadi lead dan campaign-nya terisi dari data iklan Meta. Chat yang masuk ke nomor pribadi sales tetap diinput hari itu juga.');
-    const klikWA = (data.ga4 || []).reduce((t, r) => t + Number(r.key_events || 0), 0);
+    // Hanya trafik website non-iklan: klik WA dari iklan Google (google / cpc) dihitung di indikator Google Ads
+    const klikWA = (data.ga4 || []).filter(r => !/cpc|ppc|paid|\bads?\b/i.test(r.source_medium || '')).reduce((t, r) => t + Number(r.key_events || 0), 0);
     const leadWeb = (data.bySumber || []).filter(r => /website/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
     const rWeb = klikWA ? Math.min(1, leadWeb / klikWA) : null;
     add('Niat beli', 'Klik WA website yang tercatat jadi lead', rWeb, klikWA ? `${pct(rWeb)} (${leadWeb} dari ${klikWA})` : '—', 'bagus ≥70% · cukup ≥40%', klikWA < 10 ? '⚪' : v(rWeb, 0.7, 0.4),
-      'Tombol WA di halaman website organik memakai kode campaign "Website" (buat sekali di Daftar Campaign, platform Website) dan mengarah ke nomor official — lead terbentuk otomatis lewat Inbox WhatsApp dengan sumber Website. Klik WA dari halaman iklan Google dihitung di indikator Google Ads.');
+      'Tombol WA di halaman website organik memakai kode campaign "Website" (buat sekali di Daftar Campaign, platform Website) dan mengarah ke nomor official — lead terbentuk otomatis lewat Inbox WhatsApp dengan sumber Website. Klik WA dari halaman iklan Google dihitung di indikator Google Ads.',
+      `Baru ${klikWA} klik WA dari website non-iklan di periode ini (minimal 10 untuk dinilai) — pilih periode yang lebih panjang.`);
     // Kualitas lead (persona)
     const ft = data.fit?.total || { n: 0 };
     const dinilai = ft.n - (ft.kurang || 0);
@@ -1255,7 +1262,7 @@ export default function MarcomPage() {
                   <td className="num" data-label="Hasil"><b style={{ color: warna[r.vonis] }}>{r.txt}</b></td>
                   <td data-label="Patokan" className="hint">{r.patokan}</td>
                   <td data-label="Vonis" style={{ fontSize: 18 }}>{r.vonis}</td>
-                  <td data-label="Saran" className="hint">{r.vonis === '🟢' ? 'Pertahankan.' : r.vonis === '⚪' ? 'Data belum cukup untuk dinilai.' : r.saran}</td>
+                  <td data-label="Saran" className="hint">{r.vonis === '🟢' ? 'Pertahankan.' : r.vonis === '⚪' ? (r.kurang || 'Data belum cukup untuk dinilai.') : r.saran}</td>
                 </tr>))}</tbody>
             </table></div>
           </div>
