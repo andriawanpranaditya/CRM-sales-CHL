@@ -1137,7 +1137,7 @@ document.addEventListener('click', e => {
 });
 /* ---------- musik latar ---------- */
 const MUSIK = {el: null, mau: () => store.get('bio_musik', 'on') !== 'off', jalan: false, video: 0, fadeT: null};
-function musikEl(){ if (!MUSIK.el){ const a = new Audio('/flashsale/assets/bio-musik.m4a'); a.loop = true; a.preload = 'none'; a.volume = 0; MUSIK.el = a; } return MUSIK.el; }
+function musikEl(){ if (!MUSIK.el){ const a = new Audio('/flashsale/assets/bio-musik-2.m4a'); a.loop = true; a.preload = 'none'; a.volume = 0; MUSIK.el = a; } return MUSIK.el; }
 function musikVol(target, ms, lalu){
   const a = musikEl(), awal = a.volume, t0 = performance.now(); clearInterval(MUSIK.fadeT);
   MUSIK.fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, awal + (target - awal) * k)); if (k >= 1){ clearInterval(MUSIK.fadeT); if (lalu) lalu(); } }, 50);
