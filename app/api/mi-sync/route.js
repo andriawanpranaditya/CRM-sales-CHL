@@ -371,6 +371,41 @@ async function tarikDemografi(sql, igId) {
   return rows.length;
 }
 
+// Durasi video (detik) dari atom 'mvhd' berkas MP4 — cukup baca potongan awal (atau akhir bila moov di belakang), bukan seluruh video.
+function bacaMvhd(buf) {
+  for (let i = 4; i + 32 < buf.length; i++) {
+    if (buf[i] === 0x6d && buf[i + 1] === 0x76 && buf[i + 2] === 0x68 && buf[i + 3] === 0x64) { // 'mvhd'
+      const dv = new DataView(buf.buffer, buf.byteOffset + i);
+      const ver = dv.getUint8(4);
+      const ts = ver === 1 ? dv.getUint32(24) : dv.getUint32(16);
+      const dur = ver === 1 ? dv.getUint32(28) * 4294967296 + dv.getUint32(32) : dv.getUint32(20);
+      if (ts > 0 && dur > 0) return dur / ts;
+    }
+  }
+  return null;
+}
+async function durasiVideo(url) {
+  const ambil = async range => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    try {
+      const r = await fetch(url, { headers: { Range: range }, signal: c.signal }); if (!r.ok || !r.body) return null;
+      if (r.status === 200 && range.startsWith('bytes=-')) { c.abort(); return null; } // server mengabaikan Range: jangan unduh seluruh video
+      // Baca maksimal 256 KB walau server mengirim seluruh berkas
+      const rd = r.body.getReader(), bag = []; let n = 0;
+      while (n < 262144) { const { done, value } = await rd.read(); if (done) break; bag.push(value); n += value.length; }
+      try { rd.cancel(); } catch {}
+      const out = new Uint8Array(n); let o = 0; for (const b of bag) { out.set(b, o); o += b.length; }
+      return out;
+    }
+    finally { clearTimeout(t); }
+  };
+  const awal = await ambil('bytes=0-262143');
+  const d = awal && bacaMvhd(awal);
+  if (d) return d;
+  const akhir = await ambil('bytes=-262144');
+  return akhir ? bacaMvhd(akhir) : null;
+}
+
 async function tarikInstagram(sql, opsi = {}) {
   if (!process.env.META_TOKEN) return { sumber: 'Instagram', status: 'dilewati', baris: 0, pesan: 'META_TOKEN belum diisi' };
   const t0 = Date.now();
@@ -386,7 +421,7 @@ async function tarikInstagram(sql, opsi = {}) {
   const MULAI = process.env.MI_ANALISA_MULAI || '2026-09-01';
   const batas = new Date(MULAI + 'T00:00:00+07:00').getTime();
   const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-  const FIELDS = 'id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count';
+  const FIELDS = 'id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count,media_url';
 
   // Tabel pendukung (aman diulang) — dijalankan paralel
   await Promise.all([
@@ -420,7 +455,7 @@ async function tarikInstagram(sql, opsi = {}) {
   const [follower, nDemo, media] = await Promise.all([tugasFollower, tugasDemo, tugasMedia]);
 
   // Cocokkan postingan dengan konten yang sudah ada (1: via link; 2: tanggal & format sama, link kosong, kandidat tunggal)
-  const ada = await sql`SELECT id, tgl, format, link FROM mi_contents WHERE platform = 'Instagram'`;
+  const ada = await sql`SELECT id, tgl, format, link, durasi FROM mi_contents WHERE platform = 'Instagram'`;
   const info = media.map(x => {
     const wib = new Date(new Date(x.timestamp).getTime() + 7 * 3600000);
     const format = FORMAT_IG[x.media_product_type === 'REELS' ? 'REELS' : x.media_type] || 'Lainnya';
@@ -435,7 +470,7 @@ async function tarikInstagram(sql, opsi = {}) {
       const kand = ada.filter(c => !kodeIG(c.link) && (c.tgl instanceof Date ? c.tgl.toISOString() : String(c.tgl)).slice(0, 10) === m.tgl && c.format === m.format);
       if (kand.length === 1) row = kand[0];
     }
-    if (row) { m.cid = row.id; row.link = m.x.permalink; upd.push(m); }
+    if (row) { m.cid = row.id; m.durasi = row.durasi; row.link = m.x.permalink; upd.push(m); }
     else baruList.push(m);
   }
   if (upd.length) await sql`UPDATE mi_contents c SET tgl = u.tgl, jam = u.jam, format = u.format, link = u.link,
@@ -494,13 +529,26 @@ async function tarikInstagram(sql, opsi = {}) {
         share_n = EXCLUDED.share_n, save_n = EXCLUDED.save_n, view3 = EXCLUDED.view3, klik_bio = EXCLUDED.klik_bio,
         avg_watch = COALESCE(EXCLUDED.avg_watch, mi_content_metrics.avg_watch)`;
   }
+  // Durasi Reels otomatis (dibaca dari berkas videonya) — dipakai indikator Retensi Reels (rata-rata ditonton ÷ durasi).
+  // Hanya Reels yang durasinya masih kosong; durasi yang diisi manual tidak ditimpa.
+  let nDurasi = 0;
+  const tanpaDurasi = semua.filter(m => m.x.media_product_type === 'REELS' && m.x.media_url && !parseFloat(m.durasi || '')).slice(0, 12);
+  if (tanpaDurasi.length && sisaMs() > 6000) {
+    const hasil = await Promise.all(tanpaDurasi.map(async m => [m, sisaMs() > 4000 ? await durasiVideo(m.x.media_url).catch(() => null) : null]));
+    const ok = hasil.filter(([, d]) => d && d > 0 && d < 3600);
+    if (ok.length) {
+      await sql`UPDATE mi_contents c SET durasi = u.d FROM unnest(${ok.map(([m]) => m.cid)}::int[], ${ok.map(([, d]) => Math.round(d) + ' dtk')}::text[]) AS u(id, d)
+        WHERE c.id = u.id AND COALESCE(c.durasi, '') = ''`;
+      nDurasi = ok.length;
+    }
+  }
   const detik = Math.round((Date.now() - t0) / 100) / 10;
   const nIns = targets.length - tertunda.length;
   return {
     sumber: 'Instagram', status: tertunda.length ? 'sebagian' : 'sukses', baris: tulis.length, sisa: tertunda.length,
     pesan: `${media.length} postingan sejak ${MULAI} · insights ${nIns} · ${upd.length} dicocokkan · ${baruList.length} konten baru`
       + (follower ? ` · ${follower.toLocaleString('id-ID')} follower` : '') + (nDemo ? ` · demografi ${nDemo} baris` : '')
-      + (tertunda.length ? ` · ${tertunda.length} postingan menunggu tarikan lanjutan` : '') + ` · ${detik} dtk`,
+      + (nDurasi ? ` · durasi ${nDurasi} Reels` : '') + (tertunda.length ? ` · ${tertunda.length} postingan menunggu tarikan lanjutan` : '') + ` · ${detik} dtk`,
   };
 }
 
