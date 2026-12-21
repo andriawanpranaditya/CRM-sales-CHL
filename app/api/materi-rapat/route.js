@@ -24,6 +24,8 @@ export const maxDuration = 60;
 // POST { aksi:'teks', f, k, teks }           -> simpan kalimat yang diedit (teks kosong/null = kembali ke teks otomatis)
 const ISI = { 'raker-2026': RAKOR_2026 };
 const hariIniWIB = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+// Data Rakor dihitung live sampai tanggal ini, lalu dibekukan (angka tidak bergerak lagi setelah tahun berganti)
+const BATAS_DATA = { 'raker-2026': '2026-12-31' };
 async function ambil(sql, key, cadangan) {
   const r = await sql`SELECT items FROM settings WHERE key = ${key}`.catch(() => []);
   return r[0]?.items ?? cadangan;
@@ -53,15 +55,16 @@ export async function GET(req) {
   const f = new URL(req.url).searchParams.get('f') || '';
   const m = cariMateri(f), isi = ISI[f];
   if (!m || !isi) return Response.json({ error: 'Materi tidak ditemukan' }, { status: 404 });
-  const sql = db(), hari = hariIniWIB(), asal = new URL(req.url).origin, th = hari.slice(0, 4);
+  const hari0 = hariIniWIB(), hari = BATAS_DATA[f] && hari0 > BATAS_DATA[f] ? BATAS_DATA[f] : hari0;
+  const sql = db(), asal = new URL(req.url).origin, th = hari.slice(0, 4);
   const u = p => new Request(asal + p, { headers: req.headers });
   let V, targetInfo = null;
   try {
     const [lpBio, lpPm, prBio, prPm, st, sk] = await Promise.all([
       json(getLaporan(u(`/api/laporan-penjualan?project=${encodeURIComponent('BIO DISTRICT')}&d1=2000-01-01&d2=${hari}`))),
       json(getLaporan(u(`/api/laporan-penjualan?project=${encodeURIComponent('PERMAI INDAH')}&d1=2000-01-01&d2=${hari}`))),
-      json(getPresentasi(u(`/api/presentasi?project=${encodeURIComponent('BIO DISTRICT')}&dari=${th}-01-01`))),
-      json(getPresentasi(u(`/api/presentasi?project=${encodeURIComponent('PERMAI INDAH')}&dari=${th}-01-01`))),
+      json(getPresentasi(u(`/api/presentasi?project=${encodeURIComponent('BIO DISTRICT')}&dari=${th}-01-01&sampai=${hari}`))),
+      json(getPresentasi(u(`/api/presentasi?project=${encodeURIComponent('PERMAI INDAH')}&dari=${th}-01-01&sampai=${hari}`))),
       json(getSettings()), json(getStock()).catch(() => ({})),
     ]);
     // Target tahun depan: yang diatur manual (Laporan Bulanan · 🎯 Target) dipakai di slide target & target lead
