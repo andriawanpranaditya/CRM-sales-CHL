@@ -311,9 +311,9 @@ function slideProyek(P, dari, sampai = hariIni()) {
   const rvKat = {}; batalRv.forEach(r => { const k = kategoriBatal(r.alasan_batal); rvKat[k] = (rvKat[k] || 0) + 1; });
   const rvTop = Object.entries(rvKat).sort((a, b) => b[1] - a[1])[0];
   const jarakRv = batalRv.map(r => selisih(r.tgl_batal, r.tgl_reserved)).filter(x => x >= 0);
-  const judulBatal = adaAlasan >= 0.5 && kemampuan / Math.max(1, batalBk.length) >= 0.5 ? `${persen(kemampuan, batalBk.length)}% pembatalan setelah Booking terkait kemampuan bayar: KPR ditolak atau masalah finansial`
-    : nTop / Math.max(1, batalBk.length) >= 0.4 ? `${nTop} dari ${batalBk.length} pembatalan berasal dari kontrak ${namaBln(blnTop)} — hanya ${bertahanBlnTop} dari ${kontrakBlnTop} kontrak bulan itu yang bertahan`
-      : `${batalBk.length} kontrak batal setelah Booking; median ${med} hari dari Booking ke pembatalan`;
+  const judulBatal = adaAlasan >= 0.5 && kemampuan / Math.max(1, batalBk.length) >= 0.5 ? `${persen(kemampuan, batalBk.length)}% pembatalan setelah Booking berkaitan dengan kemampuan bayar: KPR ditolak atau masalah keuangan`
+    : nTop / Math.max(1, batalBk.length) >= 0.4 ? `${nTop} dari ${batalBk.length} pembatalan datang dari kontrak ${namaBln(blnTop)}; dari ${kontrakBlnTop} kontrak bulan itu, hanya ${bertahanBlnTop} yang bertahan`
+      : `${batalBk.length} kontrak batal setelah Booking, rata-rata (median) ${med} hari setelah Booking`;
   const maksK = Math.max(1, ...katList.map(x => x[1])), maksE = Math.max(1, ...ember.map(x => x[1]));
   out.push({ judul: 'Analisa pembatalan', isi: L('2 · Analisa pembatalan', 2, <>
     <h2><T k={KT("judul2")}>{judulBatal}</T></h2>
@@ -321,15 +321,15 @@ function slideProyek(P, dari, sampai = hariIni()) {
       <div className="pz-box" style={{ flex: 1.2 }}>{adaAlasan >= 0.5 ? <><b>{batalBk.length} batal setelah Booking — alasan tercatat</b>
         {katList.map(([k, v]) => <div key={k} className="pz-hb"><span>{k}</span><div style={{ width: (v / maksK * 100) + '%', background: (KAT_BATAL.find(x => x[0] === k) || [])[2] || '#C9C3B4' }} /><b>{v}</b></div>)}</>
         : <><b>Jarak Booking → batal ({batalBk.length} kontrak)</b>{ember.map(([k, v]) => <div key={k} className="pz-hb"><span>{k}</span><div style={{ width: (v / maksE * 100) + '%', background: R }} /><b>{v}</b></div>)}
-          <div className="pz-sub" style={{ fontSize: 13 }}>Alasan batal tidak tercatat di sebagian besar kontrak — pola waktu dipakai sebagai petunjuk.</div></>}
+          <div className="pz-sub" style={{ fontSize: 13 }}>Sebagian besar kontrak tidak mencatat alasan batal, jadi kami membaca polanya dari waktu pembatalan.</div></>}
         <div className="pz-sub" style={{ fontSize: 13 }}>Median {med} hari dari Booking ke pembatalan{bb.nonrefund || bb.refund ? ` · ${bb.nonrefund || 0} non-refund (dana hangus ${rpM(bb.hangus)}), ${bb.refund || 0} refund` : ''}</div></div>
       <div className="pz-col" style={{ flex: 1 }}>
         {batalRv.length > 0 && <Kartu l={`${batalRv.length} batal saat Reserved`} v={rvTop ? `${rvTop[1]} "${rvTop[0].toLowerCase()}"` : batalRv.length} vs={{ fontSize: 26 }} s={jarakRv.length ? `batal ${Math.min(...jarakRv)}–${Math.max(...jarakRv)} hari setelah Reserved` : ''} />}
         {nTop / Math.max(1, batalBk.length) >= 0.4 && <Kartu l={`Pembatalan terpusat di kontrak ${namaBln(blnTop)}`} v={`${nTop} dari ${batalBk.length}`} s={`dari ${kontrakBlnTop} kontrak bulan itu hanya ${bertahanBlnTop} yang masih berjalan`} />}
         {nPuncak > 2 && <Kartu l="Puncak pembatalan" v={`${namaBln(puncak)} · ${nPuncak}`} vs={{ fontSize: 24 }} s="bulan dengan pembatalan terbanyak" />}
         <div className="pz-ins"><T k={KT("catatan1")}>{kemampuan / Math.max(1, batalBk.length) >= 0.5 || (rvTop && /budget/i.test(rvTop[0]))
-          ? <>Pembatalan karena budget/KPR umumnya terjadi setelah konsumen mengetahui <b>hasil BI checking dan plafon KPR</b> — saringan kelayakan perlu dilakukan <b>sebelum</b> tanda jadi.</>
-          : <>Pola waktu pembatalan mengarah ke <b>hasil verifikasi bank / SLIK</b> dan syarat KPR yang tidak terpenuhi — kelayakan perlu disaring <b>sebelum</b> kontrak.</>}</T></div></div></div></>) });
+          ? <>Batal karena budget atau KPR biasanya terjadi setelah konsumen tahu <b>hasil BI checking dan plafon KPR</b>-nya. Karena itu, kelayakan perlu dicek <b>sebelum</b> tanda jadi.</>
+          : <>Dari waktunya, pembatalan banyak terjadi setelah <b>hasil verifikasi bank / SLIK</b> keluar dan syarat KPR tidak terpenuhi. Karena itu, kelayakan perlu disaring <b>sebelum</b> kontrak.</>}</T></div></div></div></>) });
 
   // 3 · Penjualan tahun ini per bulan
   const thn = rows.filter(r => tglJual(r).startsWith(tahunIni));
@@ -429,11 +429,11 @@ function slideProyek(P, dari, sampai = hariIni()) {
   if (berarti(Ld.marcomBelumOper || 0)) diam.push(<><b>{Ld.marcomBelumOper} lead Marcom masih New</b> dan belum diserahkan ke sales.</>);
   if ((Ld.alasanDrop || []).length) diam.push(<>Alasan drop terbanyak: {Ld.alasanDrop.slice(0, 3).map(([a, n]) => `${a} (${n})`).join(', ')}.</>);
   out.push({ judul: 'Lead & visitor', isi: L('5 · Lead & visitor', 5, <>
-    <h2><T k={KT("judul6")}>{Ld.masuk || 0} lead masuk {sj}; {Ld.aktif || 0} masih di-follow up{Ld.dioper ? `, ${pCold}% lead yang dioper belum menanggapi` : ''}</T></h2>
+    <h2><T k={KT("judul6")}>{Ld.masuk || 0} lead masuk {sj}; {Ld.aktif || 0} masih di-follow up{Ld.dioper ? `, tapi ${pCold}% lead yang dioper belum menanggapi` : ''}</T></h2>
     <div className="pz-k4"><Kartu l="Lead masuk" v={Ld.masuk || 0} s={`${Ld.marcom || 0} dari Marcom · ${Ld.dioper || 0} dipegang sales`} /><Kartu l="Masih di-follow up" v={Ld.aktif || 0} s={`${Ld.aktifFu7 || 0} disentuh dalam 7 hari (${pFu}%)`} />
       <Kartu cls="emas" l="Visitor" v={V.total || 0} s={`${V.walkin || 0} walk in · ${V.janji || 0} janji temu${V.agent ? ` (${V.agent} dari agent)` : ''} · ${V.tanpaJanji || 0} tanpa janji`} /><Kartu l="Lead → transaksi" v={Ld.transaksi ?? Ld.booking ?? 0} s={`Reserved/Booking · ${persen(Ld.transaksi ?? Ld.booking ?? 0, Ld.masuk)}% dari lead masuk · ${Ld.transaksiJalan ?? Ld.booking ?? 0} masih berjalan`} /></div>
     <div className="pz-row" style={{ flex: 1 }}><div className="pz-box" style={{ flex: 1.3 }}><b>Kenapa lead masuk tapi diam</b><ol className="pz-ol">{diam.map((x, i) => <li key={i}><T k={KT('diam' + i)}>{x}</T></li>)}</ol></div>
-      <div className="pz-col" style={{ flex: 1 }}><div className="pz-ins"><T k={KT("catatan2")}>{pFu >= 80 ? <>Disiplin follow up sudah baik (<b>{pFu}%</b> lead aktif disentuh dalam 7 hari). Masalahnya ada di <b>serah terima</b> dan <b>kualitas lead</b>, bukan kecepatan.</> : <><b>{100 - pFu}%</b> lead aktif tidak disentuh dalam 7 hari — jadwal follow up wajib perlu ditegakkan.</>}</T></div>
+      <div className="pz-col" style={{ flex: 1 }}><div className="pz-ins"><T k={KT("catatan2")}>{pFu >= 80 ? <>Disiplin follow up sudah baik: <b>{pFu}%</b> lead aktif disapa dalam 7 hari. Jadi masalahnya bukan kecepatan, tapi <b>serah terima</b> dan <b>kualitas lead</b>.</> : <><b>{100 - pFu}%</b> lead aktif belum disapa lagi dalam 7 hari. Jadwal follow up wajib perlu benar-benar dijalankan.</>}</T></div>
         {(() => { const KS = Ld.kualitasSumber || []; const atas = KS.slice(0, 5), sisa = KS.slice(5); const jum = (a, k) => a.reduce((x, o) => x + (o[k] ?? 0), 0);
           const trxK = o => o.trx ?? o.booking ?? 0;
           return <table className="pz-tb s xs"><thead><tr><th>Sumber lead</th><th>Lead</th><th>Warm+</th><th>Transaksi</th></tr></thead><tbody>
@@ -569,7 +569,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
         n: d.length, jalan: j.length, batal: d.length - j.length, nilai: j.reduce((a, r) => a + (Number(r.harga) || 0), 0) }; });
     const thnJalan = thn.filter(r => r.status !== 'Batal').length;
     out.splice(idxBanding, 0, { judul: 'Ringkasan penjualan', isi: L('3 · Ringkasan penjualan', '3.1', <>
-      <h2><T k={KT('ringkas.judul')}>{`Ringkasan penjualan sejak ${namaBln(mulaiJual.slice(0, 7))}: ${jalanAll.length} unit berjalan senilai ${rpM(nilaiJalan)} — ${akadAll} sudah akad, ${proses.length} proses KPR`}</T></h2>
+      <h2><T k={KT('ringkas.judul')}>{`Sejak ${namaBln(mulaiJual.slice(0, 7))}, ${jalanAll.length} unit masih berjalan senilai ${rpM(nilaiJalan)}: ${akadAll} sudah akad dan ${proses.length} dalam proses KPR`}</T></h2>
       <div className="pz-k4"><Kartu l="Total transaksi" v={rows.length} s={`sejak start penjualan ${namaBln(mulaiJual.slice(0, 7))}`} />
         <Kartu cls="emas" l="Masih berjalan" v={`${jalanAll.length} unit`} s={`${rpM(nilaiJalan)} · ${akadAll} akad · ${proses.length} proses KPR`} />
         <Kartu l="Batal" v={batalAll.length} vs={{ color: R }} s={`${persen(batalAll.length, rows.length)}% dari transaksi${nTop / Math.max(1, batalBk.length) >= 0.4 ? ` · ${nTop} dari kontrak ${namaBln(blnTop)}` : ''}`} />
@@ -579,7 +579,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
           <table className="pz-tb s"><thead><tr><th>Periode</th><th>Transaksi</th><th>Masih berjalan</th><th>Batal</th><th>Nilai berjalan</th></tr></thead>
             <tbody>{perTh.map(x => <tr key={x.y}><td className="kiri">{x.label}</td><td>{x.n}</td><td><b>{x.jalan}</b></td><td>{x.batal}</td><td>{rpM(x.nilai)}</td></tr>)}
               <tr className="t"><td className="kiri">Total</td><td>{rows.length}</td><td>{jalanAll.length}</td><td>{batalAll.length}</td><td>{rpM(nilaiJalan)}</td></tr></tbody></table></div>
-        <div className="pz-col" style={{ flex: 1 }}><div className="pz-ins" style={{ fontSize: 13.5 }}><T k={KT('ringkas.catatan')}>{`Pola utama: ${nTop / Math.max(1, batalBk.length) >= 0.4 ? `pembatalan terpusat pada kontrak ${namaBln(blnTop)} (${nTop} dari ${batalBk.length}); ` : ''}sepanjang ${tahunIni} ${persen(thnJalan, thn.length)}% transaksi bertahan. Tantangan berikutnya: ${proses.length} konsumen proses KPR belum akad dan pembeli yang tidak lolos KPR subsidi.`}</T></div></div></div></>) });
+        <div className="pz-col" style={{ flex: 1 }}><div className="pz-ins" style={{ fontSize: 13.5 }}><T k={KT('ringkas.catatan')}>{`${nTop / Math.max(1, batalBk.length) >= 0.4 ? `Pembatalan paling banyak datang dari kontrak ${namaBln(blnTop)} (${nTop} dari ${batalBk.length}). ` : ''}Sepanjang ${tahunIni}, ${persen(thnJalan, thn.length)}% transaksi bertahan. Pekerjaan berikutnya: mengawal ${proses.length} konsumen yang KPR-nya belum akad, dan mencari jalan bagi pembeli yang tidak lolos KPR subsidi.`}</T></div></div></div></>) });
   }
   if (promo.bandingTahunLalu) {
     // Transaksi tahun ini (promo hadiah sejak Januari) dibanding setahun penuh tahun lalu — sama dengan tabel per tahun di Rekap penjualan
@@ -602,7 +602,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     const baris = [['Transaksi (termasuk batal)', lalu.length, ini.length], ['Booking', bk(lalu).length, bk(ini).length], ['Booking masih berjalan', jl(lalu).length, jl(ini).length],
       ['Nilai penjualan berjalan', nilai(lalu), nilai(ini), true], ['Rata-rata nilai per unit', rata(lalu), rata(ini), true], ['Transaksi Tipe A', tipeA(lalu), tipeA(ini), false, teksA(lalu), teksA(ini)]];
     out.splice(idxBanding, 0, { judul: `Penjualan ${tahunIni} vs ${thLalu}`, isi: L(`3 · Penjualan ${tahunIni} vs ${thLalu}`, '3.1', <>
-      <h2><T k={KT('banding.judul')}>{ini.length >= lalu.length ? `Transaksi ${tahunIni} naik ${naik(ini.length, lalu.length)}% dibanding ${thLalu} (${ini.length} vs ${lalu.length} unit), didorong promo hadiah dan harga baru Tipe A` : `Transaksi ${tahunIni}: ${ini.length} unit vs ${lalu.length} unit di ${thLalu}`}</T></h2>
+      <h2><T k={KT('banding.judul')}>{ini.length >= lalu.length ? `Transaksi ${tahunIni} naik ${naik(ini.length, lalu.length)}% dari ${thLalu} (${ini.length} vs ${lalu.length} unit), terdorong promo hadiah dan harga baru Tipe A` : `Transaksi ${tahunIni}: ${ini.length} unit vs ${lalu.length} unit di ${thLalu}`}</T></h2>
 
       <div className="pz-row" style={{ flex: 1, gap: 16 }}>
         <div className="pz-box" style={{ flex: 1.2 }}><b>Transaksi per bulan: {thLalu} vs {tahunIni}</b>
@@ -616,8 +616,8 @@ function slideProyek(P, dari, sampai = hariIni()) {
             <Kartu l="Masih berjalan" v={jl(ini).length} s={`${rpM(nilai(ini))} · ${thLalu}: ${jl(lalu).length}`} />
             <Kartu l="Konsumen penerima hadiah" v={jl(ini).length} s={Object.entries(dHadiah).map(([h, n]) => `${h} ${n}`).join(' · ') || '—'} />
             <Kartu l="Transaksi Tipe A" v={tipeA(ini)} s={`${thLalu}: ${tipeA(lalu)} · ${jalanA(ini)} berjalan, ${batalA(ini)} batal`} /></div>
-          {promo.catatanHarga && <div className="pz-ins" style={{ fontSize: 12.5, padding: '10px 14px' }}><b>Harga baru Tipe A:</b> <T k={KT('banding.harga')}>{promo.catatanHarga}. Rata-rata nilai per unit {rata(ini) < rata(lalu) ? 'turun' : 'berubah'} karena harga Tipe A lebih terjangkau; {batalA(ini) ? `${batalA(ini)} dari ${tipeA(ini)} transaksi Tipe A batal — kemampuan bayar perlu disaring sebelum Reserved.` : 'seluruh transaksi Tipe A masih berjalan.'}</T></div>}
-          <div className="pz-ins" style={{ fontSize: 12.5, padding: '10px 14px' }}><T k={KT('banding.catatan')}>Kenaikan {tahunIni} datang dari dua hal: <b>promo hadiah</b> sepanjang tahun (BYD Atto 1, Vespa Officina 8, AC; Grand Rewards sejak September menambah Wuling Aira ev untuk Tipe C) yang memberi konsumen alasan memutuskan lebih cepat, dan <b>perubahan tipe</b> — Tipe A harga baru membuka segmen pembeli dengan budget lebih rendah.</T></div></div></div></>) });
+          {promo.catatanHarga && <div className="pz-ins" style={{ fontSize: 12.5, padding: '10px 14px' }}><b>Harga baru Tipe A:</b> <T k={KT('banding.harga')}>{promo.catatanHarga}. Rata-rata nilai per unit {rata(ini) < rata(lalu) ? 'turun' : 'berubah'} karena harga Tipe A lebih terjangkau. {batalA(ini) ? `Namun ${batalA(ini)} dari ${tipeA(ini)} transaksi Tipe A batal, jadi kemampuan bayar perlu dicek sebelum Reserved.` : 'Semua transaksi Tipe A masih berjalan.'}</T></div>}
+          <div className="pz-ins" style={{ fontSize: 12.5, padding: '10px 14px' }}><T k={KT('banding.catatan')}>Kenaikan {tahunIni} datang dari dua hal. Pertama, <b>promo hadiah</b> sepanjang tahun (BYD Atto 1, Vespa Officina 8, AC; sejak September Grand Rewards menambah Wuling Aira ev untuk Tipe C) yang membuat konsumen punya alasan memutuskan lebih cepat. Kedua, <b>perubahan tipe</b>: harga baru Tipe A membuka pintu bagi pembeli dengan budget lebih rendah.</T></div></div></div></>) });
   } else if (!promo.ringkasanPenjualan) out.push({ judul: 'Dampak promo', isi: L('6 · Dampak promo', 7, <>
     <h2><T k={KT("judul12")}>{promo.mulai ? (rSej > rSeb ? `Sejak promo ${namaBln(mulai.slice(0, 7))}, Booking naik dari ${f1(rSeb)} menjadi ${f1(rSej)} unit per bulan` : `Sejak promo ${namaBln(mulai.slice(0, 7))}, Booking ${f1(rSej)} unit per bulan (sebelumnya ${f1(rSeb)})`) : `Booking ${tahunIni}: rata-rata ${f1(rSej)} unit per bulan`}</T></h2>
     <div className="pz-row" style={{ flex: 1, gap: 16 }}>
@@ -632,7 +632,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
         <Kartu l={`Lead masuk ${sj}`} v={Ld.masuk || 0} s={`${Ld.booking || 0} sudah Booking`} />
         <Kartu cls="emas" l="Walk in media offline" v={V.offline || 0} s={(V.perInfo || []).filter(([k]) => /banner|spanduk|billboard|baliho|brosur|pameran|event|lewat|papan/i.test(k)).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(' · ') || `sejak ${fmtDate(dari)}`} />
         <Kartu l={promo.mulai ? 'Booking sejak promo' : `Booking ${tahunIni}`} v={bookSejak.length} s={`${rpM(bookSejak.reduce((a, r) => a + (Number(r.harga) || 0), 0))}`} /></div>
-        <div className="pz-ins"><T k={KT("catatan4")}>{(V.offline || 0) >= (V.janji || 0) ? <>Media offline menghasilkan kunjungan terbanyak — hadiah promo paling efektif dipakai sebagai <b>alasan datang ke lokasi</b>.</> : <>Janji temu menjadi sumber kunjungan utama — promo dipakai sebagai <b>undangan kunjungan weekend</b> untuk lead Warm/Hot.</>}</T></div></div></div></>) });
+        <div className="pz-ins"><T k={KT("catatan4")}>{(V.offline || 0) >= (V.janji || 0) ? <>Kunjungan terbanyak datang dari media offline, jadi hadiah promo paling ampuh dipakai sebagai <b>alasan datang ke lokasi</b>.</> : <>Kunjungan paling banyak datang dari janji temu, jadi promo kita pakai sebagai <b>undangan kunjungan akhir pekan</b> untuk lead Warm/Hot.</>}</T></div></div></div></>) });
 
   // 7.1–7.6 · Sisi MARKETING: biaya iklan, kanal, campaign & promosi, konten & website, serah terima Marcom → sales (sejak tanggal 'sejak' presentasi)
   const MK = pr.marketing;
@@ -663,7 +663,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
       const mxO = Math.max(1, ...orang.map(o => o.n));
       const baris = [['Sales in-house', IH], ['Agent', AG]];
       out.push({ judul: 'Transaksi per penjual & asal lead', isi: L(BAB, '7.1', <>
-        <h2><T k={KT('mkt.jual.judul2')}>{`Transaksi ${tahunIni}: ${TS.n} unit — sales in-house ${IH.n}, agent ${AG.n}; ${TS.jl} Booking masih berjalan (in-house ${IH.jl}, agent ${AG.jl}), ${TS.mkt} transaksi dari lead marketing`}</T></h2>
+        <h2><T k={KT('mkt.jual.judul2')}>{`${TS.n} transaksi di ${tahunIni}: ${IH.n} dari sales in-house dan ${AG.n} dari agent; ${TS.jl} Booking masih berjalan, ${TS.mkt} di antaranya berawal dari lead marketing`}</T></h2>
         <div className="pz-row" style={{ flex: 1, gap: 14 }}>
           <div className="pz-col" style={{ flex: 1.3, gap: 10, minWidth: 0 }}>
             <table className="pz-tb cmp" style={{ fontSize: 12.5 }}><colgroup><col style={{ width: '19%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '9%' }} /><col style={{ width: '16%' }} /><col /></colgroup>
@@ -676,8 +676,8 @@ function slideProyek(P, dari, sampai = hariIni()) {
               <Kartu l="Batal" v={`${TS.batal} (${persen(TS.batal, TS.n)}%)`} s={`in-house ${IH.batal} dari ${IH.n} · agent ${AG.batal} dari ${AG.n}`} />
               <Kartu l="Reserved (belum Booking)" v={TS.rv} s={`in-house ${IH.rv} · agent ${AG.rv}`} /></div>
             <div className="pz-ins" style={{ fontSize: 12.5 }}><T k={KT('mkt.jual.ins2')}>{`Dari ${TS.n} transaksi ${tahunIni}, sales in-house menyumbang ${IH.n} (${persen(IH.n, TS.n)}%) dan agent ${AG.n} (${persen(AG.n, TS.n)}%). ` +
-              `Tingkat batal in-house ${persen(IH.batal, IH.n)}% vs agent ${persen(AG.batal, AG.n)}%. ` +
-              `${TS.mkt} transaksi (${persen(TS.mkt, TS.n)}%) berasal dari lead marketing — ${IH.mkt} lewat sales in-house, ${AG.mkt} lewat agent.`}</T></div></div>
+              `Tingkat batalnya ${persen(IH.batal, IH.n)}% di in-house dan ${persen(AG.batal, AG.n)}% di agent. ` +
+              `Sebanyak ${TS.mkt} transaksi (${persen(TS.mkt, TS.n)}%) berawal dari lead marketing: ${IH.mkt} lewat sales in-house dan ${AG.mkt} lewat agent.`}</T></div></div>
           <div style={{ flex: .8, minWidth: 0 }}>
             <table className="pz-tb s pz-rapat"><colgroup><col style={{ width: '38%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '17%' }} /></colgroup>
               <thead style={{ fontSize: 10 }}><tr><th>Penjual</th><th>Tipe</th><th>Transaksi</th><th>Nilai jalan</th></tr></thead>
@@ -725,8 +725,8 @@ function slideProyek(P, dari, sampai = hariIni()) {
           <tr className="t"><td className="kiri">Total</td><td /><td>{rpK(TT.biaya)}</td><td>{TT.lead}</td><td>{TT.l2}</td><td>{TT.datang}</td><td>{TT.booking}</td><td>{rpK(bagi(TT.biaya, TT.leadB))}</td><td>{rpK(bagi(TT.biaya, TT.l2B))}</td><td>{rpK(bagi(TT.biaya, TT.bookingB))}</td></tr></tbody></table>
       <div className="pz-row" style={{ gap: 12 }}>
         <div className="pz-ins" style={{ flex: 1, fontSize: rapat ? 11.5 : 12.5, padding: rapat ? '8px 12px' : undefined }}><T k={KT('mkt.ins1')}>{cpqlB.length > 1 ? <>Biaya per lead berkualitas paling efisien di <b>{namaB(cpqlB[0].b.bulan)}</b> ({rpK(cpqlB[0].v)}), paling mahal di <b>{namaB(cpqlB[cpqlB.length - 1].b.bulan)}</b> ({rpK(cpqlB[cpqlB.length - 1].v)}). </> : null}
-          Rata-rata lead marketing butuh <b>{TT.hariMedian ?? '—'} hari</b> dan <b>{TT.fuMedian ?? '—'}× follow up</b> sampai Booking — hasil iklan bulan ini baru terlihat di penjualan 1–2 bulan berikutnya.</T></div>
-        <div className="pz-ins" style={{ flex: 1, fontSize: rapat ? 11.5 : 12.5, padding: rapat ? '8px 12px' : undefined }}><T k={KT('mkt.ins1c')}>{(bB ? `Biaya iklan tercatat di CRM sejak ${sejakBiaya}; sejak itu biaya marketing ${(rasio * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% dari nilai Booking marketing (${rpM(TT.nilaiB)}). ` : 'Biaya iklan belum tercatat di CRM — rasio biaya belum bisa dihitung. ') + (MK.bookingNonMkt ? `${MK.bookingNonMkt} Booking lain berasal dari referral, agent & jaringan sales (tidak dihitung sebagai hasil marketing).` : '')}</T></div></div>
+          Rata-rata lead marketing butuh <b>{TT.hariMedian ?? '—'} hari</b> dan <b>{TT.fuMedian ?? '—'}× follow up</b> sampai Booking, jadi hasil iklan bulan ini baru terlihat di penjualan 1–2 bulan berikutnya.</T></div>
+        <div className="pz-ins" style={{ flex: 1, fontSize: rapat ? 11.5 : 12.5, padding: rapat ? '8px 12px' : undefined }}><T k={KT('mkt.ins1c')}>{(bB ? `Biaya iklan tercatat di CRM sejak ${sejakBiaya}; sejak itu biaya marketing ${(rasio * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% dari nilai Booking marketing (${rpM(TT.nilaiB)}). ` : 'Biaya iklan belum tercatat di CRM, jadi rasio biayanya belum bisa dihitung. ') + (MK.bookingNonMkt ? `${MK.bookingNonMkt} Booking lainnya datang dari referral, agent, dan jaringan sales, sehingga tidak dihitung sebagai hasil marketing.` : '')}</T></div></div>
       <div className="pz-sub" style={{ fontSize: 9, lineHeight: 1.3 }}>Lead marketing = diinput Marcom, punya campaign, sumber kanal digital, walk in dari kanal marketing/banner/spanduk, atau walk in/lead tanpa keterangan. Berkualitas = pernah Warm/Hot/janji temu/visit/transaksi atau walk in. Biaya = belanja iklan Meta & Google (data API/entri Marcom) + biaya berulang media offline per bulan; rasio biaya hanya dari bulan yang biayanya tercatat. Booking dihitung di tanggal Booking, status terakhir.</div></>) });
 
     // 7.2 Kanal
@@ -749,7 +749,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
           <td>{k.cpb ? rpK(k.cpb) : '—'}</td></tr>)}</tbody></table>
       <div className="pz-row" style={{ gap: 12 }}>
         <div className="pz-ins" style={{ flex: 1, fontSize: 12.5 }}><b>Membaca tabel</b><br /><T k={KT('mkt.ins2')}>{[
-          terbaikQ && terlemahQ && terbaikQ !== terlemahQ ? `Kualitas lead ${terbaikQ.kanal} ${persen(terbaikQ.l2, terbaikQ.lead)}% vs ${terlemahQ.kanal} ${persen(terlemahQ.l2, terlemahQ.lead)}% — kanal dengan lead banyak belum tentu menghasilkan kunjungan.` : '',
+          terbaikQ && terlemahQ && terbaikQ !== terlemahQ ? `Kualitas lead ${terbaikQ.kanal} ${persen(terbaikQ.l2, terbaikQ.lead)}% vs ${terlemahQ.kanal} ${persen(terlemahQ.l2, terlemahQ.lead)}%. Kanal yang lead-nya banyak belum tentu mendatangkan kunjungan.` : '',
           mahal && murah && mahal !== murah ? `Satu lead berkualitas dari ${mahal.kanal} ${rpK(mahal.cpql)}, ${(mahal.cpql / (murah.cpql)).toLocaleString('id-ID', { maximumFractionDigits: 1 })}× lebih mahal dari ${murah.kanal}.` : ''].filter(Boolean).join(' ')}</T></div>
         <div className="pz-ins" style={{ flex: 1, fontSize: 12.5 }}><b>Media offline</b><br /><T k={KT('mkt.ins2b')}>{(() => { const o = KN.find(k => /offline/i.test(k.kanal)); return o ? `${o.lead} walk in datang karena banner/billboard (${o.booking} Booking)${o.biaya ? ` dengan biaya tercatat ${rpK(o.biaya)}` : ''} — kanal ini menghasilkan kunjungan langsung, jadi dinilai dari walk in, bukan klik.` : 'Belum ada walk in yang tercatat datang karena banner/billboard — pastikan sales mengisi kolom "tahu dari mana" saat input walk in.'; })()}</T></div></div>
       <div className="pz-sub" style={{ fontSize: 9.5 }}>Kanal ditentukan dari platform campaign, sumber lead, dan info "tahu dari mana" pada walk in (contoh: walk in yang tahu dari Google Ads dihitung ke Google Ads). Biaya Meta mencakup iklan Facebook & Instagram; biaya per lead hanya dari bulan yang biaya kanalnya tercatat. Warna hijau/merah hanya membandingkan kanal digital; walk in & media offline selalu berkualitas karena konsumen sudah datang.</div></>) });
@@ -771,7 +771,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
           <table className="pz-tb s cmp pz-rapat" style={{ fontSize: 12 }}><colgroup><col style={{ width: '21%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} /><col style={{ width: '16%' }} /><col style={{ width: '17%' }} /><col /></colgroup>
             <thead><tr><th>Tujuan</th><th>Biaya</th><th>Lead</th><th>Kualitas</th><th>Booking</th><th>Per lead kualitas</th></tr></thead>
             <tbody>{TJ.map(t => <tr key={t.tujuan}><td className="kiri"><b>{tjNama(t.tujuan)}</b><span className="pz-th2">{t.campaign} campaign</span></td><td>{rpK(t.biaya)}</td><td>{t.lead}</td><td>{t.l2}</td><td><b>{t.booking}</b></td><td>{t.l2 ? rpK(t.biaya / t.l2) : '—'}</td></tr>)}</tbody></table>
-          <div className="pz-ins" style={{ fontSize: 12 }}><b>Promosi yang dijalankan</b><br /><T k={KT('mkt.ins3')}>{`${promo.nama ? `Promo ${promo.nama}` : 'Promo berjalan'} dipakai sebagai materi iklan${pr0 ? ` (${pr0.campaign} campaign promo, ${rpK(pr0.biaya)})` : ''}. ` + (pr0 && ld0 && pr0.l2 && ld0.l2 ? (pr0.biaya / pr0.l2 <= ld0.biaya / ld0.l2 ? 'Iklan bermateri promo menghasilkan lead berkualitas lebih murah — hadiah memberi alasan konsumen menanggapi.' : 'Iklan bermateri promo belum lebih efisien dari iklan cari lead biasa — promo lebih kuat dipakai sales sebagai alasan closing & kunjungan daripada sebagai pembuka iklan.') : '')}</T></div>
+          <div className="pz-ins" style={{ fontSize: 12 }}><b>Promosi yang dijalankan</b><br /><T k={KT('mkt.ins3')}>{`${promo.nama ? `Promo ${promo.nama}` : 'Promo berjalan'} dipakai sebagai materi iklan${pr0 ? ` (${pr0.campaign} campaign promo, ${rpK(pr0.biaya)})` : ''}. ` + (pr0 && ld0 && pr0.l2 && ld0.l2 ? (pr0.biaya / pr0.l2 <= ld0.biaya / ld0.l2 ? 'Iklan bermateri promo menghasilkan lead berkualitas yang lebih murah, karena hadiah memberi konsumen alasan untuk menanggapi.' : 'Iklan bermateri promo belum lebih hemat dibanding iklan cari lead biasa. Promo lebih ampuh dipakai sales sebagai alasan closing dan kunjungan, bukan sebagai pembuka iklan.') : '')}</T></div>
           {MK.tanpaCampaign > 0 && <div className="pz-sub" style={{ fontSize: 11 }}>{MK.tanpaCampaign} lead marketing{bB ? ` sejak ${sejakBiaya}` : ''} ({persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead)}%) belum bertanda campaign — biayanya tidak bisa dikaitkan ke hasil.</div>}</div>
         <div style={{ flex: 1.2, minWidth: 0 }}>
           <table className="pz-tb s cmp pz-rapat" style={{ fontSize: 12 }}><colgroup><col style={{ width: '27%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '13%' }} /><col /></colgroup>
@@ -823,9 +823,9 @@ function slideProyek(P, dari, sampai = hariIni()) {
             <tbody>{WB.sumber.map(s => <tr key={s.source_medium}><td className="kiri" style={{ wordBreak: 'break-all' }}>{s.source_medium}</td><td>{s.sessions.toLocaleString('id-ID')}</td><td>{s.key_events}</td></tr>)}</tbody></table>
             {WB.kueri?.length > 0 && <table className="pz-tb s pz-rapat" style={{ marginTop: 8 }}><thead><tr><th>Kata kunci Google teratas</th><th>Klik</th><th>Tayang</th></tr></thead>
               <tbody>{WB.kueri.slice(0, 4).map(q => <tr key={q.query}><td className="kiri">{q.query}</td><td>{q.clicks}</td><td>{q.impressions.toLocaleString('id-ID')}</td></tr>)}</tbody></table>}</div> : null}
-          <div className="pz-ins" style={{ flex: .7, fontSize: 12 }}><b>Catatan</b><br /><T k={KT('mkt.ins4')}>{[KO?.perFormat?.length > 1 ? `${KO.perFormat[0].format} paling luas jangkauannya — jadikan format utama materi promo.` : '',
-            KO?.n ? (KO.leadKonten ? `${KO.leadKonten} lead tercatat berasal dari konten tertentu.` : 'Belum ada lead yang ditandai berasal dari konten tertentu — kode konten perlu dipakai di link bio & pesan WA agar konten bisa dinilai sampai penjualan.') : '',
-            WB ? `Website menghasilkan ${WB.konversi.toLocaleString('id-ID')} aksi kontak; ${WB.klikSeo.toLocaleString('id-ID')} kunjungan datang dari pencarian Google tanpa biaya iklan.` : ''].filter(Boolean).join(' ')}</T></div></div></>) });
+          <div className="pz-ins" style={{ flex: .7, fontSize: 12 }}><b>Catatan</b><br /><T k={KT('mkt.ins4')}>{[KO?.perFormat?.length > 1 ? `${KO.perFormat[0].format} punya jangkauan paling luas, jadi sebaiknya dijadikan format utama materi promo.` : '',
+            KO?.n ? (KO.leadKonten ? `${KO.leadKonten} lead tercatat berasal dari konten tertentu.` : 'Belum ada lead yang ditandai berasal dari konten tertentu. Kode konten perlu dipakai di link bio dan pesan WA supaya setiap konten bisa dinilai sampai ke penjualan.') : '',
+            WB ? `Website menghasilkan ${WB.konversi.toLocaleString('id-ID')} aksi kontak; ${WB.klikSeo.toLocaleString('id-ID')} kunjungan datang dari pencarian Google, tanpa biaya iklan.` : ''].filter(Boolean).join(' ')}</T></div></div></>) });
     }
 
     // 7.5 Serah terima Marcom → sales: di mana lead hilang + rekomendasi gabungan sales & marketing
@@ -837,9 +837,9 @@ function slideProyek(P, dari, sampai = hariIni()) {
       let jatuh = null; for (let i = 1; i < tahap.length; i++) { const p = 1 - bagi(tahap[i][1], tahap[i - 1][1]); if (tahap[i - 1][1] >= 5 && (!jatuh || p > jatuh.p)) jatuh = { i, p }; }
       const rek = [];
       if (murah && mahal && murah !== mahal && mahal.cpql >= 1.5 * murah.cpql) rek.push(`Geser sebagian anggaran dari ${mahal.kanal} ke ${murah.kanal}: biaya per lead berkualitas ${rpK(mahal.cpql)} vs ${rpK(murah.cpql)}.`);
-      if (jatuh) rek.push(`Titik bocor terbesar: ${tahap[jatuh.i - 1][0].toLowerCase()} → ${tahap[jatuh.i][0].toLowerCase()} (${Math.round(jatuh.p * 100)}% hilang). ${jatuh.i === 3 ? 'Sales wajib menyapa dalam 5 menit di percakapan yang sama dengan Marcom.' : jatuh.i === 1 ? 'Template sambutan & form nama–domisili–budget dikirim otomatis begitu lead masuk.' : jatuh.i >= 5 ? 'Undangan kunjungan weekend dengan promo sebagai alasan datang.' : 'Follow up wajib hari 1-2-3-5-7 dengan rekomendasi pesan dari CRM.'}`);
-      if (MK.tanpaCampaign && persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead) >= 15) rek.push(`Tandai campaign di semua lead (${persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead)}% belum bertanda) agar biaya per Booking setiap iklan terukur.`);
-      rek.push(`Laporan bulanan sales & marketing memakai satu angka: biaya per lead berkualitas dan biaya per Booking per kanal — target ≤ ${rpK(bagi(TT.biaya, TT.l2B))} per lead berkualitas (rata-rata saat ini).`);
+      if (jatuh) rek.push(`Titik bocor terbesar: ${tahap[jatuh.i - 1][0].toLowerCase()} → ${tahap[jatuh.i][0].toLowerCase()} (${Math.round(jatuh.p * 100)}% hilang). ${jatuh.i === 3 ? 'Sales wajib menyapa dalam 5 menit, di percakapan yang sama dengan Marcom.' : jatuh.i === 1 ? 'Begitu lead masuk, pesan sambutan dan form nama–domisili–budget langsung terkirim otomatis.' : jatuh.i >= 5 ? 'Undang kunjungan akhir pekan, dengan promo sebagai alasan datang.' : 'Follow up wajib di hari 1-2-3-5-7, dengan contoh pesan yang disiapkan CRM.'}`);
+      if (MK.tanpaCampaign && persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead) >= 15) rek.push(`Tandai campaign di semua lead (${persen(MK.tanpaCampaign, bB ? TT.leadB : TT.lead)}% belum bertanda), supaya biaya per Booking setiap iklan bisa diukur.`);
+      rek.push(`Laporan bulanan sales & marketing cukup memakai dua angka: biaya per lead berkualitas dan biaya per Booking per kanal, dengan target ≤ ${rpK(bagi(TT.biaya, TT.l2B))} per lead berkualitas (rata-rata saat ini).`);
       out.push({ judul: 'Marketing → sales', isi: L(BAB, '7.6', <>
         <h2><T k={KT('mkt.judul5')}>{`Dari ${SR.marcom} lead Marcom, ${SR.dioper} dioper ke sales dan ${SR.booking} Booking${jatuh ? ` — kebocoran terbesar di tahap ${tahap[jatuh.i - 1][0].toLowerCase()} → ${tahap[jatuh.i][0].toLowerCase()}` : ''}`}</T></h2>
         <div className="pz-funnel" style={{ gridTemplateColumns: 'repeat(7,1fr)' }}>{tahap.map(([l, v, ket], i) => <div key={l} className="f" style={jatuh?.i === i ? { borderColor: R, boxShadow: `0 0 0 1px ${R}` } : undefined}><span>{l}</span><b>{v || 0}</b>
@@ -849,7 +849,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
             <div className="pz-k3" style={{ gridTemplateColumns: '1fr 1fr' }}>
               <Kartu l="Respon ≤ 1 hari" v={`${persen(SR.respon1, SR.marcom)}%`} s={`${SR.respon3} dalam 2–3 hari · ${SR.tanpaRespon} tidak merespon`} />
               <Kartu l="Lead → Booking" v={TT.hariMedian != null ? `${TT.hariMedian} hari` : '—'} s={`median ${TT.fuMedian ?? '—'}× follow up sebelum Booking`} /></div>
-            <div className="pz-ins" style={{ fontSize: 12 }}><T k={KT('mkt.ins5')}>{`Masalah lead bukan hanya di iklan: ${persen(SR.dioper - SR.membalas, SR.dioper)}% lead yang sudah membalas Marcom diam lagi setelah dioper ke sales. Perbaikan di serah terima memberi tambahan Booking tanpa menambah biaya iklan.`}</T></div></div>
+            <div className="pz-ins" style={{ fontSize: 12 }}><T k={KT('mkt.ins5')}>{`Masalah lead bukan hanya di iklan: ${persen(SR.dioper - SR.membalas, SR.dioper)}% lead yang sudah membalas Marcom justru diam setelah dioper ke sales. Kalau serah terimanya kita perbaiki, Booking bisa bertambah tanpa menambah biaya iklan.`}</T></div></div>
           <div className="pz-box" style={{ flex: 1.2 }}><b>Rekomendasi sales & marketing</b><ol className="pz-ol">{rek.slice(0, 4).map((x, i) => <li key={i}><T k={KT('mkt.rek' + i)}>{x}</T></li>)}</ol></div></div></>) });
     }
   }
@@ -873,7 +873,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
       'Menyusun pesan follow up personal sesuai jadwal 9 sentuhan dan riwayat lead; sales tinggal menyetujui dan mengirim.',
       'Mengingatkan janji temu H-1 dan pagi hari-H, serta membaca balasan konsumen untuk memperbarui status lead.',
       'Rencana: tahap 1 berjalan 30–60 hari setelah aktivasi WhatsApp API, tahap 2 dalam 60–90 hari.']]);
-    langkah.push(['Undangan kunjungan weekend dengan promo', [`Setiap lead Warm/Hot diberi dua pilihan jadwal; promo ${promo.nama || ''} dipakai sebagai alasan datang ke lokasi.`]]);
+    langkah.push(['Undangan kunjungan weekend dengan promo', [`Setiap lead Warm/Hot diberi dua pilihan jadwal; promo ${promo.nama || ''} jadi alasan mereka datang ke lokasi.`]]);
     if (berarti(Ld.belumFu || 0) || berarti(Ld.marcomBelumOper || 0)) langkah.push(['Tuntaskan lead yang belum tersentuh', [[berarti(Ld.belumFu || 0) ? `${Ld.belumFu} lead belum pernah di-follow up` : '', berarti(Ld.marcomBelumOper || 0) ? `${Ld.marcomBelumOper} lead Marcom belum diserahkan` : ''].filter(Boolean).join(' · ') + '.']]);
 
   } else {
@@ -899,7 +899,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
     `Bio Smart: DP ${Math.round(PROGRAM_BIO.dp * 100)}% dicicil ${PROGRAM_BIO.dpKali}×, cicil ke developer 1 tahun lalu lanjut KPR; Bio Easy: cicilan tetap ke developer hingga 15 tahun (DP termasuk dalam tenor); cash bertahap tanpa DP 12× tanpa bunga, 24× / 36× cicilan tetap — konsumen yang ditolak bank tidak perlu batal.`,
     `Pilot ${PROGRAM_BIO.pilot.bulan} bulan dengan target ${PROGRAM_BIO.pilot.unit} unit; langsung ditawarkan juga ke ${proses.length} konsumen yang KPR-nya sedang berproses.`]]);
   out.push({ judul: 'Langkah ke depan', isi: L('7 · Langkah ke depan', 8, <>
-    <h2><T k={KT("judul13")}>{promo.aiWa ? `${Math.min(5, langkah.length)} langkah untuk menaikkan penjualan dan menghidupkan lead yang diam` : promo.programPermai ? `${Math.min(5, langkah.length)} langkah: ${PROGRAM_PERMAI.nama}, kelayakan & proses KPR, dan lead yang lebih berkualitas` : `${Math.min(5, langkah.length)} langkah tanpa menambah budget: kelayakan & proses KPR, dan lead yang lebih berkualitas`}</T></h2>
+    <h2><T k={KT("judul13")}>{promo.aiWa ? `${Math.min(5, langkah.length)} langkah untuk menaikkan penjualan dan menghidupkan kembali lead yang diam` : promo.programPermai ? `${Math.min(5, langkah.length)} langkah: ${PROGRAM_PERMAI.nama}, kelayakan & proses KPR, dan lead yang lebih berkualitas` : `${Math.min(5, langkah.length)} langkah tanpa menambah budget: kelayakan & proses KPR, dan lead yang lebih berkualitas`}</T></h2>
     <div className="pz-col" style={{ gap: 10, marginTop: 4 }}>{langkah.slice(0, 5).map(([a, b], i) => <div key={i} className="pz-langkah"><b className="no">{i + 1}</b><b className="j"><T k={KT(`langkah${i}.judul`)}>{a}</T></b><ul>{b.map((x, k) => <li key={k}><T k={KT(`langkah${i}.poin${k}`)}>{x}</T></li>)}</ul></div>)}</div></>) });
 
   // 8 · Kenapa WhatsApp satu nomor + AI Asisten penting (dampak berbasis data project ini)
@@ -954,15 +954,15 @@ function slideProyek(P, dari, sampai = hariIni()) {
         <Kartu l="Batal saat Reserved" v={batalRv.length} vs={{ color: R }} s={rvTop ? `terbanyak "${rvTop[0].toLowerCase()}" (${rvTop[1]})` : 'batal sebelum Booking'} />
         <Kartu cls="emas" l={`Nilai transaksi batal ${tahunIni}`} v={rpM(nilaiBatalThn)} s={`penjualan berjalan ${tahunIni}: ${rpM(nilaiThn)}`} /></div>
       <div className="pz-row" style={{ flex: 1 }}>
-        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.kenapa.k1')}>Kondisi pasar yang menekan</T></b><div className="pz-isi"><T k={KT('prog.kenapa.t1')}>BI Rate naik lagi ke 6% pada November 2026 (total naik 1,25% sepanjang 2026); bunga floating KPR bank 11–13,5%. Kendala utama konsumen Bio adalah BI checking dan kemampuan keuangan untuk lolos KPR. Tipe A harga baru menarik peminat baru, tetapi banyak yang batal. Bio bersaing dengan developer besar dengan harga setara — perlu pembeda yang nyata.</T></div></div>
-        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.kenapa.k2b')}>Yang diselesaikan Bio Smart &amp; Bio Easy</T></b><div className="pz-isi"><T k={KT('prog.kenapa.t2')}>Konsumen tetap terikat (Reserved/Booking) walau belum lolos KPR. Yang ditolak bank dialihkan ke Bio Smart atau Bio Easy — bukan dibatalkan. Pembeda dari developer besar: DP {DPp} dicicil {PG.dpKali}×, langsung huni, cicilan ke developer dengan proteksi asuransi.</T>{tersedia != null ? <> Stok <b>{tersedia} unit</b> tersedia bisa bergerak lebih cepat tanpa menurunkan harga.</> : null}</div></div></div></>) });
+        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.kenapa.k1')}>Kondisi pasar yang menekan</T></b><div className="pz-isi"><T k={KT('prog.kenapa.t1')}>BI Rate naik lagi ke 6% pada November 2026 (total naik 1,25% sepanjang 2026); bunga floating KPR bank 11–13,5%. Kendala utama konsumen Bio adalah BI checking dan kemampuan keuangan untuk lolos KPR. Harga baru Tipe A memang menarik peminat baru, tapi banyak yang akhirnya batal. Dengan harga yang setara developer besar, Bio butuh pembeda yang nyata.</T></div></div>
+        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.kenapa.k2b')}>Yang diselesaikan Bio Smart &amp; Bio Easy</T></b><div className="pz-isi"><T k={KT('prog.kenapa.t2')}>Konsumen tetap terikat (Reserved/Booking) walaupun belum lolos KPR. Kalau ditolak bank, mereka kita arahkan ke Bio Smart atau Bio Easy, bukan dibatalkan. Pembeda dari developer besar: DP {DPp} dicicil {PG.dpKali}×, langsung huni, cicilan ke developer dengan proteksi asuransi.</T>{tersedia != null ? <> Stok <b>{tersedia} unit</b> tersedia bisa bergerak lebih cepat tanpa menurunkan harga.</> : null}</div></div></div></>) });
     // --- 8.1 Bio Easy
     out.push({ judul: 'Bio Easy', isi: prog('8.1', <>
       <h2><T k={KT('prog.stay.judul')}>{`Bio Easy: DP ${DPp} dicicil ${PG.dpKali}×, sisa harga dicicil langsung ke developer 5–15 tahun dengan cicilan tetap`}</T></h2>
       <div className="pz-row" style={{ flex: 1 }}>
         <div className="pz-box" style={{ flex: .85 }}><span className="pz-chip hijau">Bio Easy</span>
           <ol className="pz-ol" style={{ fontSize: 13.5 }}>{['Booking — konsumen langsung terikat, tanpa menunggu persetujuan bank.', `DP ${DPp} dicicil ${PG.dpKali}× (bulan 1–${PG.dpKali}), lalu langsung huni lewat serah terima pinjam pakai.`, `Sisa ${SISAp} dicicil tetap ke developer mulai bulan ke-${PG.dpKali + 1}; tenor ${PG.stay.map(o => o.tahun).join(' / ')} tahun sudah termasuk ${PG.dpKali}× DP — konsumen hanya melihat nominal cicilan.`, 'Asuransi jiwa kredit — sisa cicilan lunas bila konsumen meninggal.', 'Sertifikat ditahan developer sampai lunas; boleh pindah ke KPR bank kapan saja tanpa penalti.'].map((x, i) => <li key={i}><T k={KT('prog.stay.alur' + i)}>{x}</T></li>)}</ol>
-          <div className="pz-ins" style={{ fontSize: 13 }}><T k={KT('prog.stay.beda')}>Pembeda dari KPR bank: tidak bergantung BI checking dan bunga tidak naik seperti floating bank.</T></div>
+          <div className="pz-ins" style={{ fontSize: 13 }}><T k={KT('prog.stay.beda')}>Bedanya dengan KPR bank: tidak bergantung pada BI checking, dan bunganya tidak naik seperti floating bank.</T></div>
           <div className="pz-ins" style={{ fontSize: 12 }}><b><T k={KT('prog.stay.dpk')}>{`Kenapa tetap DP ${DPp} dicicil ${PG.dpKali}×`}</T></b><br /><T k={KT('prog.stay.dpt')}>{`Tanpa DP, cicilan awal hampir seluruhnya bunga: ${A.tipe} ${PG.stay[PG.stay.length - 1].tahun} tahun tanpa DP baru melunasi ${DPp} pokok di bulan ke-${A.tanpaDp.bPokok} (uang masuk ${DPp} di bulan ke-${A.tanpaDp.bUang}). Bila macet di tahun ke-2, piutang masih ±100% harga padahal konsumen sudah huni. Dengan DP ${DPp} dicicil ${PG.dpKali}×, ${DPp} pokok aman di bulan ke-${PG.dpKali}, sebelum serah terima.`}</T></div></div>
         <div className="pz-col" style={{ flex: 1.15 }}>
           <table className="pz-tb s"><thead><tr><th>Tipe</th><th>DP {DPp}</th>{PG.stay.map(o => <th key={o.tahun}>{o.tahun} thn<span className="pz-th2">internal {pr1(o.bunga)} · bln {PG.dpKali + 1}–{o.tahun * 12}</span></th>)}<th>KPR bank {pr1(PG.kprFloating)} · {PG.tenorKpr} thn<span className="pz-th2">plafon 100% harga</span></th></tr></thead>
@@ -979,7 +979,7 @@ function slideProyek(P, dari, sampai = hariIni()) {
         <Kartu l="KPR bank floating" v={PG.acuan.floating} s={PG.acuan.floatingKet} /><Kartu cls="emas" l="Usulan bunga Bio Easy" v={`${pr1(PG.stay[0].bunga)}–${pr1(PG.stay[PG.stay.length - 1].bunga)}`} s="tetap sepanjang tenor" /></div>
       <div className="pz-row" style={{ flex: 1 }}>
         <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.dana.k1')}>Dampak ke arus kas developer</T></b><div className="pz-isi"><T k={KT('prog.dana.t1')}>Developer menerima DP {DPp} dalam {PG.dpKali} bulan; {SISAp} masuk bertahap selama tenor. Contoh: 5 unit {contohB.tipe} setahun = piutang ±{rpM(contohB.P * 5)} yang perlu didanai. Pilihan pendanaan: pembiayaan piutang (anjak piutang) ke bank / multifinance, atau kuota unit Bio Easy per tahun.</T></div></div>
-        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.dana.k2')}>Bio Smart — opsi jembatan (risiko lebih kecil)</T></b><div className="pz-isi"><T k={KT('prog.dana.t2')}>Cicil ke developer 12 bulan, lalu sisa pokok di-take over KPR bank setelah riwayat bayar konsumen baik. Dana developer yang tertahan dan risiko gagal bayar jauh lebih pendek. Cocok untuk konsumen yang hari ini ditolak bank karena SLIK atau dokumen penghasilan.</T></div></div></div>
+        <div className="pz-box" style={{ flex: 1 }}><b><T k={KT('prog.dana.k2')}>Bio Smart — opsi jembatan (risiko lebih kecil)</T></b><div className="pz-isi"><T k={KT('prog.dana.t2')}>Konsumen mencicil ke developer selama 12 bulan, lalu sisa pokoknya diambil alih KPR bank setelah riwayat bayarnya baik. Dana developer tertahan lebih singkat dan risiko gagal bayar jauh lebih kecil. Cocok untuk konsumen yang hari ini ditolak bank karena SLIK atau dokumen penghasilan.</T></div></div></div>
       <div className="pz-sub" style={{ fontSize: 11.5 }}>{PG.acuan.sumber}</div></>) });
     // --- 8.3 Perlindungan risiko
     const RISK = [['Konsumen meninggal dunia', 'Ya · asuransi jiwa kredit', 'Sisa cicilan dilunasi asuransi; ahli waris menerima rumah', true],
