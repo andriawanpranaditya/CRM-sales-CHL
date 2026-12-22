@@ -25,6 +25,7 @@ async function siapkanL2(sql) {
   try { await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS views3 integer`; await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS thruplay integer`; await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS ad_id text`; } catch {}
   try { await sql`CREATE TABLE IF NOT EXISTS mi_ad_status (ad_id text PRIMARY KEY, nama text, campaign text, status text, updated_at timestamptz NOT NULL DEFAULT now())`; } catch {}
   try { await sql`CREATE TABLE IF NOT EXISTS mi_persona (project text PRIMARY KEY, data jsonb NOT NULL, updated_by text, updated_at timestamptz NOT NULL DEFAULT now())`; } catch {}
+  try { await sql`CREATE TABLE IF NOT EXISTS mi_rapor_tindak (id serial PRIMARY KEY, project text NOT NULL DEFAULT '', indikator text NOT NULL, catatan text NOT NULL, tgl date NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Jakarta')::date, oleh text, created_at timestamptz NOT NULL DEFAULT now())`; } catch {}
   try { await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS sumber text`; } catch {}
   try { await sql`ALTER TABLE mi_ads ADD COLUMN IF NOT EXISTS ext_key text`; } catch {}
   try { await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_mi_ads_ext ON mi_ads (ext_key)`; } catch {}
@@ -404,6 +405,10 @@ export async function GET(req) {
   }
   const spendGab = Object.entries(sm).map(([kunci, v]) => ({ kunci, spend: v }));
   const hasilPlat = Object.fromEntries(spend.map(r => [r.kunci, Number(r.hasil) || 0]));
+  // Tindak lanjut saran Diagnosa (catatan "sudah dikerjakan" per indikator rapor), 120 hari terakhir
+  let tindak = [];
+  try { tindak = await sql`SELECT id, project, indikator, catatan, to_char(tgl, 'YYYY-MM-DD') AS tgl, oleh FROM mi_rapor_tindak
+    WHERE tgl >= (now() AT TIME ZONE 'Asia/Jakarta')::date - 120 ORDER BY tgl DESC, id DESC`; } catch {}
   // Persona (default + yang disimpan) & kecocokan lead periode ini
   const persona = { ...PERSONA_DEFAULT };
   try { (await sql`SELECT project, data FROM mi_persona`).forEach(r => { persona[r.project] = { ...(persona[r.project] || {}), ...r.data }; }); } catch {}
@@ -480,7 +485,7 @@ export async function GET(req) {
   } catch {}
   let capi = null;
   try { const { ringkasCapi } = await import('@/lib/meta-capi'); capi = await ringkasCapi(sql); } catch {}
-  return Response.json({ webWa, mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
+  return Response.json({ tindak, webWa, mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
 }
 
 async function _POST(req) {
@@ -551,6 +556,20 @@ async function _PATCH(req) {
     await sql`CREATE TABLE IF NOT EXISTS mi_persona (project text PRIMARY KEY, data jsonb NOT NULL, updated_by text, updated_at timestamptz NOT NULL DEFAULT now())`;
     await sql`INSERT INTO mi_persona (project, data, updated_by) VALUES (${b.project}, ${JSON.stringify(data)}::jsonb, ${user.username})
       ON CONFLICT (project) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()`;
+    return Response.json({ ok: true });
+  }
+  if (b.jenis === 'tindak') { // catat saran Diagnosa yang sudah dikerjakan
+    if (!['manager', 'ceo', 'markom'].includes(user.role)) return Response.json({ error: 'Hanya manager / CEO / markom yang boleh mencatat tindak lanjut' }, { status: 403 });
+    const indikator = String(b.indikator || '').trim().slice(0, 200), catatan = String(b.catatan || '').trim().slice(0, 600);
+    if (!indikator || !catatan) return Response.json({ error: 'Indikator & catatan wajib diisi' }, { status: 400 });
+    const tgl = /^\d{4}-\d{2}-\d{2}$/.test(String(b.tgl || '')) ? b.tgl : null;
+    const r = tgl ? await sql`INSERT INTO mi_rapor_tindak (project, indikator, catatan, tgl, oleh) VALUES (${String(b.project || '')}, ${indikator}, ${catatan}, ${tgl}::date, ${user.username}) RETURNING id`
+      : await sql`INSERT INTO mi_rapor_tindak (project, indikator, catatan, oleh) VALUES (${String(b.project || '')}, ${indikator}, ${catatan}, ${user.username}) RETURNING id`;
+    return Response.json({ ok: true, id: r[0].id });
+  }
+  if (b.jenis === 'tindak_hapus') {
+    if (!['manager', 'ceo', 'markom'].includes(user.role)) return Response.json({ error: 'Tidak punya akses' }, { status: 403 });
+    await sql`DELETE FROM mi_rapor_tindak WHERE id = ${Number(b.id) || 0}`;
     return Response.json({ ok: true });
   }
   if (b.jenis === 'gabung') {
