@@ -14,6 +14,8 @@
  * dipasangi crm_gcid={campaignid}. Skrip website (Google Tag Manager) membaca penanda ini dan menambahkan
  * "ref G<id campaign>" ke pesan tombol WhatsApp, sehingga chat dari iklan langsung tercatat ke campaign-nya di CRM.
  * Campaign baru ikut terpasang otomatis pada jadwal berikutnya — staf tidak perlu memasang kode apa pun.
+ * Versi 4 (Des 2026) — materi iklan untuk Ringkasan Iklan di CRM: judul & deskripsi iklan Search (RSA) dan
+ * gambar + judul aset Performance Max / Demand Gen, supaya iklan Google tampil dengan materinya (tidak kosong).
  */
 
 // 1) Alamat CRM — samakan dengan alamat yang dipakai membuka CRM di browser
@@ -99,11 +101,49 @@ function main() {
       'metrics.conversions FROM campaign WHERE ' + rentang + ' AND metrics.impressions > 0');
     while (it.hasNext()) { var r = it.next(); rinci.push(rb(r, 'jaringan', String(r.segments.adNetworkType || '-'))); }
   });
+  // ---- Versi 4: materi iklan (judul, deskripsi, gambar) ----
+  var kreatif = {};
+  function kr(camp, grup, jenis) { var k = camp + '|' + grup; return kreatif[k] || (kreatif[k] = { campaign: camp, grup: grup, jenis: jenis, judul: [], deskripsi: [], gambar: [], url: '' }); }
+  function tambah(arr, v, maks) { v = String(v || '').trim(); if (v && arr.indexOf(v) < 0 && arr.length < maks) arr.push(v); }
+  coba('materi search', function () {
+    var it = AdsApp.search("SELECT campaign.name, ad_group.name, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, " +
+      "ad_group_ad.ad.final_urls FROM ad_group_ad WHERE ad_group_ad.status = 'ENABLED' AND campaign.status != 'REMOVED' AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD'");
+    while (it.hasNext()) { var r = it.next(), ad = r.adGroupAd.ad, rsa = ad.responsiveSearchAd || {}, x = kr(r.campaign.name, r.adGroup.name, 'search');
+      (rsa.headlines || []).forEach(function (h) { tambah(x.judul, h.text, 15); });
+      (rsa.descriptions || []).forEach(function (d) { tambah(x.deskripsi, d.text, 4); });
+      if (!x.url && ad.finalUrls && ad.finalUrls.length) x.url = ad.finalUrls[0]; }
+  });
+  coba('materi pmax', function () {
+    var it = AdsApp.search("SELECT campaign.name, asset_group.name, asset_group_asset.field_type, asset.type, asset.text_asset.text, asset.image_asset.full_size.url " +
+      "FROM asset_group_asset WHERE asset_group_asset.status != 'REMOVED' AND campaign.status != 'REMOVED'");
+    while (it.hasNext()) { var r = it.next(), f = String(r.assetGroupAsset.fieldType || ''), a = r.asset || {}, x = kr(r.campaign.name, r.assetGroup.name, 'pmax');
+      if (a.type === 'IMAGE' && a.imageAsset && a.imageAsset.fullSize && a.imageAsset.fullSize.url) tambah(x.gambar, a.imageAsset.fullSize.url, 6);
+      else if (/HEADLINE/.test(f) && a.textAsset) tambah(x.judul, a.textAsset.text, 15);
+      else if (/DESCRIPTION/.test(f) && a.textAsset) tambah(x.deskripsi, a.textAsset.text, 4); }
+  });
+  coba('materi demand gen', function () {
+    var it = AdsApp.search("SELECT campaign.name, ad_group.name, ad_group_ad.ad.demand_gen_multi_asset_ad.headlines, ad_group_ad.ad.demand_gen_multi_asset_ad.descriptions, " +
+      "ad_group_ad.ad.demand_gen_multi_asset_ad.marketing_images, ad_group_ad.ad.final_urls FROM ad_group_ad WHERE ad_group_ad.status = 'ENABLED' AND campaign.status != 'REMOVED' " +
+      "AND ad_group_ad.ad.type = 'DEMAND_GEN_MULTI_ASSET_AD'");
+    var nama = {};
+    while (it.hasNext()) { var r = it.next(), ad = r.adGroupAd.ad, dg = ad.demandGenMultiAssetAd || {}, x = kr(r.campaign.name, r.adGroup.name, 'demand_gen');
+      (dg.headlines || []).forEach(function (h) { tambah(x.judul, h.text, 15); });
+      (dg.descriptions || []).forEach(function (d) { tambah(x.deskripsi, d.text, 4); });
+      (dg.marketingImages || []).forEach(function (m) { if (m.asset) { x.gambarRes = x.gambarRes || []; if (x.gambarRes.length < 6) x.gambarRes.push(m.asset); nama[m.asset] = true; } });
+      if (!x.url && ad.finalUrls && ad.finalUrls.length) x.url = ad.finalUrls[0]; }
+    var res = Object.keys(nama), urlAset = {};
+    for (var i = 0; i < res.length; i += 100) {
+      var it2 = AdsApp.search("SELECT asset.resource_name, asset.image_asset.full_size.url FROM asset WHERE asset.resource_name IN ('" + res.slice(i, i + 100).join("','") + "')");
+      while (it2.hasNext()) { var g = it2.next(); if (g.asset.imageAsset && g.asset.imageAsset.fullSize) urlAset[g.asset.resourceName] = g.asset.imageAsset.fullSize.url; }
+    }
+    Object.keys(kreatif).forEach(function (k) { var x = kreatif[k]; (x.gambarRes || []).forEach(function (rn) { if (urlAset[rn]) tambah(x.gambar, urlAset[rn], 6); }); delete x.gambarRes; });
+  });
   function coba(nama, f) { try { f(); } catch (e) { galat.push(nama + ': ' + e); Logger.log('Lewati ' + nama + ' — ' + e); } }
 
   var kiriman = {
     akun: { id: akun.getCustomerId(), nama: akun.getName() },
-    dari: dari, sampai: sampai, campaigns: campaigns, rows: rows, rinci: rinci, versi: 2, galat: galat
+    dari: dari, sampai: sampai, campaigns: campaigns, rows: rows, rinci: rinci, versi: 4, galat: galat,
+    kreatif: Object.keys(kreatif).map(function (k) { return kreatif[k]; })
   };
   var res = UrlFetchApp.fetch(CRM_URL, {
     method: 'post', contentType: 'application/json', headers: { 'x-crm-key': KUNCI },
