@@ -80,6 +80,13 @@ function skorPersona(l, p) {
   return { skor: s, terisi, kat };
 }
 
+let waLeadSiap = false;
+async function siapWaLead(sql) {
+  if (waLeadSiap) return;
+  try { await sql`ALTER TABLE mi_ga4_daily ADD COLUMN IF NOT EXISTS wa_lead integer NOT NULL DEFAULT 0`; } catch {}
+  waLeadSiap = true;
+}
+
 export async function GET(req) {
   const { user, err } = await akses(); if (err) return err;
   const sql = db();
@@ -291,6 +298,20 @@ export async function GET(req) {
 
   // Website & SEO (hasil tarikan konektor GA4 + Search Console)
   let ga4 = [], gsc = [], synclog = [], syncsehat = [];
+  // Chat WA dari formulir website (event GA4 generate_lead): dihitung sejak event mulai tercatat, dibanding lead bersumber Website di rentang yang sama
+  let webWa = null;
+  try {
+    await siapWaLead(sql);
+    const mw = (await sql`SELECT min(tgl)::text AS m FROM mi_ga4_daily WHERE wa_lead > 0`)[0]?.m || null;
+    if (mw) {
+      const a = d1 && d1 > mw ? d1 : mw;
+      const [k] = await sql`SELECT COALESCE(sum(wa_lead), 0)::int AS n FROM mi_ga4_daily
+        WHERE tgl >= ${a}::date AND (${d2}::date IS NULL OR tgl <= ${d2}::date) AND source_medium !~* '(cpc|ppc|paid|(^|[^a-z])ads?([^a-z]|$))'`;
+      const [l] = await sql`SELECT count(*)::int AS n FROM leads
+        WHERE sumber ILIKE 'website' AND tgl >= ${a}::date AND (${d2}::date IS NULL OR tgl <= ${d2}::date) AND (${proj}::text IS NULL OR project = ${proj})`;
+      webWa = { mulai: mw, dari: a, chat: k.n, lead: l.n };
+    }
+  } catch {}
   try {
     [ga4, gsc, synclog, syncsehat] = await Promise.all([
       sql`SELECT source_medium, sum(sessions)::int AS sessions, sum(users)::int AS users, sum(key_events)::int AS key_events
@@ -459,7 +480,7 @@ export async function GET(req) {
   } catch {}
   let capi = null;
   try { const { ringkasCapi } = await import('@/lib/meta-capi'); capi = await ringkasCapi(sql); } catch {}
-  return Response.json({ mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
+  return Response.json({ webWa, mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
 }
 
 async function _POST(req) {
