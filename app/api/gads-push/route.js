@@ -136,6 +136,28 @@ export async function POST(req) {
 
     // Versi 2 script: rincian kata kunci, lokasi, pangsa tayang pencarian, jaringan (untuk Report Marketing)
     let nRinci = 0;
+    // Versi 4: materi iklan (judul, deskripsi, gambar) per campaign & ad group / asset group — untuk Ringkasan Iklan
+    let nKreatif = 0;
+    if (Array.isArray(b?.kreatif)) {
+      try {
+        await sql`CREATE TABLE IF NOT EXISTS mi_gads_kreatif (campaign text NOT NULL, grup text NOT NULL DEFAULT '', jenis text, judul jsonb, deskripsi jsonb,
+          gambar jsonb, url text, akun text, updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (campaign, grup))`;
+        const daftarK = b.kreatif.filter(k => k && k.campaign).slice(0, 300);
+        const nmK = [...new Set(daftarK.map(k => String(k.campaign)))];
+        if (nmK.length) await sql`DELETE FROM mi_gads_kreatif WHERE akun = ${akunId.replace(/-/g, '')} AND NOT (campaign = ANY(${nmK}::text[]))`;
+        for (const k of daftarK) {
+          const arr = (v, n, m) => (Array.isArray(v) ? v : []).map(x => String(x || '').slice(0, m)).filter(Boolean).slice(0, n);
+          const gbr = arr(k.gambar, 6, 1000).filter(u => /^https:\/\//.test(u));
+          await sql`INSERT INTO mi_gads_kreatif (campaign, grup, jenis, judul, deskripsi, gambar, url, akun, updated_at)
+            VALUES (${String(k.campaign).slice(0, 300)}, ${String(k.grup || '').slice(0, 300)}, ${String(k.jenis || '').slice(0, 40)},
+              ${JSON.stringify(arr(k.judul, 15, 120))}::jsonb, ${JSON.stringify(arr(k.deskripsi, 4, 300))}::jsonb, ${JSON.stringify(gbr)}::jsonb,
+              ${String(k.url || '').slice(0, 1000)}, ${akunId.replace(/-/g, '')}, now())
+            ON CONFLICT (campaign, grup) DO UPDATE SET jenis = EXCLUDED.jenis, judul = EXCLUDED.judul, deskripsi = EXCLUDED.deskripsi,
+              gambar = EXCLUDED.gambar, url = EXCLUDED.url, akun = EXCLUDED.akun, updated_at = now()`;
+          nKreatif++;
+        }
+      } catch (e) { console.error('gads kreatif', e); }
+    }
     const rinci = Array.isArray(b?.rinci) ? b.rinci : null;
     if (rinci) {
       try {
@@ -176,7 +198,7 @@ export async function POST(req) {
     const pesan = `${dari} s.d. ${sampai} · akun ${akunNama || akunId} · ${new Set(data.map(x => x[2])).size} campaign · spend ${rp(totalSpend)}`
       + (baru ? ` · ${baru} campaign baru terdaftar` : '')
       + (rinci ? ` · rincian ${nRinci} baris (kata kunci/lokasi/pangsa tayang)` : ' · script versi lama (tanpa kata kunci & lokasi)')
-      + (Array.isArray(b?.galat) && b.galat.length ? ` · dilewati: ${b.galat.join('; ').slice(0, 200)}` : '');
+      + (nKreatif ? ` · materi ${nKreatif} iklan` : '') + (Array.isArray(b?.galat) && b.galat.length ? ` · dilewati: ${b.galat.join('; ').slice(0, 200)}` : '');
     await catat('sukses', data.length, pesan);
     return Response.json({ ok: true, pesan });
   } catch (e) {
