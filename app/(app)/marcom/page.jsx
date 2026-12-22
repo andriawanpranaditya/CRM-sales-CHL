@@ -7,6 +7,10 @@ import SeoPanel from '@/components/SeoPanel';
 import KreatifCampaign from '@/components/KreatifCampaign';
 import RingkasanIklan from '@/components/RingkasanIklan';
 
+// Catatan tindak lanjut saran Diagnosa → teks pendek "✅ Sudah dikerjakan …"
+const tglPendek = t => { const [y, m, d] = String(t || '').split('-'); return d ? `${Number(d)} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][Number(m) - 1]} ${y}` : ''; };
+const sudahTeks = r => r.tindak && r.tindak.length ? ` ✅ Sudah dikerjakan ${tglPendek(r.tindak[0].tgl)}: ${r.tindak[0].catatan}` : '';
+
 const PLATFORM = ['Instagram', 'Facebook', 'Tiktok', 'Google', 'Youtube', 'Website', 'Lainnya'];
 const FORMAT = ['Reels / Short Video', 'Carousel', 'Single Post', 'Story', 'Video Panjang', 'Live', 'Search Ads', 'Display / Banner', 'Lainnya'];
 const TUJUAN_C = ['leads', 'awareness', 'engagement', 'promo', 'traffic', 'event'];
@@ -75,6 +79,7 @@ export default function MarcomPage() {
   const [formManual, setFormManual] = useState(false);
   const [iSort, setISort] = useState({ key: 'hasil', dir: 'desc' }); // urutan tabel Performa per Iklan
   const [iAktif, setIAktif] = useState(false); // hanya iklan yang sedang aktif
+  const [tindakEdit, setTindakEdit] = useState(null); // { indikator, catatan } — catat saran Diagnosa yang sudah dikerjakan
   const [personaEdit, setPersonaEdit] = useState(null); // { project, areaInti, areaLuas, hargaMin, usiaMin, usiaMax, tujuan, catatan }
   const [kSort, setKSort] = useState({ key: 'tgl', dir: 'desc' }); // urutan tabel konten
   const [showSpendManual, setShowSpendManual] = useState(false);
@@ -603,7 +608,9 @@ export default function MarcomPage() {
       'Percepat dengan pra-persetujuan KPR sebelum kunjungan dan batas waktu promo hadiah yang jelas.');
     const URUT_LAPIS = ['Jangkauan', 'Algoritma & engagement', 'Iklan', 'Niat beli', 'Kualitas lead', 'Kunjungan', 'Penjualan'];
     const posisi = l => { const i = URUT_LAPIS.indexOf(l); return i < 0 ? 99 : i; };
-    return rows.map((r, i) => ({ ...r, _i: i })).sort((a, b) => posisi(a.lapis) - posisi(b.lapis) || a._i - b._i);
+    // tindak lanjut yang sudah dicatat untuk indikator ini (project terpilih atau semua project)
+    const tdk = (data.tindak || []).filter(t => !fProj || !t.project || t.project === fProj);
+    return rows.map((r, i) => ({ ...r, _i: i, tindak: tdk.filter(t => t.indikator === r.indikator) })).sort((a, b) => posisi(a.lapis) - posisi(b.lapis) || a._i - b._i);
   }, [data, rrRata, totalEng, totFunnel, paidFunnel, totSpend, fProj, rentang, ekstra]); // eslint-disable-line
 
   // ===== Brief Bulan Depan (Fase 3): disusun dari data yang terbukti, bukan template =====
@@ -638,9 +645,9 @@ export default function MarcomPage() {
     const nl = camp.filter(c => !offline(c.k) && nonLead(c.k));
     if (nl.length) L.iklan.push(`Campaign jangkauan/kunjungan (${nl.map(c => `${c.k} ${fmtRp(Math.round(c.sp))}`).join(' · ')}) dinilai dari biaya per kunjungan profil/view dan pertumbuhan follower dalam usia persona, bukan dari jumlah lead — jaga porsinya ≤30% dari total spend.`);
     camp.filter(c => offline(c.k) && !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Offline ${c.k} — ${fmtRp(Math.round(c.sp))} biaya berjalan tanpa lead tercatat: isi "tahu dari mana" di setiap lead Walk In dan tandai campaign ini pada lead yang menyebut banner/billboard (Tandai Lead Massal), baru evaluasi perpanjangan kontrak.`));
-    rapor.filter(r => r.lapis === 'Iklan' && r.vonis === '🔴').forEach(r => L.iklan.push(`${r.indikator} ${r.txt} → ${r.saran}`));
+    rapor.filter(r => r.lapis === 'Iklan' && r.vonis === '🔴').forEach(r => L.iklan.push(`${r.indikator} ${r.txt} → ${r.saran}${sudahTeks(r)}`));
     if (!L.iklan.length) L.iklan.push('Struktur iklan sudah sehat; uji 1 variasi kreatif baru per campaign setiap 2 minggu.');
-    rapor.filter(r => ['Kualitas lead', 'Niat beli', 'Kunjungan', 'Penjualan'].includes(r.lapis) && r.vonis === '🔴').forEach(r => L.tim.push(`${r.indikator} ${r.txt} → ${r.saran}`));
+    rapor.filter(r => ['Kualitas lead', 'Niat beli', 'Kunjungan', 'Penjualan'].includes(r.lapis) && r.vonis === '🔴').forEach(r => L.tim.push(`${r.indikator} ${r.txt} → ${r.saran}${sudahTeks(r)}`));
     if (!L.tim.length) L.tim.push('Pertahankan disiplin input: kualifikasi lead lengkap, status diperbarui di setiap follow up.');
     return L;
   }, [data, rapor, polaFormat, polaTopik, polaJam, rrRata, spendMap, fProj]); // eslint-disable-line
@@ -649,7 +656,7 @@ export default function MarcomPage() {
   const resumeFinal = useMemo(() => {
     if (!resume) return null;
     const URUT = ['Kualitas lead', 'Penjualan', 'Iklan', 'Niat beli', 'Algoritma & engagement', 'Jangkauan'];
-    const merah = rapor.filter(r => r.vonis === '🔴').sort((a, b) => URUT.indexOf(a.lapis) - URUT.indexOf(b.lapis)).map(r => `${r.indikator}: ${r.txt} (patokan ${r.patokan}) — ${r.saran}`);
+    const merah = rapor.filter(r => r.vonis === '🔴').sort((a, b) => URUT.indexOf(a.lapis) - URUT.indexOf(b.lapis)).map(r => `${r.indikator}: ${r.txt} (patokan ${r.patokan}) — ${r.saran}${sudahTeks(r)}`);
     const semua = [...merah, ...resume.perbaiki];
     const saran = [...(brief?.iklan || []).slice(0, 2), ...resume.saran].filter((x, i, a) => a.indexOf(x) === i);
     return { ringkas: resume.ringkas, perbaiki: semua.slice(0, 5), sisa: Math.max(0, semua.length - 5), saran: saran.slice(0, 5) };
@@ -1225,6 +1232,15 @@ export default function MarcomPage() {
         const projP = fProj || 'BIO DISTRICT';
         const pr = (data.persona || {})[projP];
         const isMgr = data.me && (data.me.role === 'manager' || data.me.role === 'ceo');
+        const bisaTindak = data.me && ['manager', 'ceo', 'markom'].includes(data.me.role);
+        const simpanTindak = async () => {
+          if (!tindakEdit?.catatan?.trim()) return toast('Tulis dulu apa yang sudah dikerjakan');
+          try { await api('/api/marcom', { method: 'PATCH', body: JSON.stringify({ jenis: 'tindak', project: fProj || '', indikator: tindakEdit.indikator, catatan: tindakEdit.catatan }) });
+            toast('Tindak lanjut dicatat ✅'); setTindakEdit(null); await muat(); } catch (e) { toast(e.message); }
+        };
+        const hapusTindak = async id => {
+          try { await api('/api/marcom', { method: 'PATCH', body: JSON.stringify({ jenis: 'tindak_hapus', id }) }); toast('Catatan dihapus'); await muat(); } catch (e) { toast(e.message); }
+        };
         const baris = obj => Object.entries(obj || {}).map(([k, r]) => ({ k, ...r, dinilai: r.n - r.kurang, pc: (r.n - r.kurang) > 0 ? r.cocok / (r.n - r.kurang) : null })).sort((a, b) => b.n - a.n);
         const simpanPersona = async () => {
           try {
@@ -1271,7 +1287,21 @@ export default function MarcomPage() {
                   <td className="num" data-label="Hasil"><b style={{ color: warna[r.vonis] }}>{r.txt}</b></td>
                   <td data-label="Patokan" className="hint">{r.patokan}</td>
                   <td data-label="Vonis" style={{ fontSize: 18 }}>{r.vonis}</td>
-                  <td data-label="Saran" className="hint">{r.vonis === '🟢' ? 'Pertahankan.' : r.vonis === '⚪' ? (r.kurang || 'Data belum cukup untuk dinilai.') : r.saran}</td>
+                  <td data-label="Saran" className="hint">{r.vonis === '🟢' ? 'Pertahankan.' : r.vonis === '⚪' ? (r.kurang || 'Data belum cukup untuk dinilai.') : r.saran}
+                    {(r.tindak || []).map(t => (
+                      <div key={t.id} style={{ marginTop: 6, padding: '5px 8px', borderRadius: 6, background: 'rgba(46,160,67,.10)', borderLeft: '3px solid var(--green)', color: 'inherit' }}>
+                        <b style={{ color: 'var(--green)' }}>✅ Sudah dikerjakan · {tglPendek(t.tgl)}</b>{t.oleh ? <span className="hint"> · {t.oleh}</span> : null}
+                        <div>{t.catatan}</div>
+                        {bisaTindak && <button className="sort-btn" style={{ padding: '0 6px', marginTop: 3, fontSize: 11 }} onClick={() => hapusTindak(t.id)}>hapus</button>}
+                      </div>))}
+                    {r.tindak?.length ? <div className="hint" style={{ marginTop: 3, fontSize: 11 }}>Vonis di kolom kiri tetap dari data periode ini — akan berubah setelah data dengan setelan baru masuk.</div> : null}
+                    {bisaTindak && r.vonis !== '🟢' && (tindakEdit?.indikator === r.indikator
+                      ? <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <input style={{ flex: '1 1 220px' }} placeholder="Apa yang sudah dikerjakan?" value={tindakEdit.catatan} onChange={e => setTindakEdit({ ...tindakEdit, catatan: e.target.value })} />
+                          <button className="sort-btn" onClick={simpanTindak}>Simpan</button><button className="sort-btn" onClick={() => setTindakEdit(null)}>Batal</button>
+                        </div>
+                      : <div><button className="sort-btn" style={{ padding: '1px 8px', marginTop: 6, fontSize: 11 }} onClick={() => setTindakEdit({ indikator: r.indikator, catatan: '' })}>+ Tandai sudah dikerjakan</button></div>)}
+                  </td>
                 </tr>))}</tbody>
             </table></div>
           </div>
