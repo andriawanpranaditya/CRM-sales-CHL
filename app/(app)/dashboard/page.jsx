@@ -6,6 +6,7 @@ import Toast, { toast } from '@/components/Toast';
 import Link from 'next/link';
 import { api, fmtRp, fmtDate, reminder, catatUnduh, tanpaHeaderCetak, todayISO } from '@/components/util';
 import { htmlKreatifDoc } from '@/lib/campaign-kreatif-html';
+import LeadHarian from '@/components/LeadHarian';
 
 const AKTIF = ['New', 'Cold', 'Warm', 'Hot', 'Appointment', 'Site Visit', 'Booking'];
 
@@ -1210,6 +1211,7 @@ ${marcomHtml}\n<p class="muted" style="margin-top:24px">Report ini dibuat otomat
           ['Reserved', mResSet.size], ['Booking', mBookSet.size]]
           .map(([l, v]) => <div className="kpi" key={l}><div className="lbl">{l}</div><div className="val">{v}</div></div>)}
       </div>
+      <LeadHarian proj={proj} />
       <div className="grid two-col">
         <div className="card">
           <h2>Status Pipeline <span className="hint">(status saat ini dari lead yang masuk {periodeKata}; pergerakan selama periode ada di kartu di bawah)</span></h2>
