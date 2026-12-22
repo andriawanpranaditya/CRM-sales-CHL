@@ -541,12 +541,19 @@ export default function MarcomPage() {
     add('Niat beli', 'Chat iklan Meta yang tercatat jadi lead', rMeta === null ? null : Math.min(1, rMeta), metaChat ? `${pct(Math.min(1, rMeta))} (${leadMeta} dari ${metaChat})` : '—', 'bagus ≥70% · cukup ≥40%', metaChat < 10 ? '⚪' : v(rMeta, 0.7, 0.4),
       'Arahkan iklan Click-to-WhatsApp ke nomor official yang tersambung Inbox WhatsApp: chat otomatis menjadi lead dan campaign-nya terisi dari data iklan Meta. Chat yang masuk ke nomor pribadi sales tetap diinput hari itu juga.');
     // Hanya trafik website non-iklan: klik WA dari iklan Google (google / cpc) dihitung di indikator Google Ads
-    const klikWA = (data.ga4 || []).filter(r => !/cpc|ppc|paid|\bads?\b/i.test(r.source_medium || '')).reduce((t, r) => t + Number(r.key_events || 0), 0);
-    const leadWeb = (data.bySumber || []).filter(r => /website/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
+    // Sejak event generate_lead terpasang: chat WA yang benar-benar terkirim dari formulir website (tombol melayang & tombol halaman).
+    // Sebelumnya: key event klik tombol WA di halaman (belum mencakup tombol melayang).
+    const WW = data.webWa;
+    const fmtTglWa = t => new Date(String(t).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    const klikWA = WW ? WW.chat : (data.ga4 || []).filter(r => !/cpc|ppc|paid|\bads?\b/i.test(r.source_medium || '')).reduce((t, r) => t + Number(r.key_events || 0), 0);
+    const leadWeb = WW ? WW.lead : (data.bySumber || []).filter(r => /website/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
     const rWeb = klikWA ? Math.min(1, leadWeb / klikWA) : null;
-    add('Niat beli', 'Klik WA website yang tercatat jadi lead', rWeb, klikWA ? `${pct(rWeb)} (${leadWeb} dari ${klikWA})` : '—', 'bagus ≥70% · cukup ≥40%', klikWA < 10 ? '⚪' : v(rWeb, 0.7, 0.4),
-      'Tombol WA di halaman website organik memakai kode campaign "Website" (buat sekali di Daftar Campaign, platform Website) dan mengarah ke nomor official — lead terbentuk otomatis lewat Inbox WhatsApp dengan sumber Website. Klik WA dari halaman iklan Google dihitung di indikator Google Ads.',
-      `Baru ${klikWA} klik WA dari website non-iklan di periode ini (minimal 10 untuk dinilai) — pilih periode yang lebih panjang.`);
+    add('Niat beli', WW ? 'Chat WA dari formulir website yang tercatat jadi lead' : 'Klik WA website yang tercatat jadi lead', rWeb,
+      klikWA ? `${pct(rWeb)} (${leadWeb} dari ${klikWA})${WW ? ` · sejak ${fmtTglWa(WW.dari)}` : ''}` : '—',
+      'bagus ≥70% · cukup ≥40%', klikWA < 10 ? '⚪' : v(rWeb, 0.7, 0.4),
+      'Chat dari formulir website masuk ke nomor official — pastikan setiap chat dibalas dan tercatat di CRM dengan sumber Website (lewat Inbox WhatsApp atau input Marcom hari itu juga). Klik WA dari halaman iklan Google dihitung di indikator Google Ads.',
+      WW ? `Baru ${klikWA} chat WA dari formulir website (non-iklan) sejak pencatatan dimulai ${fmtTglWa(WW.mulai)} — minimal 10 untuk dinilai.`
+        : `Baru ${klikWA} klik WA dari website non-iklan di periode ini (minimal 10 untuk dinilai) — pencatatan chat dari formulir website (termasuk tombol melayang) aktif setelah tarikan GA4 berikutnya.`);
     // Kualitas lead (persona)
     const ft = data.fit?.total || { n: 0 };
     const dinilai = ft.n - (ft.kurang || 0);
