@@ -747,6 +747,7 @@ async function tarikMetaAds(sql, opsi = {}) {
   const since = historis ? opsi.dari : adaApi && !opsi.ulang ? (mundur > MULAI ? mundur : MULAI) : MULAI; // tarikan pertama / ulang=1: sejak titik mulai analisa
   const until = historis && opsi.sampai && opsi.sampai < hariIni ? opsi.sampai : hariIni;
   const rows = [], statusCamp = {}, objCamp = {}, dibuatCamp = {}, akunCamp = {};
+  const catatStatus = []; let nStatusTambahan = 0;
   for (const acc of akun) {
     // Semua status — termasuk ARCHIVED/DELETED. Bawaan Graph API menyembunyikan campaign yang diarsipkan/dihapus,
     // akibatnya status campaign itu di CRM tidak pernah diperbarui & tertahan "Aktif".
@@ -762,23 +763,42 @@ async function tarikMetaAds(sql, opsi = {}) {
     daftarCamp.forEach(c => { if (statusCamp[c.name] !== 'ACTIVE') statusCamp[c.name] = c.effective_status; objCamp[c.name] = objCamp[c.name] || c.objective;
       if (!akunCamp[c.name]) akunCamp[c.name] = acc;
       if (c.created_time && (!dibuatCamp[c.name] || c.created_time > dibuatCamp[c.name])) dibuatCamp[c.name] = c.created_time; });
+    const idTerdaftar = new Set();
     try {
       let ua = `https://graph.facebook.com/${GV()}/act_${acc}/ads?fields=id,name,effective_status,campaign{name}&limit=300&access_token=${encodeURIComponent(process.env.META_TOKEN)}`, h = 0;
       const semua = [];
       while (ua && h < 10) { const j = await graphUrl(ua); ua = j.paging?.next || null; h++; semua.push(...(j.data || [])); }
+      semua.forEach(a => idTerdaftar.add(String(a.id)));
       for (let i = 0; i < semua.length; i += 500) {
         const b = semua.slice(i, i + 500);
         await sql`INSERT INTO mi_ad_status (ad_id, nama, campaign, status)
           SELECT * FROM unnest(${b.map(a => a.id)}::text[], ${b.map(a => a.name || '')}::text[], ${b.map(a => a.campaign?.name || '')}::text[], ${b.map(a => a.effective_status || '')}::text[])
           ON CONFLICT (ad_id) DO UPDATE SET nama = EXCLUDED.nama, campaign = EXCLUDED.campaign, status = EXCLUDED.status, updated_at = now()`;
       }
-    } catch (e) { console.error('status iklan', e); }
+    } catch (e) { console.error('status iklan', e); catatStatus.push('daftar iklan gagal: ' + String(e.message || e).slice(0, 80)); }
+    const awalBaris = rows.length;
     let url = `https://graph.facebook.com/${GV()}/act_${acc}/insights?level=ad&time_increment=1`
       + `&time_range=${encodeURIComponent(JSON.stringify({ since, until }))}`
       + `&fields=campaign_name,ad_id,ad_name,spend,impressions,reach,inline_link_clicks,actions,video_thruplay_watched_actions&limit=500`
       + `&access_token=${encodeURIComponent(process.env.META_TOKEN)}`;
     let halaman = 0;
     while (url && halaman < 40) { const j = await graphUrl(url); (j.data || []).forEach(x => { if (x.campaign_name && !akunCamp[x.campaign_name]) akunCamp[x.campaign_name] = acc; }); rows.push(...(j.data || [])); url = j.paging?.next || null; halaman++; }
+    // Iklan yang punya data tayang tapi tidak ikut di daftar iklan akun (mis. postingan IG yang di-boost) — ambil statusnya langsung per id,
+    // supaya status "Tayang" & gambar materinya (diambil dari tabel status) ikut tercatat
+    const hilang = [...new Set(rows.slice(awalBaris).map(x => String(x.ad_id || '')).filter(id => /^\d+$/.test(id) && !idTerdaftar.has(id)))];
+    for (let i = 0; i < hilang.length; i += 50) {
+      try {
+        const ids = hilang.slice(i, i + 50);
+        const j = await graphUrl(`https://graph.facebook.com/${GV()}/?ids=${ids.join(',')}&fields=id,name,effective_status,campaign{name}&access_token=${encodeURIComponent(process.env.META_TOKEN)}`);
+        const b = Object.values(j || {}).filter(a => a && a.id);
+        if (b.length) {
+          await sql`INSERT INTO mi_ad_status (ad_id, nama, campaign, status)
+            SELECT * FROM unnest(${b.map(a => String(a.id))}::text[], ${b.map(a => a.name || '')}::text[], ${b.map(a => a.campaign?.name || '')}::text[], ${b.map(a => a.effective_status || '')}::text[])
+            ON CONFLICT (ad_id) DO UPDATE SET nama = EXCLUDED.nama, campaign = EXCLUDED.campaign, status = EXCLUDED.status, updated_at = now()`;
+          nStatusTambahan += b.length;
+        }
+      } catch (e) { console.error('status iklan per id', e); catatStatus.push('status per iklan gagal: ' + String(e.message || e).slice(0, 80)); }
+    }
   }
   // Petakan nama campaign Meta ke daftar campaign CRM (tidak peka huruf besar/kecil); yang belum ada didaftarkan otomatis
   const peta = await petaCampaign(sql);
@@ -880,7 +900,7 @@ async function tarikMetaAds(sql, opsi = {}) {
   }
   const totalSpend = data.reduce((a, x) => a + x[4], 0);
   return { sumber: 'Meta Ads', status: 'sukses', baris: data.length,
-    pesan: `${since} s.d. ${until} · ${semuaNama.size} campaign · spend Rp${Math.round(totalSpend).toLocaleString('id-ID')}` + (baru ? ` · ${baru} campaign baru terdaftar` : '') + (dikoreksi ? ` · ${dikoreksi} campaign dipindah ke project akun iklannya` : '') + ` · ${akun.length} akun iklan` + (nYatim ? ` · ${nYatim} campaign tak ada lagi di Ads Manager → Selesai` : '') };
+    pesan: `${since} s.d. ${until} · ${semuaNama.size} campaign · spend Rp${Math.round(totalSpend).toLocaleString('id-ID')}` + (baru ? ` · ${baru} campaign baru terdaftar` : '') + (nStatusTambahan ? ` · status ${nStatusTambahan} iklan di luar daftar akun` : '') + (catatStatus.length ? ' · ' + [...new Set(catatStatus)].join(' · ') : '') + (dikoreksi ? ` · ${dikoreksi} campaign dipindah ke project akun iklannya` : '') + ` · ${akun.length} akun iklan` + (nYatim ? ` · ${nYatim} campaign tak ada lagi di Ads Manager → Selesai` : '') };
 }
 
 // Colokan konektor berikutnya — aktif otomatis saat env-nya diisi (tanpa ubah kode):
