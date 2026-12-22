@@ -133,6 +133,11 @@ export async function GET(req) {
         suka: m.like_count ?? null, komentar: m.comments_count ?? null, angka: per[m.permalink] || null })) });
     }
 
+    if (bagian === 'adset') { // targeting & anggaran satu ad set (hanya baca) — untuk memeriksa lokasi/usia
+      const id = idObj(q.get('id')); if (!id) return galat('Ad set belum dipilih');
+      return Response.json(await mGet(id, { fields: 'id,name,effective_status,daily_budget,targeting' }));
+    }
+
     if (bagian === 'kreatif') { // detail pengaturan iklan contoh (hanya baca) — untuk menelusuri format iklan
       const id = idObj(q.get('id')); if (!id) return galat('Iklan belum dipilih');
       const ad = await mGet(id, { fields: `id,name,creative{${FIELD_KREATIF}},adset{destination_type,promoted_object,is_dynamic_creative,optimization_goal},campaign{objective}` });
@@ -251,17 +256,28 @@ export async function POST(req) {
     // ---- ubah target usia & gender ad set (lokasi & minat tetap seperti semula) ----
     if (b.aksi === 'target') {
       const id = idObj(b.id); if (!id) return galat('Ad set belum dipilih');
+      const adaUsia = b.usia_min != null && b.usia_min !== '';
       const min = Math.round(Number(b.usia_min)), maks = Math.round(Number(b.usia_maks));
-      if (!(min >= 18 && maks <= 65 && min <= maks)) return galat('Rentang usia harus antara 18 dan 65');
+      if (adaUsia && !(min >= 18 && maks <= 65 && min <= maks)) return galat('Rentang usia harus antara 18 dan 65');
+      // lokasi opsional: titik radius [{nama, lat, lng, km}] — menggantikan seluruh lokasi ad set (batas keras, juga saat Advantage+ audience aktif)
+      let titik = null;
+      if (Array.isArray(b.lokasi) && b.lokasi.length) {
+        titik = b.lokasi.slice(0, 20).map(x => ({ lat: Number(x.lat), lng: Number(x.lng), km: Math.round(Number(x.km)), nama: String(x.nama || '').slice(0, 60) }));
+        if (titik.some(x => !(x.lat >= -11 && x.lat <= 6 && x.lng >= 95 && x.lng <= 141))) return galat('Titik lokasi harus di wilayah Indonesia');
+        if (titik.some(x => !(x.km >= 1 && x.km <= 80))) return galat('Radius lokasi harus 1–80 km');
+      }
+      if (!adaUsia && !titik) return galat('Isi usia atau lokasi yang mau diubah');
       const o = await mGet(id, { fields: 'name,targeting' });
       const t = { ...(o.targeting || {}) };
-      if (t.targeting_automation?.advantage_audience === 1) {
+      if (titik) t.geo_locations = { custom_locations: titik.map(x => ({ latitude: x.lat, longitude: x.lng, radius: x.km, distance_unit: 'kilometer', ...(x.nama ? { name: x.nama } : {}) })),
+        location_types: ['home', 'recent'] };
+      if (!adaUsia) { /* usia tetap seperti semula */ } else if (t.targeting_automation?.advantage_audience === 1) {
         // Advantage+ audience: usia pilihan Anda menjadi SARAN (age_range); batas kerasnya hanya usia minimum (maks 25) dan Meta mewajibkan batas atas 65
         t.age_range = [min, maks]; t.age_min = Math.min(min, 25); t.age_max = 65;
       } else { t.age_min = min; t.age_max = maks; delete t.age_range; }
-      if (b.gender === 'pria') t.genders = [1]; else if (b.gender === 'wanita') t.genders = [2]; else delete t.genders;
+      if (adaUsia) { if (b.gender === 'pria') t.genders = [1]; else if (b.gender === 'wanita') t.genders = [2]; else delete t.genders; }
       await mPost(id, { targeting: t });
-      await log('Update', `target ad set: ${o.name} · usia ${min}–${maks} · ${b.gender || 'semua'}`);
+      await log('Update', `target ad set: ${o.name}` + (adaUsia ? ` · usia ${min}–${maks} · ${b.gender || 'semua'}` : '') + (titik ? ` · lokasi ${titik.map(x => `${x.nama || x.lat + ',' + x.lng} +${x.km} km`).join(', ')}` : ''));
       return Response.json({ ok: true, saran: t.targeting_automation?.advantage_audience === 1 });
     }
 
