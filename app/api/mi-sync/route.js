@@ -70,17 +70,48 @@ async function tarikGA4(sql) {
     const tglIso = tgl.slice(0, 4) + '-' + tgl.slice(4, 6) + '-' + tgl.slice(6, 8);
     const sm = (r.dimensionValues[1].value || '(not set)').slice(0, 190);
     const [sess, usr, kev] = r.metricValues.map(v => Number(v.value) || 0);
-    m.set(tglIso + '|' + sm, [tglIso, sm, sess, usr, kev]);
+    m.set(tglIso + '|' + sm, [tglIso, sm, sess, usr, kev, 0]);
   }
+  // Chat WA yang benar-benar terkirim dari formulir website (event generate_lead, dipasang 22 Des 2026) — per tanggal & sumber
+  let catWa = '';
+  try {
+    await sql`ALTER TABLE mi_ga4_daily ADD COLUMN IF NOT EXISTS wa_lead integer NOT NULL DEFAULT 0`;
+    const jw = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${prop}:runReport`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate: d1, endDate: d2 }],
+        dimensions: [{ name: 'date' }, { name: 'sessionSourceMedium' }],
+        metrics: [{ name: 'eventCount' }],
+        dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'generate_lead' } } },
+        limit: 10000,
+      }),
+    }).then(r => r.json());
+    if (jw.error) throw new Error(jw.error.message || 'error');
+    let nWa = 0;
+    for (const r of jw.rows || []) {
+      const tgl = r.dimensionValues[0].value, tglIso = tgl.slice(0, 4) + '-' + tgl.slice(4, 6) + '-' + tgl.slice(6, 8);
+      const sm = (r.dimensionValues[1].value || '(not set)').slice(0, 190), n = Number(r.metricValues[0].value) || 0;
+      const k = tglIso + '|' + sm, ada = m.get(k);
+      if (ada) ada[5] = n; else m.set(k, [tglIso, sm, 0, 0, 0, n]);
+      nWa += n;
+    }
+    catWa = ` · chat WA formulir ${nWa}`;
+  } catch (e) { catWa = ' · chat WA formulir gagal: ' + String(e.message || e).slice(0, 100); }
   const all = [...m.values()];
   // GA4 memproses ulang data 1–2 hari terakhir (mis. "(data not available)" dipindah ke sumber aslinya):
   // ganti seluruh jendela tarikan agar baris lama tidak tertinggal & terhitung dobel
   if (all.length) await sql`DELETE FROM mi_ga4_daily WHERE tgl BETWEEN ${d1}::date AND ${d2}::date`;
   for (let i = 0; i < all.length; i += 1000) {
     const b = all.slice(i, i + 1000);
-    await sql`INSERT INTO mi_ga4_daily (tgl, source_medium, sessions, users, key_events)
-      SELECT * FROM unnest(${b.map(x => x[0])}::date[], ${b.map(x => x[1])}::text[], ${b.map(x => x[2])}::int[], ${b.map(x => x[3])}::int[], ${b.map(x => x[4])}::int[])
-      ON CONFLICT (tgl, source_medium) DO UPDATE SET sessions = EXCLUDED.sessions, users = EXCLUDED.users, key_events = EXCLUDED.key_events`;
+    if (catWa.includes('gagal')) {
+      await sql`INSERT INTO mi_ga4_daily (tgl, source_medium, sessions, users, key_events)
+        SELECT * FROM unnest(${b.map(x => x[0])}::date[], ${b.map(x => x[1])}::text[], ${b.map(x => x[2])}::int[], ${b.map(x => x[3])}::int[], ${b.map(x => x[4])}::int[])
+        ON CONFLICT (tgl, source_medium) DO UPDATE SET sessions = EXCLUDED.sessions, users = EXCLUDED.users, key_events = EXCLUDED.key_events`;
+    } else {
+      await sql`INSERT INTO mi_ga4_daily (tgl, source_medium, sessions, users, key_events, wa_lead)
+        SELECT * FROM unnest(${b.map(x => x[0])}::date[], ${b.map(x => x[1])}::text[], ${b.map(x => x[2])}::int[], ${b.map(x => x[3])}::int[], ${b.map(x => x[4])}::int[], ${b.map(x => x[5])}::int[])
+        ON CONFLICT (tgl, source_medium) DO UPDATE SET sessions = EXCLUDED.sessions, users = EXCLUDED.users, key_events = EXCLUDED.key_events, wa_lead = EXCLUDED.wa_lead`;
+    }
   }
   // Halaman pendaratan dari pencarian organik (untuk tabel SEO per halaman) — sejak awal analisa
   let catLanding = '';
@@ -118,7 +149,7 @@ async function tarikGA4(sql) {
     }
     catLanding = ` · halaman organik ${al.length} baris`;
   } catch (e) { catLanding = ' · halaman organik gagal: ' + String(e.message || e).slice(0, 120); }
-  return { sumber: 'GA4', status: 'sukses', baris: all.length, pesan: `${d1} s.d. ${d2}${catLanding}` };
+  return { sumber: 'GA4', status: 'sukses', baris: all.length, pesan: `${d1} s.d. ${d2}${catWa}${catLanding}` };
 }
 
 // Search Console: satu permintaan bisa sampai 25.000 baris — dipaging bila lebih
