@@ -30,7 +30,7 @@ function jenis(a) {
 // Pembanding dihitung per tujuan DAN per project (biaya lead rumah subsidi Permai tidak dibandingkan dengan Bio)
 function nilai(daftar) {
   const grup = {};
-  daftar.forEach(a => { a.jenis = jenis(a); const g = a.jenis + '|' + (a.project || ''); (grup[g] = grup[g] || []).push(a); });
+  daftar.forEach(a => { a.jenis = jenis(a); const g = a.jenis + '|' + (a.project || '') + '|' + (a.platform || 'meta'); (grup[g] = grup[g] || []).push(a); });
   const sum = (arr, k) => arr.reduce((t, x) => t + (Number(x[k]) || 0), 0);
   const hitung = (j, arr) => {
     if (j === 'lead') { const h = sum(arr, 'hasil'); return h ? sum(arr, 'spend') / h : 0; }
@@ -40,11 +40,11 @@ function nilai(daftar) {
   };
   const acuanG = Object.fromEntries(Object.entries(grup).map(([g, arr]) => [g, hitung(g.split('|')[0], arr)]));
   // Ringkasan rata-rata per project untuk iklan lead & traffic
-  const acuan = { lead: [], traffic: [] };
-  Object.entries(grup).forEach(([g, arr]) => { const [j, pj] = g.split('|'); if (acuan[j] && acuanG[g]) acuan[j].push({ project: pj, nilai: acuanG[g], n: arr.length }); });
+  const acuan = { lead: [], traffic: [], awareness: [], interaksi: [] };
+  Object.entries(grup).forEach(([g, arr]) => { const [j, pj, pf] = g.split('|'); if (acuan[j] && acuanG[g]) acuan[j].push({ project: pj, platform: pf, nilai: acuanG[g], n: arr.length }); });
   daftar.forEach(a => {
-    const j = a.jenis, ac = acuanG[j + '|' + (a.project || '')];
-    const [ukur, minN, satuan] = j === 'lead' ? [a.hasil, 3, 'chat/form'] : j === 'traffic' ? [a.klik, 30, 'klik'] : j === 'awareness' ? [a.impresi / 1000, 1, '1.000 tayangan'] : [a.reaksi + a.komentar + a.bagikan + a.simpan, 20, 'interaksi'];
+    const j = a.jenis, ac = acuanG[j + '|' + (a.project || '') + '|' + (a.platform || 'meta')];
+    const [ukur, minN, satuan] = j === 'lead' ? [a.hasil, 3, a.platform === 'google' ? 'konversi Google' : 'chat/form'] : j === 'traffic' ? [a.klik, 30, 'klik'] : j === 'awareness' ? [a.impresi / 1000, 1, '1.000 tayangan'] : [a.reaksi + a.komentar + a.bagikan + a.simpan, 20, 'interaksi'];
     a.biayaPer = ukur ? a.spend / ukur : null; a.satuan = satuan; a.acuan = ac;
     const r = a.biayaPer && ac ? a.biayaPer / ac : null;
     if (!ukur) a.vonis = ac && a.spend >= ac * 1.5 ? 'boros' : 'kurang';
@@ -66,6 +66,31 @@ function nilai(daftar) {
   return { urut, acuan, juara };
 }
 
+// Kotak materi: gambar (Meta / Google PMax), tiruan iklan teks Google Search, atau keterangan bila materi belum ada
+function Materi({ a }) {
+  const box = { width: 180, height: 180, borderRadius: 10, display: 'block' };
+  if (a.thumb) return <a href={a.tautan || undefined} target="_blank" rel="noopener" title={a.tautan ? 'Buka iklan / halaman tujuan' : ''}><img src={a.thumb} alt={a.nama} style={{ ...box, objectFit: 'cover' }} /></a>;
+  if (a.platform === 'google' && (a.judulList || []).length) {
+    let dom = ''; try { dom = new URL(a.tautan).hostname.replace(/^www\./, ''); } catch {}
+    return (
+      <div style={{ ...box, background: '#fff', border: '1px solid #DADCE0', padding: 10, overflow: 'hidden', fontFamily: 'Arial, sans-serif', textAlign: 'left', fontWeight: 400 }}>
+        <div style={{ fontSize: 10, color: '#202124' }}><b>Bersponsor</b></div>
+        <div style={{ fontSize: 10.5, color: '#4D5156', margin: '2px 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dom || 'website'}</div>
+        <div style={{ fontSize: 13, lineHeight: 1.25, color: '#1A0DAB', marginBottom: 5 }}>{a.judulList.slice(0, 3).join(' | ')}</div>
+        <div style={{ fontSize: 10.5, lineHeight: 1.35, color: '#4D5156' }}>{a.teks}</div>
+      </div>);
+  }
+  return <div style={{ ...box, background: 'var(--paper, #F5F2EA)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#8A8F86', fontSize: 11, fontWeight: 400, padding: 10 }}>
+    {a.platform === 'google' ? 'Materi Google Ads tampil setelah script Google Ads versi 4 terpasang' : 'Gambar materi terambil otomatis pada tarikan Meta berikutnya'}</div>;
+}
+
+const KELOMPOK = [
+  ['lead', '🎯 Iklan pencari lead', 'Tujuannya chat WhatsApp / isi form. Dinilai dari biaya per hasil.'],
+  ['traffic', '🚶 Iklan traffic (kunjungan)', 'Tujuannya mendatangkan orang ke profil Instagram / website. Dinilai dari biaya per klik, bukan dari jumlah lead.'],
+  ['awareness', '📣 Iklan awareness (dikenal)', 'Tujuannya menjangkau sebanyak mungkin orang. Dinilai dari biaya per 1.000 tayangan.'],
+  ['interaksi', '💬 Iklan interaksi', 'Tujuannya suka, komentar & share. Dinilai dari biaya per interaksi.'],
+];
+
 export default function RingkasanIklan({ project, d1, d2 }) {
   const [x, setX] = useState(null);
   const [err, setErr] = useState('');
@@ -80,69 +105,90 @@ export default function RingkasanIklan({ project, d1, d2 }) {
   const semua = x?.iklan || [];
   const nTayang = semua.filter(a => a.status === 'ACTIVE').length;
   const daftar = tayang && nTayang ? semua.filter(a => a.status === 'ACTIVE') : semua;
-  const { urut, acuan, juara } = useMemo(() => nilai(daftar.map(a => ({ ...a }))), [daftar]); // eslint-disable-line
-  const tot = k => urut.reduce((t, a) => t + (Number(a[k]) || 0), 0);
+  const { urut, acuan } = useMemo(() => nilai(daftar.map(a => ({ ...a }))), [x, tayang]); // eslint-disable-line
+  const tot = (arr, k) => arr.reduce((t, a) => t + (Number(a[k]) || 0), 0);
   const banyakPj = new Set(urut.map(a => a.project)).size > 1;
   const namaPj = p => String(p || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  const PF = { meta: 'Meta', google: 'Google' };
+  const adaGoogleTanpaMateri = urut.some(a => a.platform === 'google' && !a.adaMateri);
 
   const sel = { padding: '7px 10px', borderTop: '1px solid var(--line, #E6DFD0)', verticalAlign: 'top', fontSize: 12.5, minWidth: 190, maxWidth: 230, textTransform: 'none', letterSpacing: 'normal', textAlign: 'left', whiteSpace: 'normal' };
   const lbl = { ...sel, position: 'sticky', left: 0, background: 'var(--card, #fff)', fontWeight: 700, color: 'var(--muted, #6B6F69)', minWidth: 150, maxWidth: 150, zIndex: 1, fontSize: 12 };
-  const BARIS = [
+  const dash = '—';
+  const BARIS_SEMUA = [
     ['Penilaian', a => { const [t, c, bg] = VONIS[a.vonis]; return <div><span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 999, fontWeight: 700, color: c, background: bg }}>{t}</span><div style={{ marginTop: 5, lineHeight: 1.4 }}>{a.alasan}</div></div>; }],
-    ['Campaign', a => <div><b style={{ wordBreak: 'break-word' }}>{a.campaign}</b>{banyakPj && <div className="hint">{namaPj(a.project)}</div>}<div className="hint">Tujuan: {a.jenis === 'lead' ? 'mencari lead (chat/form)' : a.jenis === 'traffic' ? 'traffic (kunjungan)' : a.jenis === 'awareness' ? 'awareness (jangkauan)' : 'interaksi'}</div></div>],
-    ['Status', a => { const [t, c] = STATUS[a.status] || [a.status ? a.status.toLowerCase().replace(/_/g, ' ') : '—', '#8A8F86']; return <span style={{ color: c, fontWeight: 700 }}>{t}</span>; }],
-    ['Format · CTA', a => [FORMAT[a.format] || a.format || '—', a.cta].filter(Boolean).join(' · ')],
-    ['Tayang', a => a.mulai ? `${tgl(a.mulai)} – ${tgl(a.akhir)}` : '—'],
+    ['Campaign', a => <div><b style={{ wordBreak: 'break-word' }}>{a.campaign}</b><div className="hint">{PF[a.platform] || 'Meta'}{banyakPj ? ' · ' + namaPj(a.project) : ''}</div></div>],
+    ['Status', a => { const [t, c] = a.platform === 'google' ? (a.status === 'ACTIVE' ? ['Tayang', '#1F7A4D'] : ['Tidak tayang 2 hari terakhir', '#8A8F86']) : (STATUS[a.status] || [a.status ? a.status.toLowerCase().replace(/_/g, ' ') : dash, '#8A8F86']); return <span style={{ color: c, fontWeight: 700 }}>{t}</span>; }],
+    ['Format · CTA', a => [FORMAT[a.format] || a.format || dash, a.cta].filter(Boolean).join(' · ')],
+    ['Tayang', a => a.mulai ? `${tgl(a.mulai)} – ${tgl(a.akhir)}` : dash],
     ['Biaya', a => <b>{rp(a.spend)}</b>],
-    ['Tayangan · jangkauan', a => `${ang(a.impresi)} · ${ang(a.reach)} orang`],
-    ['Biaya per 1.000 tayangan', a => a.impresi ? rp(a.spend / a.impresi * 1000) : '—'],
+    ['Tayangan · jangkauan', a => a.reach ? `${ang(a.impresi)} · ${ang(a.reach)} orang` : ang(a.impresi)],
+    ['Biaya per 1.000 tayangan', a => a.impresi ? rp(a.spend / a.impresi * 1000) : dash],
     ['Klik · CTR', a => `${ang(a.klik)} · ${pct(a.klik, a.impresi)}`],
-    ['Biaya per klik', a => a.klik ? rp(a.spend / a.klik) : '—'],
-    ['Hasil (chat/form Meta)', a => <b>{ang(a.hasil)}</b>],
-    ['Biaya per hasil', a => a.hasil ? <b>{rp(a.spend / a.hasil)}</b> : '—'],
-    ['Lead CRM (kode iklan)', a => a.lead ? `${a.lead} lead · ${a.l2} berkualitas` : '—'],
-    ['Video: tahan 3 detik', a => a.views3 ? `${ang(a.views3)} (${pct(a.views3, a.impresi)} tayangan)` : '—'],
-    ['Video: ditonton tuntas', a => a.thruplay ? `${ang(a.thruplay)} (${pct(a.thruplay, a.views3)} dari yang bertahan)` : '—'],
-    ['Interaksi', a => `♥ ${ang(a.reaksi)} · 💬 ${ang(a.komentar)} · ↗ ${ang(a.bagikan)} · 🔖 ${ang(a.simpan)}`],
-    ['Teks iklan', a => a.teks ? <div style={{ maxHeight: 96, overflow: 'auto', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{a.teks}</div> : '—'],
+    ['Biaya per klik', a => a.klik ? rp(a.spend / a.klik) : dash],
+    ['Hasil', a => <span><b>{ang(a.hasil)}</b> <span className="hint">{a.platform === 'google' ? 'konversi Google' : 'chat/form Meta'}</span></span>, ['lead', 'traffic']],
+    ['Biaya per hasil', a => a.hasil ? <b>{rp(a.spend / a.hasil)}</b> : dash, ['lead']],
+    ['Lead CRM', a => a.lead ? `${a.lead} lead · ${a.l2} berkualitas` : dash],
+    ['Video: tahan 3 detik', a => a.views3 ? `${ang(a.views3)} (${pct(a.views3, a.impresi)} tayangan)` : dash],
+    ['Video: ditonton tuntas', a => a.thruplay ? `${ang(a.thruplay)} (${pct(a.thruplay, a.views3)} dari yang bertahan)` : dash],
+    ['Interaksi', a => a.platform === 'google' ? dash : `♥ ${ang(a.reaksi)} · 💬 ${ang(a.komentar)} · ↗ ${ang(a.bagikan)} · 🔖 ${ang(a.simpan)}`],
+    ['Teks iklan', a => a.teks || a.judul ? <div style={{ maxHeight: 96, overflow: 'auto', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{a.platform === 'google' && a.judul ? <b>{a.judul}</b> : null}{a.platform === 'google' && a.judul ? '\n' : ''}{a.teks}</div> : dash],
   ];
+
+  const Tabel = ({ isi, jenisK }) => {
+    const BARIS = BARIS_SEMUA.filter(([, , hanya]) => !hanya || hanya.includes(jenisK))
+      .filter(([t]) => !/^Video/.test(t) || isi.some(a => a.views3));
+    return (
+      <div className="pz-akar no-kartu" style={{ overflowX: 'auto', border: '1px solid var(--line, #E6DFD0)', borderRadius: 12, WebkitOverflowScrolling: 'touch' }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: 'max-content', minWidth: '100%' }}>
+          <thead><tr>
+            <th style={{ ...lbl, borderTop: 'none', verticalAlign: 'bottom' }}>Iklan<div className="hint" style={{ fontWeight: 400 }}>urut dari paling produktif</div></th>
+            {isi.map((a, i) => (
+              <th key={a.ad_id + a.campaign} style={{ ...sel, borderTop: 'none', background: a.juara ? '#FBF4E0' : undefined }}>
+                <div style={{ fontSize: 11, color: 'var(--muted, #6B6F69)', marginBottom: 4 }}>#{i + 1} · {PF[a.platform] || 'Meta'}{a.juara ? ' · 🏆 paling produktif' : ''}</div>
+                <Materi a={a} />
+                <div style={{ marginTop: 6, fontWeight: 700, fontSize: 13, wordBreak: 'break-word' }}>{a.nama}</div>
+              </th>))}
+          </tr></thead>
+          <tbody>{BARIS.map(([t, f]) => (
+            <tr key={t}><td style={lbl}>{t}</td>{isi.map(a => <td key={a.ad_id + a.campaign} style={{ ...sel, background: a.juara ? '#FFFBF0' : undefined }}>{f(a)}</td>)}</tr>))}
+          </tbody>
+        </table>
+      </div>);
+  };
 
   return (
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }}>🖼️ Ringkasan Iklan Meta <span className="hint">— mana iklan yang produktif ({x ? `${tgl(x.d1)} s.d. ${tgl(x.d2)}` : 'memuat…'})</span></h3>
+        <h3 style={{ margin: 0 }}>🖼️ Ringkasan Iklan <span className="hint">— Meta & Google, mana yang produktif ({x ? `${tgl(x.d1)} s.d. ${tgl(x.d2)}` : 'memuat…'})</span></h3>
         {nTayang > 0 && <div style={{ display: 'flex', gap: 6 }}>
-          <button className={'sort-btn' + (tayang ? ' on' : '')} style={tayang ? { fontWeight: 700 } : undefined} onClick={() => setTayang(true)}>Sedang tayang ({nTayang})</button>
-          <button className={'sort-btn' + (!tayang ? ' on' : '')} style={!tayang ? { fontWeight: 700 } : undefined} onClick={() => setTayang(false)}>Semua di periode ({semua.length})</button>
+          <button className="sort-btn" style={tayang ? { fontWeight: 700 } : undefined} onClick={() => setTayang(true)}>Sedang tayang ({nTayang})</button>
+          <button className="sort-btn" style={!tayang ? { fontWeight: 700 } : undefined} onClick={() => setTayang(false)}>Semua di periode ({semua.length})</button>
         </div>}
       </div>
-      {err ? <div className="hint" style={{ marginTop: 8 }}>{err}</div> : !x ? <div className="hint" style={{ marginTop: 8 }}>Memuat iklan…</div> : !urut.length ? <div className="hint" style={{ marginTop: 8 }}>Belum ada iklan Meta berbiaya pada periode & project ini.</div> : <>
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0', fontSize: 13 }}>
-          <span>Total biaya <b>{rp(tot('spend'))}</b></span>
-          <span>Hasil <b>{ang(tot('hasil'))}</b> chat/form</span>
-          {acuan.lead.map(x => <span key={'l' + x.project}>Rata-rata iklan lead{banyakPj ? ' ' + namaPj(x.project) : ''} <b>{rp(x.nilai)}</b> per hasil</span>)}
-          {acuan.traffic.map(x => <span key={'t' + x.project}>Rata-rata iklan traffic{banyakPj ? ' ' + namaPj(x.project) : ''} <b>{rp(x.nilai)}</b> per klik</span>)}
-          {juara.map(j => <span key={'j' + j.ad_id}>🏆 Paling produktif{banyakPj ? ' ' + namaPj(j.project) : ''}: <b>{j.nama}</b> ({rp(j.biayaPer)} per hasil)</span>)}
+      {err ? <div className="hint" style={{ marginTop: 8 }}>{err}</div> : !x ? <div className="hint" style={{ marginTop: 8 }}>Memuat iklan…</div> : !urut.length ? <div className="hint" style={{ marginTop: 8 }}>Belum ada iklan berbiaya pada periode & project ini.</div> : <>
+        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0 4px', fontSize: 13 }}>
+          <span>Total biaya <b>{rp(tot(urut, 'spend'))}</b> · {urut.length} iklan</span>
+          {KELOMPOK.map(([k, j]) => { const isi = urut.filter(a => a.jenis === k); return isi.length ? <span key={k}>{j.split(' ')[0]} {j.replace(/^\S+\s/, '').replace(/ \(.*\)$/, '')}: <b>{rp(tot(isi, 'spend'))}</b> ({Math.round(tot(isi, 'spend') / Math.max(1, tot(urut, 'spend')) * 100)}%)</span> : null; })}
         </div>
-        <div className="pz-akar no-kartu" style={{ overflowX: 'auto', border: '1px solid var(--line, #E6DFD0)', borderRadius: 12, WebkitOverflowScrolling: 'touch' }}>
-          <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: 'max-content', minWidth: '100%' }}>
-            <thead><tr>
-              <th style={{ ...lbl, borderTop: 'none', verticalAlign: 'bottom' }}>Iklan<div className="hint" style={{ fontWeight: 400 }}>urut dari paling produktif</div></th>
-              {urut.map((a, i) => (
-                <th key={a.ad_id + a.campaign} style={{ ...sel, borderTop: 'none', textAlign: 'left', background: a.juara ? '#FBF4E0' : undefined }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted, #6B6F69)', marginBottom: 4 }}>#{i + 1}{a.juara ? ' · 🏆 paling produktif' : ''}</div>
-                  {a.thumb
-                    ? <a href={a.tautan || undefined} target="_blank" rel="noopener" title={a.tautan ? 'Buka pratinjau iklan' : ''}><img src={a.thumb} alt={a.nama} style={{ width: 180, height: 180, objectFit: 'cover', borderRadius: 10, display: 'block' }} /></a>
-                    : <div style={{ width: 180, height: 180, borderRadius: 10, background: 'var(--paper, #F5F2EA)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#8A8F86', fontSize: 11, fontWeight: 400, padding: 10 }}>Gambar materi terambil otomatis pada tarikan Meta berikutnya</div>}
-                  <div style={{ marginTop: 6, fontWeight: 700, fontSize: 13, wordBreak: 'break-word', whiteSpace: 'normal' }}>{a.nama}</div>
-                </th>))}
-            </tr></thead>
-            <tbody>{BARIS.map(([t, f]) => (
-              <tr key={t}><td style={lbl}>{t}</td>{urut.map(a => <td key={a.ad_id + a.campaign} style={{ ...sel, background: a.juara ? '#FFFBF0' : undefined }}>{f(a)}</td>)}</tr>))}
-            </tbody>
-          </table>
-        </div>
-        <p className="hint" style={{ marginTop: 6 }}>Penilaian dibanding rata-rata iklan dengan tujuan yang sama di project yang sama pada periode ini: iklan lead dari biaya per hasil (chat/form versi Meta), iklan traffic dari biaya per klik, awareness dari biaya per 1.000 tayangan. 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM dihitung dari lead yang kolom Konten-nya sama dengan nama iklan. Geser tabel ke samping untuk melihat iklan lainnya; klik gambar untuk membuka pratinjau iklan.</p>
+        {adaGoogleTanpaMateri && <div className="hint" style={{ marginBottom: 6 }}>Materi iklan Google (judul, deskripsi, gambar) masuk setelah script Google Ads diperbarui ke versi 4 di akun Google Ads.</div>}
+        {KELOMPOK.map(([k, judul, ket]) => {
+          const isi = urut.filter(a => a.jenis === k);
+          if (!isi.length) return null;
+          const ac = (acuan[k] || []).map(v => `${PF[v.platform] || 'Meta'}${banyakPj ? ' ' + namaPj(v.project) : ''} ${rp(v.nilai)}`);
+          const satuan = k === 'lead' ? 'per hasil' : k === 'traffic' ? 'per klik' : k === 'awareness' ? 'per 1.000 tayangan' : 'per interaksi';
+          const jr = isi.filter(a => a.juara);
+          return (
+            <div key={k} style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+                <h4 style={{ margin: 0, fontSize: 15 }}>{judul}</h4>
+                <span className="hint">{isi.length} iklan · biaya {rp(tot(isi, 'spend'))}{k !== 'awareness' && k !== 'interaksi' ? ` · ${ang(tot(isi, k === 'lead' ? 'hasil' : 'klik'))} ${k === 'lead' ? 'hasil' : 'klik'}` : ''}{ac.length ? ` · rata-rata ${satuan}: ${ac.join(' · ')}` : ''}</span>
+              </div>
+              <div className="hint" style={{ marginBottom: 6 }}>{ket}{jr.length ? <> 🏆 {jr.map(j => <b key={j.ad_id}>{j.nama} ({rp(j.biayaPer)} {satuan}) </b>)}</> : null}</div>
+              <Tabel isi={isi} jenisK={k} />
+            </div>);
+        })}
+        <p className="hint" style={{ marginTop: 8 }}>Penilaian dibanding rata-rata iklan dengan tujuan, project & platform yang sama pada periode ini (hasil Meta = chat/form, hasil Google = konversi Google, jadi tidak dicampur). 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM: Meta dari lead yang kolom Konten-nya = nama iklan, Google dari lead yang campaign-nya = campaign Google. Geser tabel ke samping untuk iklan lainnya; klik gambar untuk membuka iklan.</p>
       </>}
     </div>
   );
