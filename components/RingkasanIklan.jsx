@@ -27,18 +27,23 @@ function jenis(a) {
   return 'lead';
 }
 
+// Pembanding dihitung per tujuan DAN per project (biaya lead rumah subsidi Permai tidak dibandingkan dengan Bio)
 function nilai(daftar) {
   const grup = {};
-  daftar.forEach(a => { a.jenis = jenis(a); (grup[a.jenis] = grup[a.jenis] || []).push(a); });
+  daftar.forEach(a => { a.jenis = jenis(a); const g = a.jenis + '|' + (a.project || ''); (grup[g] = grup[g] || []).push(a); });
   const sum = (arr, k) => arr.reduce((t, x) => t + (Number(x[k]) || 0), 0);
-  const acuan = {
-    lead: (() => { const s = sum(grup.lead || [], 'spend'), h = sum(grup.lead || [], 'hasil'); return h ? s / h : 0; })(),
-    traffic: (() => { const s = sum(grup.traffic || [], 'spend'), k = sum(grup.traffic || [], 'klik'); return k ? s / k : 0; })(),
-    awareness: (() => { const s = sum(grup.awareness || [], 'spend'), i = sum(grup.awareness || [], 'impresi'); return i ? s / i * 1000 : 0; })(),
-    interaksi: (() => { const s = sum(grup.interaksi || [], 'spend'), i = grup.interaksi ? grup.interaksi.reduce((t, x) => t + x.reaksi + x.komentar + x.bagikan + x.simpan, 0) : 0; return i ? s / i : 0; })(),
+  const hitung = (j, arr) => {
+    if (j === 'lead') { const h = sum(arr, 'hasil'); return h ? sum(arr, 'spend') / h : 0; }
+    if (j === 'traffic') { const k = sum(arr, 'klik'); return k ? sum(arr, 'spend') / k : 0; }
+    if (j === 'awareness') { const i = sum(arr, 'impresi'); return i ? sum(arr, 'spend') / i * 1000 : 0; }
+    const i = arr.reduce((t, x) => t + x.reaksi + x.komentar + x.bagikan + x.simpan, 0); return i ? sum(arr, 'spend') / i : 0;
   };
+  const acuanG = Object.fromEntries(Object.entries(grup).map(([g, arr]) => [g, hitung(g.split('|')[0], arr)]));
+  // Ringkasan rata-rata per project untuk iklan lead & traffic
+  const acuan = { lead: [], traffic: [] };
+  Object.entries(grup).forEach(([g, arr]) => { const [j, pj] = g.split('|'); if (acuan[j] && acuanG[g]) acuan[j].push({ project: pj, nilai: acuanG[g], n: arr.length }); });
   daftar.forEach(a => {
-    const j = a.jenis, ac = acuan[j];
+    const j = a.jenis, ac = acuanG[j + '|' + (a.project || '')];
     const [ukur, minN, satuan] = j === 'lead' ? [a.hasil, 3, 'chat/form'] : j === 'traffic' ? [a.klik, 30, 'klik'] : j === 'awareness' ? [a.impresi / 1000, 1, '1.000 tayangan'] : [a.reaksi + a.komentar + a.bagikan + a.simpan, 20, 'interaksi'];
     a.biayaPer = ukur ? a.spend / ukur : null; a.satuan = satuan; a.acuan = ac;
     const r = a.biayaPer && ac ? a.biayaPer / ac : null;
@@ -52,8 +57,10 @@ function nilai(daftar) {
       : `${rp(a.biayaPer)} per ${satuan}${banding ? ' — ' + banding : ''}.`
         + (a.vonis === 'bagus' ? ' Layak dinaikkan budget-nya.' : a.vonis === 'cukup' ? ' Pertahankan sambil diuji materi pembanding.' : a.vonis === 'mahal' ? ' Ganti materi/penawaran atau alihkan budget ke iklan yang lebih produktif.' : a.vonis === 'kurang' ? ` Tapi baru ${ang(ukur)} ${satuan} — pantau dulu sebelum menilai.` : '');
   });
-  const juara = (grup.lead || []).filter(a => a.vonis === 'bagus').sort((a, b) => a.biayaPer - b.biayaPer)[0] || null;
-  if (juara) juara.juara = true;
+  // Juara per project: iklan lead produktif dengan biaya per hasil termurah
+  const juara = Object.entries(grup).filter(([g]) => g.startsWith('lead|'))
+    .map(([, arr]) => arr.filter(a => a.vonis === 'bagus').sort((a, b) => a.biayaPer - b.biayaPer)[0]).filter(Boolean);
+  juara.forEach(a => { a.juara = true; });
   const urut = [...daftar].sort((a, b) => (b.juara ? 1 : 0) - (a.juara ? 1 : 0) || URUT_V[a.vonis] - URUT_V[b.vonis] || (a.jenis === 'lead' ? 0 : 1) - (b.jenis === 'lead' ? 0 : 1)
     || (a.biayaPer ?? 1e15) / (a.acuan || 1) - (b.biayaPer ?? 1e15) / (b.acuan || 1) || b.spend - a.spend);
   return { urut, acuan, juara };
@@ -75,13 +82,14 @@ export default function RingkasanIklan({ project, d1, d2 }) {
   const daftar = tayang && nTayang ? semua.filter(a => a.status === 'ACTIVE') : semua;
   const { urut, acuan, juara } = useMemo(() => nilai(daftar.map(a => ({ ...a }))), [daftar]); // eslint-disable-line
   const tot = k => urut.reduce((t, a) => t + (Number(a[k]) || 0), 0);
-  const nLead = urut.filter(a => a.jenis === 'lead');
+  const banyakPj = new Set(urut.map(a => a.project)).size > 1;
+  const namaPj = p => String(p || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
-  const sel = { padding: '7px 10px', borderTop: '1px solid var(--line, #E6DFD0)', verticalAlign: 'top', fontSize: 12.5, minWidth: 190, maxWidth: 230 };
+  const sel = { padding: '7px 10px', borderTop: '1px solid var(--line, #E6DFD0)', verticalAlign: 'top', fontSize: 12.5, minWidth: 190, maxWidth: 230, textTransform: 'none', letterSpacing: 'normal', textAlign: 'left', whiteSpace: 'normal' };
   const lbl = { ...sel, position: 'sticky', left: 0, background: 'var(--card, #fff)', fontWeight: 700, color: 'var(--muted, #6B6F69)', minWidth: 150, maxWidth: 150, zIndex: 1, fontSize: 12 };
   const BARIS = [
     ['Penilaian', a => { const [t, c, bg] = VONIS[a.vonis]; return <div><span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 999, fontWeight: 700, color: c, background: bg }}>{t}</span><div style={{ marginTop: 5, lineHeight: 1.4 }}>{a.alasan}</div></div>; }],
-    ['Campaign', a => <div><b style={{ wordBreak: 'break-word' }}>{a.campaign}</b><div className="hint">Tujuan: {a.jenis === 'lead' ? 'mencari lead (chat/form)' : a.jenis === 'traffic' ? 'traffic (kunjungan)' : a.jenis === 'awareness' ? 'awareness (jangkauan)' : 'interaksi'}</div></div>],
+    ['Campaign', a => <div><b style={{ wordBreak: 'break-word' }}>{a.campaign}</b>{banyakPj && <div className="hint">{namaPj(a.project)}</div>}<div className="hint">Tujuan: {a.jenis === 'lead' ? 'mencari lead (chat/form)' : a.jenis === 'traffic' ? 'traffic (kunjungan)' : a.jenis === 'awareness' ? 'awareness (jangkauan)' : 'interaksi'}</div></div>],
     ['Status', a => { const [t, c] = STATUS[a.status] || [a.status ? a.status.toLowerCase().replace(/_/g, ' ') : '—', '#8A8F86']; return <span style={{ color: c, fontWeight: 700 }}>{t}</span>; }],
     ['Format · CTA', a => [FORMAT[a.format] || a.format || '—', a.cta].filter(Boolean).join(' · ')],
     ['Tayang', a => a.mulai ? `${tgl(a.mulai)} – ${tgl(a.akhir)}` : '—'],
@@ -112,11 +120,11 @@ export default function RingkasanIklan({ project, d1, d2 }) {
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '10px 0', fontSize: 13 }}>
           <span>Total biaya <b>{rp(tot('spend'))}</b></span>
           <span>Hasil <b>{ang(tot('hasil'))}</b> chat/form</span>
-          {acuan.lead > 0 && <span>Rata-rata <b>{rp(acuan.lead)}</b> per hasil ({nLead.length} iklan lead)</span>}
-          {acuan.traffic > 0 && <span>Rata-rata <b>{rp(acuan.traffic)}</b> per klik (iklan traffic)</span>}
-          {juara && <span>🏆 Paling produktif: <b>{juara.nama}</b> ({rp(juara.biayaPer)} per hasil)</span>}
+          {acuan.lead.map(x => <span key={'l' + x.project}>Rata-rata iklan lead{banyakPj ? ' ' + namaPj(x.project) : ''} <b>{rp(x.nilai)}</b> per hasil</span>)}
+          {acuan.traffic.map(x => <span key={'t' + x.project}>Rata-rata iklan traffic{banyakPj ? ' ' + namaPj(x.project) : ''} <b>{rp(x.nilai)}</b> per klik</span>)}
+          {juara.map(j => <span key={'j' + j.ad_id}>🏆 Paling produktif{banyakPj ? ' ' + namaPj(j.project) : ''}: <b>{j.nama}</b> ({rp(j.biayaPer)} per hasil)</span>)}
         </div>
-        <div style={{ overflowX: 'auto', border: '1px solid var(--line, #E6DFD0)', borderRadius: 12 }}>
+        <div className="pz-akar no-kartu" style={{ overflowX: 'auto', border: '1px solid var(--line, #E6DFD0)', borderRadius: 12, WebkitOverflowScrolling: 'touch' }}>
           <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: 'max-content', minWidth: '100%' }}>
             <thead><tr>
               <th style={{ ...lbl, borderTop: 'none', verticalAlign: 'bottom' }}>Iklan<div className="hint" style={{ fontWeight: 400 }}>urut dari paling produktif</div></th>
@@ -134,7 +142,7 @@ export default function RingkasanIklan({ project, d1, d2 }) {
             </tbody>
           </table>
         </div>
-        <p className="hint" style={{ marginTop: 6 }}>Penilaian dibanding rata-rata iklan dengan tujuan yang sama di periode & project ini: iklan lead dari biaya per hasil (chat/form versi Meta), iklan traffic dari biaya per klik, awareness dari biaya per 1.000 tayangan. 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM dihitung dari lead yang kolom Konten-nya sama dengan nama iklan. Geser tabel ke samping untuk melihat iklan lainnya; klik gambar untuk membuka pratinjau iklan.</p>
+        <p className="hint" style={{ marginTop: 6 }}>Penilaian dibanding rata-rata iklan dengan tujuan yang sama di project yang sama pada periode ini: iklan lead dari biaya per hasil (chat/form versi Meta), iklan traffic dari biaya per klik, awareness dari biaya per 1.000 tayangan. 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM dihitung dari lead yang kolom Konten-nya sama dengan nama iklan. Geser tabel ke samping untuk melihat iklan lainnya; klik gambar untuk membuka pratinjau iklan.</p>
       </>}
     </div>
   );
