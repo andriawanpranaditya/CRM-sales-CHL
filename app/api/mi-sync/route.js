@@ -682,7 +682,9 @@ async function tarikTargeting(sql, akun, peta) {
         const baris = (j.data || []).map(a => {
           const t = a.targeting || {}, g = t.geo_locations || {};
           const rad = x => x.radius ? ` +${x.radius}${x.distance_unit === 'mile' ? 'mi' : 'km'}` : '';
-          const lokasi = [...(g.countries || []), ...(g.regions || []).map(x => x.name), ...(g.cities || []).map(x => x.name + rad(x)), ...(g.custom_locations || []).map(x => (x.name || 'titik peta') + rad(x))].join(', ');
+          const lokasi = [...(g.countries || []), ...(g.regions || []).map(x => x.name), ...(g.cities || []).map(x => x.name + rad(x)),
+            ...(g.custom_locations || []).map(x => (x.name || x.address_string || 'titik peta') + rad(x)), ...(g.places || []).map(x => (x.name || 'tempat') + rad(x)),
+            ...[...(g.medium_geo_areas || []), ...(g.subcities || []), ...(g.neighborhoods || []), ...(g.geo_markets || []), ...(g.zips || [])].map(x => x.name || x.key)].filter(Boolean).join(', ');
           const minat = (t.flexible_spec || []).flatMap(f => [...(f.interests || []), ...(f.behaviors || []), ...(f.life_events || []), ...(f.family_statuses || [])].map(x => x.name)).join(', ');
           return [a.id, a.campaign?.name ? (peta.get(a.campaign.name.toLowerCase()) || a.campaign.name) : '', a.name || '', a.effective_status || '', t.age_min || null, t.age_max || null,
             (t.genders || []).length ? t.genders.map(x => x === 1 ? 'pria' : 'wanita').join(', ') : 'semua', lokasi, minat,
