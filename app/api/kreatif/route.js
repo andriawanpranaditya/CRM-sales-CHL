@@ -50,6 +50,42 @@ export async function GET(req) {
           spend: num('spend'), impresi: num('impresi'), reach: num('reach'), klik: num('klik'), hasil: num('hasil'), views3: num('views3'), thruplay: num('thruplay'),
           reaksi: num('reaksi'), komentar: num('komentar'), bagikan: num('bagikan'), simpan: num('simpan'), mulai: r.mulai, akhir: r.akhir, lead: l.n || 0, l2: l.l2 || 0 };
       });
+      iklan.forEach(a => { a.platform = 'meta'; });
+      // Google Ads: per campaign (data harian dari Google Ads Script), materi dari script versi 4 (mi_gads_kreatif)
+      try {
+        const g = await sql`
+          SELECT a.campaign, max(mc.tujuan) AS tujuan, max(mc.project) AS project,
+            sum(a.spend)::numeric AS spend, sum(COALESCE(a.impresi, 0))::bigint AS impresi, sum(COALESCE(a.klik, 0))::int AS klik, sum(COALESCE(a.hasil, 0))::int AS hasil,
+            min(a.tgl) FILTER (WHERE a.spend > 0)::text AS mulai, max(a.tgl) FILTER (WHERE a.spend > 0)::text AS akhir,
+            (SELECT max(b.tgl) FROM mi_ads b WHERE b.sumber = 'google-api' AND b.campaign = a.campaign AND b.spend > 0)::text AS terakhir_tayang
+          FROM mi_ads a JOIN mi_campaigns mc ON mc.nama = a.campaign AND mc.project = ANY(${pp}::text[])
+          WHERE a.sumber = 'google-api' AND a.tgl >= ${d1}::date AND a.tgl <= ${d2}::date
+          GROUP BY a.campaign HAVING sum(a.spend) > 0 ORDER BY sum(a.spend) DESC LIMIT 20`;
+        if (g.length) {
+          let kr = [];
+          try { kr = await sql`SELECT campaign, grup, jenis, judul, deskripsi, gambar, url FROM mi_gads_kreatif WHERE lower(campaign) = ANY(${g.map(x => String(x.campaign).toLowerCase())}::text[])`; } catch {}
+          let lg = [];
+          try { lg = await sql`SELECT lower(campaign) AS k, count(*)::int AS n,
+              count(*) FILTER (WHERE l2_at IS NOT NULL OR status IN ('Warm', 'Hot', 'Appointment', 'Site Visit', 'Reserved', 'Booking', 'Closing'))::int AS l2
+            FROM leads WHERE lower(campaign) = ANY(${g.map(x => String(x.campaign).toLowerCase())}::text[]) AND tgl >= ${d1}::date AND tgl <= ${d2}::date GROUP BY 1`; } catch {}
+          const LG = Object.fromEntries(lg.map(r => [r.k, r]));
+          // Tayang = masih ada biaya dalam 2 hari terakhir (data Google masuk sekali sehari lewat script)
+          const batasTayang = new Date(Date.now() + 7 * 3600000 - 2 * 864e5).toISOString().slice(0, 10);
+          for (const x of g) {
+            const k = kr.filter(r => String(r.campaign).toLowerCase() === String(x.campaign).toLowerCase());
+            const gb = k.flatMap(r => Array.isArray(r.gambar) ? r.gambar : []);
+            const ut = k.find(r => (r.judul || []).length) || k[0] || {};
+            const l = LG[String(x.campaign).toLowerCase()] || {};
+            const jen = ut.jenis || '';
+            iklan.push({ ad_id: 'g:' + x.campaign, nama: x.campaign, campaign: x.campaign, tujuan: x.tujuan || '', project: x.project, platform: 'google',
+              status: x.terakhir_tayang && x.terakhir_tayang >= batasTayang ? 'ACTIVE' : 'SELESAI', jenisGoogle: jen,
+              thumb: gb[0] || null, gambar: gb.slice(0, 4), judul: (ut.judul || []).slice(0, 3).join(' | '), judulList: (ut.judul || []).slice(0, 6), teks: (ut.deskripsi || []).slice(0, 2).join(' '),
+              format: jen === 'search' ? 'Search (teks)' : jen === 'pmax' ? 'Performance Max' : jen === 'demand_gen' ? 'Demand Gen' : '', cta: '', tautan: ut.url || '',
+              spend: Number(x.spend) || 0, impresi: Number(x.impresi) || 0, reach: 0, klik: Number(x.klik) || 0, hasil: Number(x.hasil) || 0, views3: 0, thruplay: 0,
+              reaksi: 0, komentar: 0, bagikan: 0, simpan: 0, mulai: x.mulai, akhir: x.akhir, lead: l.n || 0, l2: l.l2 || 0, adaMateri: k.length > 0 });
+          }
+        }
+      } catch (e) { console.error('ringkasan google', e); }
       return Response.json({ d1, d2, iklan }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch (e) {
       console.error('ringkasan iklan', e);
