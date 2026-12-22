@@ -789,8 +789,9 @@ async function tarikMetaAds(sql, opsi = {}) {
     for (let i = 0; i < hilang.length; i += 50) {
       try {
         const ids = hilang.slice(i, i + 50);
-        const j = await graphUrl(`https://graph.facebook.com/${GV()}/?ids=${ids.join(',')}&fields=id,name,effective_status,campaign{name}&access_token=${encodeURIComponent(process.env.META_TOKEN)}`);
-        const b = Object.values(j || {}).filter(a => a && a.id);
+        // Graph v26+: parameter ?ids= sudah tidak didukung → pakai batch request (maks. 50 per panggilan)
+        const j = await graphBatch(ids.map(id => `${id}?fields=id,name,effective_status,campaign{name}`), 20000);
+        const b = (j || []).filter(a => a && !a.__tolak && a.id);
         if (b.length) {
           await sql`INSERT INTO mi_ad_status (ad_id, nama, campaign, status)
             SELECT * FROM unnest(${b.map(a => String(a.id))}::text[], ${b.map(a => a.name || '')}::text[], ${b.map(a => a.campaign?.name || '')}::text[], ${b.map(a => a.effective_status || '')}::text[])
