@@ -819,7 +819,7 @@ function TabSaldo({ sibuk, jalankan }) {
             ['Pemakaian rata-rata', rp(a.rata7) + '/hari', '7 hari terakhir'],
             ['Kemarin · hari ini', `${rp(a.kemarin)} · ${rp(a.hariIniPakai)}`, 'hari ini masih berjalan'],
             ['Ajukan saat saldo ≤', a.ambang ? rp(a.ambang) : '–', `cukup ±${a.lamaKalender || '–'} hari selama proses ${r.atur.leadHari} hari kerja`],
-            ['Perkiraan habis', a.habis ? tgl(a.habis) : '–', a.sisaHari != null ? `±${a.sisaHari.toFixed(1)} hari @ ${rp(a.laju)}/hari` : ''],
+            ['Perkiraan habis', a.habis ? tgl(a.habis) : '–', a.sisaHari != null ? `±${a.sisaHari.toFixed(1)} hari @ ${rp(a.laju)}/hari${a.lajuDari === 'budget' ? ' (budget baru + cadangan 10% — budget baru saja diturunkan)' : a.lajuDari === 'rata7' ? ' (rata-rata 7 hari)' : ' (budget harian)'}` : ''],
             ['Ajukan paling lambat', a.ajukan ? tgl(a.ajukan) : '–', `proses ${r.atur.leadHari} hari kerja`],
             ['Saran refill', rp(a.refill), `cukup ±${r.atur.targetHari} hari setelah dana masuk`],
           ].map(([k, v, h]) => (<div key={k} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
