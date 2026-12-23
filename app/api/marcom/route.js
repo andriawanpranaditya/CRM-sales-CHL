@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { perkiraanLeadIklan } from '@/lib/perkiraan-lead-iklan';
 import { requireUser, bolehProyek, pesanProyek } from '@/lib/auth';
 import { denganLog, bolehUbah } from '@/lib/log';
 
@@ -465,6 +466,10 @@ export async function GET(req) {
         AND (${proj}::text IS NULL OR project = ${proj}) GROUP BY lower(konten)`;
   } catch {}
 
+  // Perkiraan lead per iklan (lib/perkiraan-lead-iklan.js — dipakai juga oleh Ringkasan Iklan)
+  let perkiraan = { iklan: {}, terbagi: 0, tidakTerbagi: 0 };
+  try { perkiraan = await perkiraanLeadIklan(sql, { d1, d2, projects: proj ? [proj] : null }); } catch (e) { console.error('perkiraan iklan', e); }
+
   // Demografi follower Instagram (tarikan terakhir)
   let igDemo = null;
   try {
@@ -485,7 +490,7 @@ export async function GET(req) {
   } catch {}
   let capi = null;
   try { const { ringkasCapi } = await import('@/lib/meta-capi'); capi = await ringkasCapi(sql); } catch {}
-  return Response.json({ tindak, webWa, mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
+  return Response.json({ tindak, webWa, mulai: MULAI, campaigns, contents, ads, byCampaign, bySumber, byKonten, audiens, timLead, timKonten, spend: spendGab, perIklan, leadKonten, perkiraan, igAkun, igDemo, persona, fit, breakdown, targeting, usiaLead, hasilPlat, bookingDetail, bookingLain, marketing, spendAll, tanpaCamp, handoff, pangle7, amort, ga4, gsc, responLead, capi, syncsehat, synclog, me: { role: user.role, username: user.username } });
 }
 
 async function _POST(req) {
