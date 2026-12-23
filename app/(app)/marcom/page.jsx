@@ -1158,18 +1158,22 @@ export default function MarcomPage() {
           {(data.perIklan || []).length > 0 && (() => {
             const lk = Object.fromEntries((data.leadKonten || []).map(r => [r.k, r]));
             const fk = Object.fromEntries(Object.entries(data.fit?.byKonten || {}).map(([k, r]) => [k.toLowerCase(), r]));
+            const pkr = data.perkiraan?.iklan || {};
             const rows = (data.perIklan || []).map(r => {
               const sp = Number(r.spend) || 0, k = String(r.kreatif || '').toLowerCase();
               return { ...r, sp, ctr: r.impresi ? r.klik / r.impresi : null, cph: r.hasil ? sp / r.hasil : null, tpr: r.views3 ? r.thruplay / r.views3 : null,
-                lead: lk[k]?.n || 0, l2: lk[k]?.l2 || 0, cocok: fk[k]?.cocok || 0, aktif: r.status === 'ACTIVE' };
+                lead: lk[k]?.n || 0, l2: lk[k]?.l2 || 0, cocok: fk[k]?.cocok || 0, aktif: r.status === 'ACTIVE',
+                ...(() => { const pk = pkr[String(r.campaign || '').toLowerCase() + '|' + k] || {}; const est = (lk[k]?.n || 0) + (pk.lead || 0), estL2 = (lk[k]?.l2 || 0) + (pk.l2 || 0);
+                  return { est, estL2, cpl: est >= 0.5 ? sp / est : null }; })() };
             }).filter(r => !iAktif || r.aktif);
             const juara = {};
             const top = (key, syarat, kecil) => { const c = rows.filter(syarat).sort((a, b) => kecil ? a[key] - b[key] : b[key] - a[key])[0]; if (c) juara[key] = c; };
-            top('hasil', r => r.hasil > 0); top('cph', r => r.hasil >= 3, true); top('ctr', r => r.impresi >= 1000); top('views3', r => r.views3 > 0); top('tpr', r => r.views3 >= 100); top('cocok', r => r.cocok > 0);
-            const LBL = { hasil: 'chat terbanyak', cph: 'biaya/chat termurah', ctr: 'CTR tertinggi', views3: 'views terbanyak', tpr: 'ditonton tuntas terbaik', cocok: 'lead cocok terbanyak' };
+            top('hasil', r => r.hasil > 0); top('cph', r => r.hasil >= 3, true); top('ctr', r => r.impresi >= 1000); top('views3', r => r.views3 > 0); top('tpr', r => r.views3 >= 100); top('cocok', r => r.cocok > 0); top('est', r => r.est >= 1); top('cpl', r => r.est >= 3, true);
+            const LBL = { hasil: 'chat terbanyak', cph: 'biaya/chat termurah', ctr: 'CTR tertinggi', views3: 'views terbanyak', tpr: 'ditonton tuntas terbaik', cocok: 'lead cocok terbanyak', est: 'lead terbanyak (perkiraan)', cpl: 'biaya/lead termurah (perkiraan)' };
             const kol = [['kreatif', 'Iklan'], ['status', 'Status'], ['sp', 'Spend'], ['impresi', 'Impresi'], ['klik', 'Klik'], ['ctr', 'CTR'], ['hasil', 'Hasil (chat)'], ['cph', 'Biaya / hasil'],
-              ['views3', 'Views 3 dtk'], ['thruplay', 'ThruPlay'], ['tpr', '% tuntas'], ['lead', 'Lead CRM'], ['l2', 'Berkualitas'], ['cocok', 'Cocok persona']];
-            const NUM = new Set(['sp', 'impresi', 'klik', 'ctr', 'hasil', 'cph', 'views3', 'thruplay', 'tpr', 'lead', 'l2', 'cocok']);
+              ['views3', 'Views 3 dtk'], ['thruplay', 'ThruPlay'], ['tpr', '% tuntas'], ['est', 'Lead (perk.)'], ['cpl', 'Biaya / lead (perk.)'], ['estL2', 'Berkualitas (perk.)'], ['lead', 'Lead pasti (kode)'], ['cocok', 'Cocok persona']];
+            const NUM = new Set(['sp', 'impresi', 'klik', 'ctr', 'hasil', 'cph', 'views3', 'thruplay', 'tpr', 'lead', 'l2', 'cocok', 'est', 'cpl', 'estL2']);
+            const nfP = n => !n ? '—' : '±' + (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('id-ID');
             const urut = [...rows].sort((a, b) => { const k = iSort.key, d = iSort.dir === 'desc' ? -1 : 1; const va = a[k] ?? (NUM.has(k) ? -1 : ''), vb = b[k] ?? (NUM.has(k) ? -1 : '');
               return (typeof va === 'string' ? String(va).localeCompare(String(vb)) : va - vb) * d; });
             const rpS = n => n === null || n === undefined ? '—' : fmtRp(Math.round(n));
@@ -1199,12 +1203,14 @@ export default function MarcomPage() {
                       <td className="num" data-label="Views 3 dtk">{r.views3 ? nf(r.views3) : '—'}</td>
                       <td className="num" data-label="ThruPlay">{r.thruplay ? nf(r.thruplay) : '—'}</td>
                       <td className="num" data-label="% tuntas">{r.tpr !== null ? pct(r.tpr) : '—'}</td>
-                      <td className="num" data-label="Lead CRM">{r.lead || '—'}</td>
-                      <td className="num" data-label="Berkualitas">{r.l2 || '—'}</td>
+                      <td className="num" data-label="Lead (perk.)"><b>{nfP(r.est)}</b></td>
+                      <td className="num" data-label="Biaya/lead (perk.)">{r.cpl !== null ? '±' + rpS(r.cpl) : '—'}</td>
+                      <td className="num" data-label="Berkualitas (perk.)">{nfP(r.estL2)}</td>
+                      <td className="num" data-label="Lead pasti (kode)">{r.lead || '—'}</td>
                       <td className="num" data-label="Cocok persona" style={{ color: r.cocok ? 'var(--green)' : undefined }}><b>{r.cocok || '—'}</b></td>
                     </tr>))}</tbody>
                 </table></div>
-                <p className="hint" style={{ marginTop: 6 }}>Hasil = percakapan WA / lead versi Meta. Views 3 dtk & ThruPlay hanya untuk iklan video (ThruPlay = ditonton tuntas atau minimal 15 detik). Lead CRM, Berkualitas & Cocok persona dihitung dari lead yang kolom Konten-nya sama dengan nama iklan — pakai kode iklan WA dari panel 🔗 Link agar tercatat otomatis. Juara biaya/hasil minimal 3 hasil, juara CTR minimal 1.000 impresi.</p>
+                <p className="hint" style={{ marginTop: 6 }}>Hasil = percakapan WA / lead versi Meta. Views 3 dtk & ThruPlay hanya untuk iklan video (ThruPlay = ditonton tuntas atau minimal 15 detik). <b>Lead (perk.)</b> = perkiraan otomatis: lead CRM yang tercatat ke campaign dibagi ke iklan-iklan di campaign itu sesuai porsi chat versi Meta pada hari yang sama (hari tanpa chat → porsi spend), lead bersumber Facebook Ads yang campaign-nya kosong dibagi ke semua iklan Meta project itu di hari yang sama, ditambah lead yang pasti tercatat ke iklan itu lewat kode iklan. Lead Instagram tanpa campaign tidak dihitung (bisa organik). Angkanya estimasi (tanda ±), cukup untuk membandingkan iklan mana yang lebih produktif, bukan untuk menghitung per orang.{data.perkiraan?.tidakTerbagi ? ` ${data.perkiraan.tidakTerbagi} lead tidak bisa dibagi karena campaign-nya tidak punya data iklan Meta di hari itu.` : ''} Juara biaya/hasil & biaya/lead minimal 3, juara CTR minimal 1.000 impresi.</p>
               </div>);
           })()}
 
