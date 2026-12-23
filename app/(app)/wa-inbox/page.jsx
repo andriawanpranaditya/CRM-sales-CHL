@@ -143,6 +143,13 @@ export default function WaInbox() {
               }) : <p className="hint" style={{ padding: 14 }}>Belum ada pesan.</p>}
               <div ref={bawah} />
             </div>
+            {th.hanyaBaca ? (
+            <div className="wa-comp">
+              <div className="hint" style={{ padding: '10px 12px', background: 'var(--card2, #f4f6f8)', borderRadius: 8 }}>
+                🔒 <b>Hanya-baca.</b> CRM hanya mencatat chat yang masuk ke WA official (lead &amp; sumber iklan tercatat otomatis). Balasan tetap dikirim tim marcom dari HP official, lalu lead dioper ke sales seperti biasa.
+              </div>
+            </div>
+            ) : (
             <div className="wa-comp">
               <div className="wa-tpl">{TEMPLATE.map(([lb, t]) => <button key={lb} className="sort-btn" style={{ padding: '4px 10px', fontSize: 11.5 }} onClick={() => isiTemplate(t)}>{lb}</button>)}</div>
               <div className="wa-inp">
@@ -156,6 +163,7 @@ export default function WaInbox() {
                 {l && aiAktif(l) ? 'Balasan tim akan menghentikan AI untuk lead ini. ' : ''}Pesan dari CRM tercatat di riwayat follow up lead.
               </div>
             </div>
+            )}
           </>)}
         </div>
       </div>
