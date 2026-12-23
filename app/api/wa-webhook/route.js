@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { siapkanKontak } from '@/lib/kontak';
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { siapkanAI, konfigAI, tanyaAI, kirimWA, simpanNomorWA } from '@/lib/ai';
+import { waHanyaBaca } from '@/lib/wa-kunci';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -196,6 +197,7 @@ async function catatPercakapan(sql, wa, project, lead_code, peran, isi) {
 // ===== Asisten AI: balas otomatis selama lead belum diambil tim / belum punya sales =====
 async function balasAI(sql, { wa, project, lead_code, phoneId, msgId }) {
   try {
+    if (waHanyaBaca()) return; // CRM hanya-baca: AI tidak membalas
     if (!process.env.ANTHROPIC_API_KEY || !phoneId) return;
     const cfg = await konfigAI(sql, project);
     if (!cfg.aktif) return;
