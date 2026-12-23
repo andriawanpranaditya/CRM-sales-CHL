@@ -1,4 +1,5 @@
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
+import { waHanyaBaca } from '@/lib/wa-kunci';
 import { requireUser } from '@/lib/auth';
 import { siapkanAI, konfigAI, tanyaAI, PENGETAHUAN_DEFAULT, MODEL_AI } from '@/lib/ai';
 import { denganLog } from '@/lib/log';
@@ -28,6 +29,7 @@ export async function GET(req) {
   // Checklist koneksi — hanya status terpasang/belum, tanpa membuka isi kuncinya
   const peta = (process.env.WA_NOMOR_PROJECT || '6281385237865:BIO DISTRICT,628139871781:PERMAI INDAH').split(',').map(x => x.trim()).filter(Boolean);
   const koneksi = {
+    hanyaBaca: waHanyaBaca(),
     apiKey: !!process.env.ANTHROPIC_API_KEY,
     waToken: !!(process.env.WA_TOKEN || process.env.META_TOKEN), waTokenSumber: process.env.WA_TOKEN ? 'WA_TOKEN' : process.env.META_TOKEN ? 'META_TOKEN (dipakai bersama Meta Ads)' : '',
     verifyToken: !!process.env.WA_VERIFY_TOKEN, appSecret: !!process.env.META_APP_SECRET,
