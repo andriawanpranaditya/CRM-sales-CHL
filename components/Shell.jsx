@@ -24,7 +24,7 @@ const MENUS = [
   { href: '/flashsale-kelola', ico: '🏡', label: 'Aplikasi Bio', roles: ['manager', 'ceo', 'sales', 'markom'], khusus: 'flashsale' }, // link per akun, pendaftar & pengajuan booking Aplikasi Bio District (/bio)
   { href: '/distribusi', ico: '⚡', label: 'Distribusi Lead', roles: ['manager', 'ceo', 'sales'] },
   { href: '/janjian', ico: '📅', label: 'Janjian & Visitor', roles: ['manager', 'ceo', 'sales', 'markom'] },
-  { href: '/kepatuhan-fu', ico: '⏱', label: 'Kepatuhan FU', roles: ['manager', 'ceo'] },
+  { href: '/kepatuhan-fu', ico: '⏱', label: 'Kepatuhan FU', roles: ['manager', 'sales', 'markom'] }, // Sales & Marcom: kepatuhan dirinya sendiri · Manager: semua (controlling) · CEO tidak
   { href: '/target', ico: '🎯', label: 'Target Sales', roles: ['manager'] },
   { href: '/kunjungan-agent', ico: '📥', label: 'Kunjungan Agent', roles: ['manager'] },
   { href: '/other-sales', ico: '🤝', label: 'Other Sales', roles: ['manager'] },
