@@ -226,6 +226,23 @@ export async function POST(req) {
     }
     if (b.aksi === 'google_putus') { await putuskan(sql); await log('Update', 'Putuskan sambungan Google Ads'); return Response.json({ ok: true }); }
 
+    // ---- batas belanja akun Meta (account spending limit): hapus atau ubah. Tidak mengeluarkan uang — hanya plafon total belanja ----
+    if (b.aksi === 'batas_akun') {
+      if (!['manager', 'ceo'].includes(user.role)) return galat('Hanya manager / CEO yang boleh mengubah batas belanja akun', 403);
+      const akun = String(b.akun || '').replace(/[^0-9]/g, ''); if (!akun) return galat('Akun belum dipilih');
+      const sebelum = await mGet(`act_${akun}`, { fields: 'name,spend_cap,amount_spent,currency' });
+      const f = faktorUang(sebelum.currency);
+      if (b.hapus) await mPost(`act_${akun}`, { spend_cap_action: 'delete' });
+      else {
+        const n = Math.round(Number(b.batas)); if (!(n > 0)) return galat('Isi batas baru, atau pilih hapus');
+        if (n * f <= Number(sebelum.amount_spent || 0)) return galat('Batas baru harus lebih besar dari yang sudah terpakai');
+        await mPost(`act_${akun}`, { spend_cap: n * f });
+      }
+      const sesudah = await mGet(`act_${akun}`, { fields: 'spend_cap,amount_spent' });
+      await log('Update', `Batas belanja akun Meta ${sebelum.name} (${akun}): ${rp(Number(sebelum.spend_cap || 0) / f)} → ${b.hapus ? 'DIHAPUS' : rp(Number(sesudah.spend_cap || 0) / f)}`);
+      return Response.json({ ok: true, spend_cap: Number(sesudah.spend_cap || 0) / f, terpakai: Number(sesudah.amount_spent || 0) / f });
+    }
+
     // ---- nyalakan / matikan campaign, ad set, atau iklan ----
     if (b.aksi === 'status') {
       const id = idObj(b.id); if (!id) return galat('ID kosong');
