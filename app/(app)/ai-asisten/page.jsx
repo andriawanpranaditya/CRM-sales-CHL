@@ -51,6 +51,7 @@ export default function AsistenAI() {
           <div>{ok(k.appSecret)} <b>META_APP_SECRET</b> — App Secret untuk memastikan pesan benar dari Meta</div>
           <div>📞 <b>Nomor → project:</b> {k.nomor.join(' · ')}{k.pemilik ? ` · pemilik lead: ${k.pemilik}` : ' · WA_PEMILIK belum diisi (lead otomatis tanpa pemilik)'}</div>
           <div>🔗 <b>Callback URL webhook:</b> <code>{k.webhookUrl}</code> · field yang dilanggan: <code>messages</code></div>
+          <div>{k.hanyaBaca ? '🔒' : '⚠️'} <b>Mode WhatsApp:</b> {k.hanyaBaca ? 'HANYA-BACA — CRM hanya mencatat chat masuk; tidak membalas, tidak mengirim formulir, dan AI tidak membalas. Balasan tetap dari HP official tim marcom.' : 'CRM boleh mengirim pesan (WA_BOLEH_KIRIM=ya)'}</div>
           <div>{k.pesanTerakhir ? '✅' : '⏳'} <b>Webhook:</b> {k.pesanTerakhir ? 'pesan WhatsApp terakhir diterima ' + new Date(k.pesanTerakhir).toLocaleString('id-ID') : 'belum pernah menerima pesan — webhook belum terhubung atau belum ada chat masuk'}</div>
         </div></div>; })()}
 
@@ -63,7 +64,7 @@ export default function AsistenAI() {
       <div className="card">
         <h2>Pengaturan — {proj}</h2>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 10px' }}>
-          <input type="checkbox" checked={!!cfg.aktif} disabled={!mgr} onChange={e => setCfg({ ...cfg, aktif: e.target.checked })} />
+          <input type="checkbox" checked={!!cfg.aktif} disabled={!mgr || !!d.koneksi?.hanyaBaca} onChange={e => setCfg({ ...cfg, aktif: e.target.checked })} />
           <b>Aktifkan balasan otomatis untuk chat WhatsApp {proj}</b></label>
         <div className="hint" style={{ marginBottom: 8 }}>AI berhenti otomatis untuk satu lead begitu tim membalas langsung dari HP, saat lead sudah punya sales, atau saat calon pembeli minta bicara dengan orang.</div>
         <div className="field"><label>Pengetahuan asisten (harga, tipe, promo, fasilitas, lokasi, jadwal kunjungan) — AI hanya menjawab dari sini</label>
