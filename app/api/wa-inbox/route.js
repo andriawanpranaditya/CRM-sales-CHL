@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { requireUser, lihatBaris, pesanProyek } from '@/lib/auth';
 import { siapkanAI, kirimWA } from '@/lib/ai';
+import { waHanyaBaca, PESAN_KUNCI } from '@/lib/wa-kunci';
 import { denganLog } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export async function GET(req) {
       || (await sql`SELECT max(created_at) AS t FROM wa_percakapan WHERE wa = ${wa} AND peran = 'user'`)[0]?.t || null;
     const sisaJam = masukTerakhir ? Math.max(0, 24 - (Date.now() - new Date(masukTerakhir).getTime()) / 3600000) : 0;
     const nomor = l?.project ? await sql`SELECT phone_id, display FROM wa_nomor WHERE project = ${l.project} ORDER BY updated_at DESC LIMIT 1` : [];
-    return Response.json({ wa, pesan, inkremental: after > 0, lead: l || null, masukTerakhir, sisaJam, bisaBalas: sisaJam > 0 && nomor.length > 0, nomorPengirim: nomor[0]?.display || null });
+    return Response.json({ wa, pesan, inkremental: after > 0, lead: l || null, masukTerakhir, sisaJam, bisaBalas: !waHanyaBaca() && sisaJam > 0 && nomor.length > 0, hanyaBaca: waHanyaBaca(), nomorPengirim: nomor[0]?.display || null });
   }
   // Daftar percakapan: satu baris per nomor, pesan terakhir, belum dibaca, lead pemegang
   const rows = await sql`
@@ -55,7 +56,7 @@ export async function GET(req) {
   const daftar = rows.filter(r => bolehLihat(user, r.lead_code ? { project: r.lead_project || r.project, sales: r.sales, created_by: r.created_by } : null))
     .map(r => ({ ...r, sisaJam: r.masuk_terakhir ? Math.max(0, 24 - (Date.now() - new Date(r.masuk_terakhir).getTime()) / 3600000) : 0 }));
   const nomor = await sql`SELECT phone_id, display, project FROM wa_nomor ORDER BY updated_at DESC`;
-  return Response.json({ daftar, nomor, me: { username: user.username, name: user.name, role: user.role } });
+  return Response.json({ daftar, nomor, hanyaBaca: waHanyaBaca(), me: { username: user.username, name: user.name, role: user.role } });
 }
 
 // ===== POST: kirim balasan tim, ambil alih dari AI, aktifkan AI lagi =====
@@ -84,6 +85,7 @@ async function _POST(req) {
     return Response.json({ ok: true, lead_code: kode, nama: l.nama, aksi: 'AI dilanjutkan' });
   }
   // kirim balasan
+  if (waHanyaBaca()) return Response.json({ error: PESAN_KUNCI }, { status: 403 });
   const teks = String(b.teks || '').trim();
   if (!teks) return Response.json({ error: 'Pesan kosong' }, { status: 400 });
   const masuk = await sql`SELECT max(created_at) AS t FROM wa_percakapan WHERE wa = ${wa} AND peran = 'user'`;
