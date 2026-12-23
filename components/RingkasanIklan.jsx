@@ -128,7 +128,8 @@ export default function RingkasanIklan({ project, d1, d2 }) {
     ['Biaya per klik', a => a.klik ? rp(a.spend / a.klik) : dash],
     ['Hasil', a => <span><b>{ang(a.hasil)}</b> <span className="hint">{a.platform === 'google' ? 'konversi Google' : 'chat/form Meta'}</span></span>, ['lead', 'traffic']],
     ['Biaya per hasil', a => a.hasil ? <b>{rp(a.spend / a.hasil)}</b> : dash, ['lead']],
-    ['Lead CRM', a => a.lead ? `${a.lead} lead · ${a.l2} berkualitas` : dash],
+    ['Lead CRM', a => { if (a.leadPerk == null) return a.lead ? `${a.lead} lead · ${a.l2} berkualitas` : dash; const n = a.leadPerk; if (!n) return dash; const f = x => '±' + (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString('id-ID');
+      return <span><b>{f(n)}</b> lead · {f(a.l2Perk)} berkualitas <span className="hint">(perkiraan)</span>{a.spend && n >= 0.5 ? <span className="hint"> · ±{rp(a.spend / n)}/lead</span> : null}{a.lead ? <span className="hint"> · {a.lead} pasti lewat kode</span> : null}</span>; }],
     ['Video: tahan 3 detik', a => a.views3 ? `${ang(a.views3)} (${pct(a.views3, a.impresi)} tayangan)` : dash],
     ['Video: ditonton tuntas', a => a.thruplay ? `${ang(a.thruplay)} (${pct(a.thruplay, a.views3)} dari yang bertahan)` : dash],
     ['Interaksi', a => a.platform === 'google' ? dash : `♥ ${ang(a.reaksi)} · 💬 ${ang(a.komentar)} · ↗ ${ang(a.bagikan)} · 🔖 ${ang(a.simpan)}`],
@@ -188,7 +189,7 @@ export default function RingkasanIklan({ project, d1, d2 }) {
               <Tabel isi={isi} jenisK={k} />
             </div>);
         })}
-        <p className="hint" style={{ marginTop: 8 }}>Penilaian dibanding rata-rata iklan dengan tujuan, project & platform yang sama pada periode ini (hasil Meta = chat/form, hasil Google = konversi Google, jadi tidak dicampur). 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM: Meta dari lead yang kolom Konten-nya = nama iklan, Google dari lead yang campaign-nya = campaign Google. Geser tabel ke samping untuk iklan lainnya; klik gambar untuk membuka iklan.</p>
+        <p className="hint" style={{ marginTop: 8 }}>Penilaian dibanding rata-rata iklan dengan tujuan, project & platform yang sama pada periode ini (hasil Meta = chat/form, hasil Google = konversi Google, jadi tidak dicampur). 🟢 ≥15% lebih murah dari rata-rata · 🟡 setara · 🔴 &gt;25% lebih mahal, atau sudah 1,5× biaya rata-rata tanpa hasil · ⚪ hasil masih terlalu sedikit untuk dinilai. Lead CRM Meta = perkiraan (±): lead yang tercatat ke campaign dibagi ke iklan-iklannya sesuai porsi chat Meta di hari yang sama (lead Facebook Ads tanpa campaign dibagi ke semua iklan Meta project itu), ditambah lead yang pasti lewat kode iklan — rumusnya sama dengan tabel Performa per Iklan di Analisa Marcom. Google dari lead yang campaign-nya = campaign Google. Geser tabel ke samping untuk iklan lainnya; klik gambar untuk membuka iklan.</p>
       </>}
     </div>
   );
