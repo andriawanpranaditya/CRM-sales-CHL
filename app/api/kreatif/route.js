@@ -1,6 +1,7 @@
 import { db, DEFAULT_SETTINGS } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { analisaCampaign, siapkanKolomKreatif } from '@/lib/campaign-kreatif';
+import { perkiraanLeadIklan } from '@/lib/perkiraan-lead-iklan';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,13 +43,18 @@ export async function GET(req) {
           count(*) FILTER (WHERE l2_at IS NOT NULL OR status IN ('Warm', 'Hot', 'Appointment', 'Site Visit', 'Reserved', 'Booking', 'Closing'))::int AS l2
         FROM leads WHERE lower(konten) = ANY(${nm}::text[]) AND tgl >= ${d1}::date AND tgl <= ${d2}::date AND project = ANY(${pp}::text[]) GROUP BY 1`.catch(() => []) : [];
       const L = Object.fromEntries(lk.map(r => [r.k, r]));
+      // Perkiraan lead per iklan — rumus yang sama dengan Analisa Marcom › Performa per Iklan
+      let PK = {};
+      try { PK = (await perkiraanLeadIklan(sql, { d1, d2, projects: pp })).iklan; } catch (e) { console.error('perkiraan ringkasan', e); }
       const iklan = rows.map(r => {
         const m = M[r.ad_id] || {}, l = L[String(r.nama || '').toLowerCase()] || {};
         const num = k => Number(r[k]) || 0;
         return { ad_id: r.ad_id, nama: m.nama || r.nama || 'Iklan', campaign: r.campaign, tujuan: r.tujuan || '', project: r.project, status: m.status || '',
           thumb: m.thumb || null, judul: m.judul || '', teks: String(m.teks || '').slice(0, 300), format: m.format || '', cta: String(m.cta || '').replace(/_/g, ' ').toLowerCase(), tautan: m.tautan || '',
           spend: num('spend'), impresi: num('impresi'), reach: num('reach'), klik: num('klik'), hasil: num('hasil'), views3: num('views3'), thruplay: num('thruplay'),
-          reaksi: num('reaksi'), komentar: num('komentar'), bagikan: num('bagikan'), simpan: num('simpan'), mulai: r.mulai, akhir: r.akhir, lead: l.n || 0, l2: l.l2 || 0 };
+          reaksi: num('reaksi'), komentar: num('komentar'), bagikan: num('bagikan'), simpan: num('simpan'), mulai: r.mulai, akhir: r.akhir, lead: l.n || 0, l2: l.l2 || 0,
+          ...(() => { const pk = PK[String(r.campaign || '').toLowerCase() + '|' + String(r.nama || '').toLowerCase()] || {};
+            return { leadPerk: Math.round(((l.n || 0) + (pk.lead || 0)) * 10) / 10, l2Perk: Math.round(((l.l2 || 0) + (pk.l2 || 0)) * 10) / 10 }; })() };
       });
       iklan.forEach(a => { a.platform = 'meta'; });
       // Google Ads: per campaign (data harian dari Google Ads Script), materi dari script versi 4 (mi_gads_kreatif)
