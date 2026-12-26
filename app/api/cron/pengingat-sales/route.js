@@ -3,6 +3,7 @@ import { ambilTarget, hitungSales } from '@/lib/target-sales';
 import { kirimPush } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 
 // Vercel Cron: 09.00, 13.00 & 16.00 WIB (Senin–Sabtu) — pengingat ke HP sales lewat Web Push (lihat vercel.json)
 // Tes manual: /api/cron/pengingat-sales?key=SETUP_KEY&slot=pagi
