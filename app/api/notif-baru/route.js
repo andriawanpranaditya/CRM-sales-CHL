@@ -17,5 +17,21 @@ export async function GET() {
     sql`SELECT id, konsumen, nama, jenis, project FROM other_laporan WHERE status = 'Menunggu' ORDER BY id DESC LIMIT 20`.catch(() => []),
     sql`SELECT id, tipe, nama, hp, kantor, project FROM pengirim WHERE status = 'Menunggu' ORDER BY id DESC LIMIT 20`.catch(() => []),
   ]);
-  return Response.json({ trx, agent, other, pengirim, waktu: Date.now(), oleh: user.username });
+  // Batas "sudah dibaca" disimpan di server per akun, supaya lonceng di HP & laptop sama (dibaca di satu perangkat = hilang di semua)
+  const rd = await sql`SELECT items FROM settings WHERE key = 'notif_dibaca'`.catch(() => []);
+  const dibaca = Number(rd[0]?.items?.[user.username] || 0);
+  return Response.json({ trx, agent, other, pengirim, dibaca, waktu: Date.now(), oleh: user.username });
+}
+
+// POST { dibaca: id transaksi terakhir yang sudah dilihat }
+export async function POST(req) {
+  const { user, err } = await requireUser(['manager']); if (err) return err;
+  const sql = db();
+  const b = await req.json().catch(() => ({}));
+  const id = Math.max(0, Math.floor(Number(b.dibaca) || 0));
+  const rd = await sql`SELECT items FROM settings WHERE key = 'notif_dibaca'`.catch(() => []);
+  const items = { ...(rd[0]?.items || {}) };
+  if (id > Number(items[user.username] || 0)) items[user.username] = id;
+  await sql`INSERT INTO settings (key, items) VALUES ('notif_dibaca', ${JSON.stringify(items)}::jsonb) ON CONFLICT (key) DO UPDATE SET items = EXCLUDED.items`;
+  return Response.json({ ok: true, dibaca: items[user.username] || 0 });
 }
