@@ -305,7 +305,7 @@ export default function MarcomPage() {
       const kev = ga4.reduce((a, r) => a + Number(r.key_events || 0), 0);
       const sesPangle = ga4.filter(r => /pangle/i.test(r.source_medium)).reduce((a, r) => a + Number(r.sessions || 0), 0);
       const topAsli = ga4.find(r => !/pangle/i.test(r.source_medium));
-      R.ringkas.push(`Website: ${(ses - sesPangle).toLocaleString('id-ID')} sesi pengunjung sungguhan${sesPangle ? ` (di luar ${sesPangle.toLocaleString('id-ID')} sesi Pangle yang tidak dihitung sebagai minat)` : ''}, terbanyak dari ${topAsli ? topAsli.source_medium : '-'}; ${kev} key event (klik WA).`);
+      R.ringkas.push(`Website: ${(ses - sesPangle).toLocaleString('id-ID')} sesi pengunjung sungguhan${sesPangle ? ` (di luar ${sesPangle.toLocaleString('id-ID')} sesi Pangle yang tidak dihitung sebagai minat)` : ''}, terbanyak dari ${topAsli ? topAsli.source_medium : '-'}; ${kev} key event (klik WA, termasuk dari iklan Google).`);
     }
     if (audDomisili.length && audDomisili[0].nama !== '(kosong)') R.ringkas.push(`Domisili lead berkualitas terbanyak: ${audDomisili.slice(0, 3).filter(d => d.nama !== '(kosong)').map(d => d.nama + ' (' + d.l2 + ')').join(', ')}.`);
     // Janji temu & visitor (menu Janjian & Visitor)
@@ -563,10 +563,12 @@ export default function MarcomPage() {
     const fmtTglWa = t => new Date(String(t).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     const klikWA = WW ? WW.chat : (data.ga4 || []).filter(r => !/cpc|ppc|paid|\bads?\b/i.test(r.source_medium || '')).reduce((t, r) => t + Number(r.key_events || 0), 0);
     const leadWeb = WW ? WW.lead : (data.bySumber || []).filter(r => /website/i.test(r.kunci)).reduce((a, r) => a + r.l0, 0);
-    const rWeb = klikWA ? Math.min(1, leadWeb / klikWA) : null;
+    // Lead Website lebih banyak dari klik/chat yang terbaca GA4 → pelacakan GA4 belum lengkap (rasio tidak bermakna, jangan tampil "100%")
+    const webLebih = klikWA > 0 && leadWeb > klikWA;
+    const rWeb = klikWA && !webLebih ? leadWeb / klikWA : null;
     add('Niat beli', WW ? 'Chat WA dari formulir website yang tercatat jadi lead' : 'Klik WA website yang tercatat jadi lead', rWeb,
-      klikWA ? `${pct(rWeb)} (${leadWeb} dari ${klikWA})${WW ? ` · sejak ${fmtTglWa(WW.dari)}` : ''}` : '—',
-      'bagus ≥70% · cukup ≥40%', klikWA < 10 ? '⚪' : v(rWeb, 0.7, 0.4),
+      webLebih ? `${leadWeb} lead Website · hanya ${klikWA} ${WW ? 'chat' : 'klik WA'} non-iklan terbaca GA4 — pelacakan GA4 belum lengkap` : klikWA ? `${pct(rWeb)} (${leadWeb} dari ${klikWA})${WW ? ` · sejak ${fmtTglWa(WW.dari)}` : ''}` : '—',
+      'bagus ≥70% · cukup ≥40%', webLebih || klikWA < 10 ? '⚪' : v(rWeb, 0.7, 0.4),
       'Chat dari formulir website masuk ke nomor official — pastikan setiap chat dibalas dan tercatat di CRM dengan sumber Website (lewat Inbox WhatsApp atau input Marcom hari itu juga). Klik WA dari halaman iklan Google dihitung di indikator Google Ads.',
       WW ? `Baru ${klikWA} chat WA dari formulir website (non-iklan) sejak pencatatan dimulai ${fmtTglWa(WW.mulai)} — minimal 10 untuk dinilai.`
         : `Baru ${klikWA} klik WA dari website non-iklan di periode ini (minimal 10 untuk dinilai) — pencatatan chat dari formulir website (termasuk tombol melayang) aktif setelah tarikan GA4 berikutnya.`);
