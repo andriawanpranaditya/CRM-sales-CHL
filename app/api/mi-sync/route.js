@@ -6,6 +6,7 @@ import { siapkanSeo, jalur } from '@/lib/seo';
 import { siapkanKolomKreatif } from '@/lib/campaign-kreatif';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 export const maxDuration = 60;
 
 // ===== Konektor Data Otomatis (fase 1: GA4 + Search Console via service account Google) =====
