@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { catat } from '@/lib/log';
 import { bolehDigital, tokenAds, sumberToken, mGet, mPost, mHapus, mSemua, daftarAkun, faktorUang, bacaBatas, simpanBatas, BATAS_BAWAAN,
   siapkanMedia, situsWp, wp, teksKeHtml } from '@/lib/digital';
-import { klien, simpanKlien, bacaSambungan, putuskan, cari, LOGIN_ID, AKUN_IKLAN, formatId, SCOPE_GMAIL } from '@/lib/google-ads';
+import { klien, simpanKlien, bacaSambungan, putuskan, cari, gads, LOGIN_ID, AKUN_IKLAN, formatId, SCOPE_GMAIL } from '@/lib/google-ads';
 import { ringkasSaldo, catatSaldo, hapusSaldo, simpanAtur } from '@/lib/saldo-iklan';
 import { tempatGoogle, unggahGambarG, susunGoogle, kirimGoogle } from '@/lib/iklan-google';
 import { UKURAN_POTONG, MAKS_VIDEO, simpanPotongan, kirimVideo, statusVideo, videoDariIG, ambilContoh, susunKreatif, unggahGambar, pratinjau, tayangkan, FIELD_KREATIF } from '@/lib/iklan-meta';
@@ -168,6 +168,16 @@ export async function GET(req) {
     }
 
     if (bagian === 'saldo') return Response.json(await ringkasSaldo(sql)); // saldo & budget iklan Meta + Google (baca saja)
+    if (bagian === 'google_kata') { // kata kunci Search satu campaign + status & angka 30 hari (baca saja)
+      const camp = String(q.get('campaign') || '').replace(/'/g, '');
+      const out = [];
+      for (const id of AKUN_IKLAN()) {
+        const r = await cari(sql, id, `SELECT ad_group_criterion.resource_name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, ad_group_criterion.negative, ad_group.name, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM keyword_view WHERE campaign.name = '${camp}' AND ad_group_criterion.status != 'REMOVED' AND segments.date DURING LAST_30_DAYS`).catch(e => { throw e; });
+        r.forEach(x => out.push({ akun: formatId(id), res: x.adGroupCriterion.resourceName, kata: x.adGroupCriterion.keyword?.text, cocok: x.adGroupCriterion.keyword?.matchType, status: x.adGroupCriterion.status, grup: x.adGroup?.name,
+          impresi: Number(x.metrics?.impressions || 0), klik: Number(x.metrics?.clicks || 0), biaya: Math.round(Number(x.metrics?.costMicros || 0) / 1e6), konversi: Number(x.metrics?.conversions || 0) }));
+      }
+      return Response.json({ campaign: camp, kata: out });
+    }
 
     if (bagian === 'google_tempat') { // kampanye Search & PMax tujuan iklan Google baru
       const akun = String(q.get('akun') || AKUN_IKLAN()[0] || '');
@@ -223,6 +233,22 @@ export async function POST(req) {
           ` (${x.judul} judul, ${x.deskripsi} deskripsi${x.gambar ? ', ' + x.gambar + ' gambar' : ''}${x.video ? ', ' + x.video + ' video' : ''}${x.kataKunci ? ', ' + x.kataKunci + ' kata kunci' : ''})${x.nyalakan ? ' · kampanye dinyalakan' : ''}`);
       }
       return Response.json({ ok: true, cek: b.aksi === 'google_cek', ringkas: susun.ringkas, hasil: r.hasil });
+    }
+    // ---- jeda / aktifkan kata kunci Search tertentu di satu campaign Google (dicocokkan persis teks kata kuncinya) ----
+    if (b.aksi === 'google_kata_status') {
+      const camp = String(b.campaign || '').replace(/'/g, ''), status = b.status === 'ENABLED' ? 'ENABLED' : 'PAUSED';
+      const mau = new Set((b.kata || []).map(k => String(k).trim().toLowerCase()).filter(Boolean));
+      if (!camp || !mau.size) return galat('Campaign & kata kunci wajib diisi');
+      const hasil = [];
+      for (const id of AKUN_IKLAN()) {
+        const r = await cari(sql, id, `SELECT ad_group_criterion.resource_name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status, campaign.name FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED' AND campaign.name = '${camp}'`);
+        const kena = r.filter(x => mau.has(String(x.adGroupCriterion.keyword?.text || '').trim().toLowerCase()) && x.adGroupCriterion.status !== status);
+        if (!kena.length) continue;
+        await gads(sql, `customers/${id}/adGroupCriteria:mutate`, { method: 'POST', body: { operations: kena.map(x => ({ update: { resourceName: x.adGroupCriterion.resourceName, status }, updateMask: 'status' })), validateOnly: !!b.cekSaja } });
+        kena.forEach(x => hasil.push(`${x.adGroupCriterion.keyword.text} (${x.adGroupCriterion.keyword.matchType})`));
+      }
+      if (!b.cekSaja && hasil.length) await log('Update', `Google Ads ${camp}: kata kunci ${status === 'PAUSED' ? 'dijeda' : 'diaktifkan'} — ${hasil.join(', ')}`);
+      return Response.json({ ok: true, cek: !!b.cekSaja, status, diubah: hasil, tidakKetemu: [...mau].filter(k => !hasil.some(h => h.toLowerCase().startsWith(k + ' ('))) });
     }
     if (b.aksi === 'google_putus') { await putuskan(sql); await log('Update', 'Putuskan sambungan Google Ads'); return Response.json({ ok: true }); }
 
