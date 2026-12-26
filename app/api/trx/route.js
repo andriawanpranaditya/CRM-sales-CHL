@@ -69,23 +69,18 @@ async function _POST(req) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(idn.email || '').trim())) return Response.json({ error: 'Email konsumen wajib diisi dengan benar' }, { status: 400 });
     if (!String(idn.alamat_domisili || '').trim()) return Response.json({ error: 'Alamat domisili wajib diisi' }, { status: 400 });
   }
-  // Pengaman: unit yang sudah Terjual/Reserved tidak bisa diambil lead lain (kecuali transaksi Batal oleh pemiliknya)
+  // Pengaman: unit yang sudah Terjual/Reserved tidak bisa diambil lead lain (kecuali transaksi Batal oleh pemiliknya).
+  // Pemilik unit dibaca dari statusUnit (lib/stok.js) — kontrak per konsumen, sama persis dengan warna di Master Stock.
   if (b.unit && b.project && b.jenis !== 'Batal') {
-    const last = await sql`
-      SELECT t.jenis, t.lead_code FROM transactions t
-      LEFT JOIN leads l ON l.lead_code = t.lead_code
-      WHERE t.unit = ${b.unit} AND COALESCE(NULLIF(t.project, ''), l.project, '') = ${b.project}
-      ORDER BY t.id DESC LIMIT 1`;
-    const man = await sql`SELECT status FROM unit_manual WHERE project = ${b.project} AND unit = ${b.unit}`;
-    const manSt = man.length ? man[0].status : null;
-    // Lead pemilik = lead dgn transaksi terakhir non-Batal di unit ini — selalu boleh lanjut (Reserved -> Booking dst)
-    const ownerOk = last.length && last[0].jenis !== 'Batal' && last[0].lead_code === b.lead_code;
-    let heldByOther;
-    if (manSt === 'Kosong') heldByOther = false;
-    else if (manSt === 'Terjual' || manSt === 'Reserved') heldByOther = !ownerOk;
-    else heldByOther = last.length && last[0].jenis !== 'Batal' && last[0].lead_code !== b.lead_code;
-    if (heldByOther) {
-      return Response.json({ error: 'Unit ' + b.unit + ' sudah Terjual/Reserved. Pilih unit lain atau minta manager membuka stoknya di Master Stock.' }, { status: 400 });
+    const { statusUnit } = await import('@/lib/stok');
+    const kini = (await statusUnit(sql)).find(x => x.project === b.project && x.unit === b.unit);
+    const terisi = kini && (kini.warna === 'merah' || kini.warna === 'kuning');
+    const pemilik = kini ? (kini.pemilik || [kini.lead_code]).filter(Boolean) : [];
+    const ownerOk = pemilik.includes(b.lead_code);
+    // Penandaan manual Terjual/Reserved tanpa transaksi (pemilik tidak diketahui) tetap menahan unit
+    if (terisi && !ownerOk) {
+      const siapa = kini.nama ? ` (${kini.info}${kini.sales ? ' · sales ' + kini.sales : ''})` : '';
+      return Response.json({ error: 'Unit ' + b.unit + ' sudah Terjual/Reserved' + siapa + '. Pilih unit lain atau minta manager membuka stoknya di Master Stock.' }, { status: 400 });
     }
   }
 
