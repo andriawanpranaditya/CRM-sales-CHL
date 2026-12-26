@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import nodemailer from 'nodemailer';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 
 // Dipanggil otomatis oleh Vercel Cron tiap 02:00 UTC (= 09:00 WIB), lihat vercel.json.
 // Tes manual: /api/cron/reminder?key=SETUP_KEY
