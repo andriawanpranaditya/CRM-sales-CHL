@@ -21,6 +21,16 @@ function playChime() {
   } catch {}
 }
 
+// Tutup notifikasi HP (Web Push) yang sudah tidak perlu tampil — mis. transaksi yang sudah dilihat di lonceng
+export function tutupNotifHP(tags, awalan) {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(reg => reg.getNotifications()).then(list => list.forEach(n => {
+      if ((tags && tags.includes(n.tag)) || (awalan && String(n.tag || '').startsWith(awalan))) n.close();
+    })).catch(() => {});
+  } catch {}
+}
+
 export default function ReminderBell({ user }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
@@ -35,7 +45,7 @@ export default function ReminderBell({ user }) {
     if (user?.role !== 'manager') return;
     try {
       const d = await apiBersama('/api/notif-baru');
-      let dibaca = 0; try { dibaca = Number(localStorage.getItem(kunciDibaca) || 0); } catch {}
+      let dibaca = Number(d.dibaca || 0); try { dibaca = Math.max(dibaca, Number(localStorage.getItem(kunciDibaca) || 0)); } catch {}
       if (!dibaca && awal) { dibaca = Math.max(0, ...d.trx.map(x => x.id)); try { localStorage.setItem(kunciDibaca, String(dibaca)); } catch {} }
       const trxBaru = d.trx.filter(x => x.id > dibaca);
       const agentLama = (dataRef.current?.agentMenunggu || []).map(x => x.id);
@@ -122,9 +132,22 @@ export default function ReminderBell({ user }) {
 
   const total = (data ? data.total : 0) + baru.belumDibaca + (baru.pengirim || []).length;
 
+  // Transaksi baru dianggap sudah dibaca begitu lonceng dibuka / salah satu transaksi diklik:
+  // disimpan di server (berlaku di semua perangkat) & notifikasi HP untuk transaksi itu ditutup dari baris notifikasi.
+  // Saat dibuka: tercatat dibaca (server + perangkat ini) & notifikasi HP ditutup, daftar tetap tampil sampai lonceng ditutup.
+  function tandaiTrxDibaca(kosongkan = false) {
+    if (!baru.trx.length) return;
+    const maks = Math.max(...baru.trx.map(x => x.id));
+    try { localStorage.setItem(kunciDibaca, String(maks)); } catch {}
+    api('/api/notif-baru', { method: 'POST', body: JSON.stringify({ dibaca: maks }) }).catch(() => {});
+    tutupNotifHP(baru.trx.map(x => 'trx-' + x.id));
+    if (kosongkan) { setBaru(b => ({ ...b, trx: [], belumDibaca: 0 })); window.dispatchEvent(new Event('crm-notif-dibaca')); }
+    else setBaru(b => ({ ...b, belumDibaca: 0 }));
+  }
+
   function toggle() {
     if (!open && data && data.total > 0) playChime();
-    if (open && baru.trx.length) { const maks = Math.max(...baru.trx.map(x => x.id)); try { localStorage.setItem(kunciDibaca, String(maks)); } catch {} setBaru(b => ({ ...b, trx: [], belumDibaca: 0 })); window.dispatchEvent(new Event('crm-notif-dibaca')); }
+    tandaiTrxDibaca(open); // buka → tandai dibaca; tutup → daftar transaksi baru dikosongkan
     setOpen(v => !v);
     // Minta izin notifikasi browser saat pertama kali lonceng dibuka
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
@@ -166,7 +189,7 @@ export default function ReminderBell({ user }) {
           </div>}
           {baru.trx.length > 0 && <div className="bell-list" style={{ paddingBottom: 0 }}>
             <div className="bell-sub">🧾 Transaksi baru ({baru.trx.length})</div>
-            {baru.trx.map(x => (<a key={'tx' + x.id} href={'/leads?lead=' + encodeURIComponent(x.lead_code || '')} className="rem-item" style={{ borderLeftColor: x.jenis === 'Batal' ? 'var(--red)' : x.jenis === 'Booking' ? 'var(--green)' : 'var(--brass, #C99C4F)' }}>
+            {baru.trx.map(x => (<a key={'tx' + x.id} href={'/leads?lead=' + encodeURIComponent(x.lead_code || '')} onClick={() => tandaiTrxDibaca(true)} className="rem-item" style={{ borderLeftColor: x.jenis === 'Batal' ? 'var(--red)' : x.jenis === 'Booking' ? 'var(--green)' : 'var(--brass, #C99C4F)' }}>
               <span><b>{x.nama || x.lead_code}</b> · {x.unit || '-'}<br /><span className="hint">{x.project} · {x.sales || '-'} · {new Date(x.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></span>
               <span className={'badge ' + (x.jenis === 'Batal' ? 'b-overdue' : x.jenis === 'Booking' ? 'b-close' : 'b-today')}>{x.jenis}</span></a>))}
           </div>}
