@@ -1,6 +1,7 @@
 import { GET as tarik } from '../route';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 export const maxDuration = 60;
 
 // Alias untuk Vercel Cron: /api/mi-sync/web · /instagram · /instagram-lanjut · /meta · /meta-rinci
