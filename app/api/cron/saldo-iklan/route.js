@@ -4,6 +4,7 @@ import { ringkasSaldo } from '@/lib/saldo-iklan';
 import { siapkanLog } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 export const maxDuration = 60;
 
 // Pengingat saldo iklan — dipanggil Vercel Cron tiap 01:30 UTC (= 08:30 WIB), lihat vercel.json.
