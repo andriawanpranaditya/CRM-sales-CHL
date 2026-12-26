@@ -78,7 +78,11 @@ export default function MarcomPage() {
   const [lk, setLk] = useState(null);
   const [formManual, setFormManual] = useState(false);
   const [iSort, setISort] = useState({ key: 'hasil', dir: 'desc' }); // urutan tabel Performa per Iklan
-  const [iAktif, setIAktif] = useState(false); // hanya iklan yang sedang aktif
+  // Hanya iklan/campaign/ad set yang masih aktif (bawaan) — yang sudah dihentikan disembunyikan dari daftar & tabel per iklan.
+  // Total spend, funnel & KPI tetap menghitung semua (biaya iklan yang sudah berhenti tetap biaya periode itu). Pilihan diingat per perangkat.
+  const [iAktif, setIAktifRaw] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem('mc_hanya_aktif') === '0') setIAktifRaw(false); } catch {} }, []);
+  const setIAktif = v => { setIAktifRaw(v); try { localStorage.setItem('mc_hanya_aktif', v ? '1' : '0'); } catch {} };
   const [tindakEdit, setTindakEdit] = useState(null); // { indikator, catatan } — catat saran Diagnosa yang sudah dikerjakan
   const [personaEdit, setPersonaEdit] = useState(null); // { project, areaInti, areaLuas, hargaMin, usiaMin, usiaMax, tujuan, catatan }
   const [kSort, setKSort] = useState({ key: 'tgl', dir: 'desc' }); // urutan tabel konten
@@ -178,7 +182,7 @@ export default function MarcomPage() {
     if (!ids.length) return toast('Centang lead yang mau ditandai');
     if (!tg.campaign) return toast('Pilih campaign tujuan');
     // Cegah salah tandai lintas project (mis. lead Bio District ke campaign Permai)
-    const cp = (camps.find(x => x.nama === tg.campaign) || {}).project;
+    const cp = (campsSemua.find(x => x.nama === tg.campaign) || {}).project;
     const beda = cp ? (tgRows || []).filter(r => tgPick[r.id] && r.project && r.project !== cp) : [];
     if (beda.length && !confirm(`⚠️ ${beda.length} lead yang dicentang ber-project ${[...new Set(beda.map(r => r.project))].join(', ')}, sedangkan campaign "${tg.campaign}" milik ${cp}.\n\nLead project lain akan DILEWATI (tidak ditandai). Lanjutkan untuk lead ${cp} saja?`)) return;
     if (!confirm(`Tandai ${ids.length} lead ke campaign "${tg.campaign}"${tg.konten ? ' dengan kreatif ' + tg.konten : ''}?`)) return;
@@ -663,7 +667,14 @@ export default function MarcomPage() {
   }, [resume, rapor, brief]);
 
   if (!data) return <div className="loading">Memuat…</div>;
-  const camps = (data.campaigns || []).filter(x => !fProj || x.project === fProj || !x.project);
+  const statusCamp = Object.fromEntries((data.campaigns || []).map(c => [c.nama, c.status]));
+  const campAktif = nama => !iAktif || statusCamp[nama] == null || statusCamp[nama] === 'Aktif'; // campaign tak terdaftar (mis. tanpa campaign) tetap tampil
+  const campsSemua = (data.campaigns || []).filter(x => !fProj || x.project === fProj || !x.project);
+  const camps = campsSemua.filter(x => campAktif(x.nama));
+  const byCampTampil = (data.byCampaign || []).filter(r => campAktif(r.kunci));
+  const targetingSemua = data.targeting || [];
+  const targetingTampil = targetingSemua.filter(t => !iAktif || t.status === 'ACTIVE');
+  const sembunyi = (n, apa) => iAktif && n > 0 ? <div className="hint" style={{ marginTop: 6 }}>{n} {apa} yang sudah dihentikan disembunyikan · <button className="sort-btn" onClick={() => setIAktif(false)}>tampilkan semua</button></div> : null;
   const metaApi = (data.ads || []).some(x => x.sumber === 'meta-api') || (data.campaigns || []).some(x => x.sumber === 'meta-api');
   const igAktif = (data.contents || []).some(x => x.created_by === 'auto-instagram');
   const igTanpaTopik = (data.contents || []).filter(x => x.platform === 'Instagram' && !x.topik).length;
@@ -683,6 +694,9 @@ export default function MarcomPage() {
       <div className="fu-toolbar" style={{ marginBottom: 8 }}>
         {(set.project || []).length !== 1 && <button className={'sort-btn chip-proyek' + (!fProj ? ' active' : '')} onClick={() => setFProj('')}>Semua Project</button>}
         {(set.project || []).map(p => <button key={p} className={'sort-btn chip-proyek' + (fProj === p ? ' active' : '')} onClick={() => setFProj(p)}>{p}</button>)}
+        <span style={{ marginLeft: 'auto' }} />
+        <button className={'sort-btn' + (iAktif ? ' active' : '')} title="Sembunyikan iklan, ad set & campaign yang sudah dihentikan dari daftar (total spend & KPI tetap menghitung semua)" onClick={() => setIAktif(true)}>📢 Iklan aktif saja</button>
+        <button className={'sort-btn' + (!iAktif ? ' active' : '')} onClick={() => setIAktif(false)}>Semua iklan</button>
       </div>
       <div className="fu-toolbar" style={{ marginBottom: 12 }}>
         {[['bulan', 'Bulan Ini'], ['perbulan', 'Per Bulan'], ['semua', 'Sejak Sep 2026'], ['custom', 'Pilih Tanggal']].map(([v, t]) => (
@@ -727,7 +741,7 @@ export default function MarcomPage() {
           <h3 style={{ marginTop: 0 }}>Performa per Campaign (closed-loop)</h3>
           <div className="tbl-wrap tbl-compact"><table>
             <thead><tr><th>Campaign</th><th className="num">Spend</th><th className="num">L0</th><th className="num">L1</th><th className="num">L2</th><th className="num">L3</th><th className="num">Nilai Booking</th><th className="num">CPL</th><th className="num">CPQL</th><th className="num">Biaya/Booking</th></tr></thead>
-            <tbody>{(data.byCampaign || []).map(r => { const sp = spendMap[r.kunci] || 0; return (
+            <tbody>{byCampTampil.map(r => { const sp = spendMap[r.kunci] || 0; return (
               <tr key={r.kunci}><td data-label="Campaign"><b>{r.kunci}</b></td>
                 <td className="num" data-label="Spend">{sp ? fmtRp(sp) : '—'}</td>
                 <td className="num" data-label="L0">{r.l0}</td><td className="num" data-label="L1">{r.l1}</td>
@@ -737,6 +751,7 @@ export default function MarcomPage() {
                 <td className="num" data-label="Biaya/Booking">{per(sp, r.l3)}</td></tr>); })}</tbody>
           </table></div>
           <span className="hint">Lead terhitung ke campaign bila kolom Campaign diisi saat input lead (otomatis bila link iklan memakai UTM sesuai taksonomi).</span>
+          {sembunyi((data.byCampaign || []).length - byCampTampil.length, 'campaign')}
         </div>
 
         <div className="card" style={{ marginBottom: 12 }}>
@@ -1013,7 +1028,7 @@ export default function MarcomPage() {
             const sumberOpts = [...new Set(tgRows.map(r => r.sumber || '(kosong)'))];
             const projOpts = [...new Set(tgRows.map(r => r.project || '(tanpa project)'))];
             const tampil = tgRows.filter(r => (!tg.sumber || (r.sumber || '(kosong)') === tg.sumber) && (!tg.proj || (r.project || '(tanpa project)') === tg.proj));
-            const projCamp = (camps.find(x => x.nama === tg.campaign) || {}).project || '';
+            const projCamp = (campsSemua.find(x => x.nama === tg.campaign) || {}).project || '';
             const nPick = tampil.filter(r => tgPick[r.id]).length;
             return (<>
               <div className="fu-toolbar" style={{ margin: '10px 0' }}>
@@ -1039,7 +1054,7 @@ export default function MarcomPage() {
               </table></div>
               <div className="form-grid" style={{ marginTop: 10 }}>
                 <div className="field"><label>Tandai ke Campaign <span className="req">*</span></label>
-                  <select value={tg.campaign} onChange={e => setTg({ ...tg, campaign: e.target.value })}><option value="">— pilih —</option>{camps.map(x => <option key={x.id} value={x.nama}>{x.nama}</option>)}</select></div>
+                  <select value={tg.campaign} onChange={e => setTg({ ...tg, campaign: e.target.value })}><option value="">— pilih —</option>{campsSemua.map(x => <option key={x.id} value={x.nama}>{x.nama}</option>)}</select></div>
                 <div className="field"><label>Kode Kreatif (opsional)</label><input value={tg.konten} onChange={e => setTg({ ...tg, konten: e.target.value })} placeholder="reels-01" /></div>
                 <div className="field"><label>&nbsp;</label><button className="btn btn-primary" style={{ width: 'auto' }} disabled={busy || !nPick} onClick={tandaiMassal}>🏷️ Tandai {nPick} Lead</button></div>
               </div>
@@ -1052,7 +1067,7 @@ export default function MarcomPage() {
           <h3 style={{ marginTop: 0 }}>📆 Biaya Berulang <span className="hint">(banner, billboard, sewa booth, dll — isi sekali, disebar rata per bulan otomatis)</span></h3>
           <div className="form-grid">
             <div className="field"><label>Campaign <span className="req">*</span></label>
-              <select value={am.campaign} onChange={e => setAm({ ...am, campaign: e.target.value })}><option value="">— pilih —</option>{camps.map(x => <option key={x.id} value={x.nama}>{x.nama}</option>)}</select></div>
+              <select value={am.campaign} onChange={e => setAm({ ...am, campaign: e.target.value })}><option value="">— pilih —</option>{campsSemua.map(x => <option key={x.id} value={x.nama}>{x.nama}</option>)}</select></div>
             <div className="field"><label>Keterangan</label><input value={am.keterangan} onChange={e => setAm({ ...am, keterangan: e.target.value })} placeholder="mis. Billboard 2026 / Banner materi Sep–Nov" /></div>
             <div className="field"><label>Total Biaya (Rp) <span className="req">*</span></label><InputRupiah value={am.total} onChange={e => setAm({ ...am, total: e.target.value })} placeholder="21.500.000" /></div>
             <div className="field"><label>Mulai Tayang (bulan) <span className="req">*</span></label><input type="month" value={am.mulai} onChange={e => setAm({ ...am, mulai: e.target.value })} /></div>
@@ -1154,6 +1169,7 @@ export default function MarcomPage() {
                   })()}</td>
                 </tr>)) : <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 18 }}>Belum ada campaign — daftarkan dulu di form atas.</td></tr>}</tbody>
             </table></div>
+            {sembunyi(campsSemua.length - camps.length, 'campaign')}
           </div>
           {(data.perIklan || []).length > 0 && (() => {
             const lk = Object.fromEntries((data.leadKonten || []).map(r => [r.k, r]));
@@ -1165,7 +1181,9 @@ export default function MarcomPage() {
                 lead: lk[k]?.n || 0, l2: lk[k]?.l2 || 0, cocok: fk[k]?.cocok || 0, aktif: r.status === 'ACTIVE',
                 ...(() => { const pk = pkr[String(r.campaign || '').toLowerCase() + '|' + k] || {}; const est = (lk[k]?.n || 0) + (pk.lead || 0), estL2 = (lk[k]?.l2 || 0) + (pk.l2 || 0);
                   return { est, estL2, cpl: est >= 0.5 ? sp / est : null }; })() };
-            }).filter(r => !iAktif || r.aktif);
+            });
+            const rowsSemua = rows.length;
+            rows.splice(0, rows.length, ...rows.filter(r => !iAktif || r.aktif));
             const juara = {};
             const top = (key, syarat, kecil) => { const c = rows.filter(syarat).sort((a, b) => kecil ? a[key] - b[key] : b[key] - a[key])[0]; if (c) juara[key] = c; };
             top('hasil', r => r.hasil > 0); top('cph', r => r.hasil >= 3, true); top('ctr', r => r.impresi >= 1000); top('views3', r => r.views3 > 0); top('tpr', r => r.views3 >= 100); top('cocok', r => r.cocok > 0); top('est', r => r.est >= 1); top('cpl', r => r.est >= 3, true);
@@ -1182,7 +1200,7 @@ export default function MarcomPage() {
               <div className="card" style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h3 style={{ margin: 0 }}>📊 Performa per Iklan — Meta Ads <span className="hint">(ikut periode & project · klik judul kolom untuk mengurutkan)</span></h3>
-                  <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={iAktif} onChange={e => setIAktif(e.target.checked)} /> hanya iklan yang sedang aktif</label>
+                  <span className="hint">{iAktif ? '📢 hanya iklan yang sedang tayang' : 'semua iklan di periode ini'}</span>
                 </div>
                 {Object.keys(juara).length > 0 && <div className="hint" style={{ margin: '8px 0', lineHeight: 1.7 }}>🏆 {Object.entries(juara).map(([k, r]) => <span key={k} style={{ marginRight: 14 }}><b>{LBL[k]}:</b> {r.kreatif}</span>)}</div>}
                 <div className="tbl-wrap tbl-compact"><table>
@@ -1210,6 +1228,7 @@ export default function MarcomPage() {
                       <td className="num" data-label="Cocok persona" style={{ color: r.cocok ? 'var(--green)' : undefined }}><b>{r.cocok || '—'}</b></td>
                     </tr>))}</tbody>
                 </table></div>
+                {sembunyi(rowsSemua - rows.length, 'iklan')}
                 <p className="hint" style={{ marginTop: 6 }}>Hasil = percakapan WA / lead versi Meta. Views 3 dtk & ThruPlay hanya untuk iklan video (ThruPlay = ditonton tuntas atau minimal 15 detik). <b>Lead (perk.)</b> = perkiraan otomatis: lead CRM yang tercatat ke campaign dibagi ke iklan-iklan di campaign itu sesuai porsi chat versi Meta pada hari yang sama (hari tanpa chat → porsi spend), lead bersumber Facebook Ads yang campaign-nya kosong dibagi ke semua iklan Meta project itu di hari yang sama, ditambah lead yang pasti tercatat ke iklan itu lewat kode iklan. Lead Instagram tanpa campaign tidak dihitung (bisa organik). Angkanya estimasi (tanda ±), cukup untuk membandingkan iklan mana yang lebih produktif, bukan untuk menghitung per orang.{data.perkiraan?.tidakTerbagi ? ` ${data.perkiraan.tidakTerbagi} lead tidak bisa dibagi karena campaign-nya tidak punya data iklan Meta di hari itu.` : ''} Juara biaya/hasil & biaya/lead minimal 3, juara CTR minimal 1.000 impresi.</p>
               </div>);
           })()}
@@ -1365,7 +1384,7 @@ export default function MarcomPage() {
                       {kolomExtra ? kolomExtra.cell(x) : null}<td className="hint" style={{ color: f && f.buruk ? 'var(--red)' : undefined }}>{f ? f.teks : ''}</td></tr>); })}</tbody>
                 </table></div>
               </div>) : null;
-            const ada = usia.length || wil.length || pen.length || (data.targeting || []).length;
+            const ada = usia.length || wil.length || pen.length || targetingSemua.length;
             return (
               <div className="card" style={{ marginBottom: 12 }}>
                 <h3 style={{ marginTop: 0 }}>🔎 Audit Iklan Meta <span className="hint">(ditarik otomatis tiap pagi · dibandingkan dengan persona {projP})</span></h3>
@@ -1376,12 +1395,12 @@ export default function MarcomPage() {
                 {tabel('Per gender', gender, null, null)}
                 {tabel('Per wilayah', wil, null, x => wilayahTarget(x.k) ? { teks: 'area target' } : { teks: x.share >= 0.05 ? 'di luar area target — persempit lokasi' : 'di luar area target', buruk: x.share >= 0.05 })}
                 {tabel('Per penempatan', pen, null, x => /audience_network/.test(x.k) ? { teks: 'aplikasi pihak ketiga — matikan', buruk: true } : null)}
-                {(data.targeting || []).length ? (
+                {targetingTampil.length ? (
                   <div>
                     <h4 style={{ margin: '6px 0' }}>Targeting yang terpasang per ad set</h4>
                     <div className="tbl-wrap tbl-compact"><table>
                       <thead><tr><th>Campaign · Ad set</th><th>Status</th><th>Usia</th><th>Gender</th><th>Lokasi</th><th>Minat</th><th>Penempatan</th><th>Temuan audit</th></tr></thead>
-                      <tbody>{data.targeting.map(t => {
+                      <tbody>{targetingTampil.map(t => {
                         const temuan = [];
                         if (prA && t.usia_min && t.usia_min < prA.usiaMin - 5) temuan.push(`usia mulai ${t.usia_min}, jauh di bawah persona ${prA.usiaMin}`);
                         if (prA && t.usia_max && t.usia_max > prA.usiaMax + 15) temuan.push(`usia sampai ${t.usia_max}`);
@@ -1394,6 +1413,9 @@ export default function MarcomPage() {
                             <td className="hint" style={{ color: temuan.length ? 'var(--red)' : 'var(--green)' }}>{temuan.length ? temuan.join(' · ') : 'sesuai persona'}</td></tr>); })}</tbody>
                     </table></div>
                   </div>) : null}
+                {sembunyi(targetingSemua.length - targetingTampil.length, 'ad set')}
+                {(() => { const tgUpd = targetingSemua.reduce((a, t) => (t.updated_at && String(t.updated_at) > a ? String(t.updated_at) : a), ''); const lama = tgUpd && (Date.now() - new Date(tgUpd).getTime()) > 36 * 3600000;
+                  return tgUpd ? <div className="hint" style={{ marginTop: 4, color: lama ? 'var(--red)' : undefined }}>Status ad set per {fmtDate(tgUpd)}{lama ? ' — sudah lebih dari sehari, tekan Tarik data agar status aktif/berhenti terbaru' : ''}</div> : null; })()}
                 <p className="hint" style={{ marginTop: 6 }}>Wilayah dari Meta hanya sampai tingkat provinsi, jadi Tangerang dan Serpong terbaca sebagai Banten. Hasil = percakapan WA atau lead versi Meta; bandingkan dengan kolom Lead CRM untuk melihat yang benar-benar tercatat dan cocok persona.</p>
               </div>);
           })()}
