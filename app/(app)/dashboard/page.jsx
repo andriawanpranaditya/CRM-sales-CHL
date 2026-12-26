@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { api, fmtRp, fmtDate, reminder, catatUnduh, tanpaHeaderCetak, todayISO } from '@/components/util';
 import { htmlKreatifDoc } from '@/lib/campaign-kreatif-html';
 import LeadHarian from '@/components/LeadHarian';
+import { campLeadDigital } from '@/lib/camp-lead';
 
 const AKTIF = ['New', 'Cold', 'Warm', 'Hot', 'Appointment', 'Site Visit', 'Booking'];
 
@@ -827,7 +828,9 @@ ${(() => {
   baris.sort((x, y) => y.sp - x.sp || y.l0 - x.l0);
   const tanpa = bc.find(r => r.kunci === '(tanpa data)');
   const td = 'style="text-align:center"', nw = 'style="white-space:nowrap"';
-  return `<p class="muted">Total belanja iklan periode: <b>${rp(totSpend)}</b> · untuk ${paid.l0} lead ber-campaign · CPL ${perR(totSpend, paid.l0)} · CPQL ${perR(totSpend, paid.l2)} · Biaya per Booking ${perR(totSpend, paid.l3)}</p>
+  const dl = campLeadDigital(mi, spendMap);
+  return `<p class="muted">Total belanja iklan periode (termasuk offline &amp; iklan kunjungan): <b>${rp(totSpend)}</b> · untuk ${paid.l0} lead ber-campaign · CPL ${perR(totSpend, paid.l0)} · CPQL ${perR(totSpend, paid.l2)} · Biaya per Booking ${perR(totSpend, paid.l3)}</p>
+${dl.length ? `<p class="muted">Per campaign lead digital (tanpa offline &amp; iklan kunjungan): ${dl.map(c => `<b>${esc(c.k)}</b> ${rpS(c.sp)} → ${c.l0} lead, ${c.l2} berkualitas (CPL ${perS(c.sp, c.l0)} · CPQL ${perS(c.sp, c.l2)})`).join(' · ')}</p>` : ''}
 <table style="width:100%;table-layout:fixed;font-size:9.5pt"><tr><th style="width:33%">Campaign</th><th style="width:12%">Spend</th><th style="width:6%;text-align:center">L0</th><th style="width:6%;text-align:center">L2</th><th style="width:6%;text-align:center">L3</th><th style="width:13%">Nilai Booking</th><th style="width:12%">CPQL</th><th style="width:12%">Biaya/Booking</th></tr>
 ${baris.length || tanpa ? baris.map(r => `<tr><td style="word-wrap:break-word"><b>${esc(r.kunci)}</b></td><td ${nw}>${rpS(r.sp)}</td><td ${td}>${r.l0}</td><td ${td}><b>${r.l2}</b></td><td ${td}><b>${r.l3}</b></td><td ${nw}>${rpS(r.nilai)}</td><td ${nw}>${perS(r.sp, r.l2)}</td><td ${nw}>${perS(r.sp, r.l3)}</td></tr>`).join('') + (tanpa ? `<tr class="muted"><td>(tanpa data)</td><td>—</td><td ${td}>${tanpa.l0}</td><td ${td}>${tanpa.l2}</td><td ${td}>${tanpa.l3}</td><td ${nw}>${rpS(tanpa.nilai)}</td><td>—</td><td>—</td></tr>` : '') : '<tr><td colspan="8">Belum ada data campaign pada periode ini.</td></tr>'}
 </table>`;
