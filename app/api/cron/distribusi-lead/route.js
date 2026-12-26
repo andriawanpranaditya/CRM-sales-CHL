@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { ambilCfg, jalankanDistribusi, siapkanDistribusi } from '@/lib/distribusi-lead';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store'; // tarikan cron tidak boleh memakai hasil fetch/query yang tersimpan (cache)
 
 // Dipanggil TIAP MENIT oleh cron-job.org (gratis): https://crm-sales-chl.vercel.app/api/cron/distribusi-lead?key=KUNCI
 // KUNCI terlihat di menu Tim Sales → Distribusi Lead (khusus Manager). Tugas: bagi lead baru, ulang notifikasi, alihkan lead yang tidak direspon.
