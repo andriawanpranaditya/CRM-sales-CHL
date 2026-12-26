@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Toast, { toast } from '@/components/Toast';
 import { api, fmtRp, fmtDate, todayISO } from '@/components/util';
+import { campLeadDigital } from '@/lib/camp-lead';
 import InputRupiah from '@/components/InputRupiah';
 import SeoPanel from '@/components/SeoPanel';
 import KreatifCampaign from '@/components/KreatifCampaign';
@@ -37,7 +38,9 @@ const A0 = { tgl: todayISO(), campaign: '', kreatif: '', spend: '', impresi: '',
 const USIA_META = ['18-24', '25-34', '35-44', '45-54', '55-64', '65+'];
 const tengahUsiaMeta = k => k === '65+' ? 70 : (k.split('-').map(Number).reduce((a, b) => a + b, 0) / 2);
 const dalamUsiaPersona = (k, pr) => pr ? (t => t >= pr.usiaMin - 2 && t <= pr.usiaMax + 2)(tengahUsiaMeta(k)) : true;
-const wilayahTarget = w => /banten|jakarta/i.test(w || '');
+// Area target = Jabodetabek. Rincian wilayah Meta hanya per provinsi, jadi Jawa Barat (Bogor, Depok, Bekasi — masuk radius 25 km Serpong
+// + 17 km pusat Jakarta) dihitung area target; yang dinilai "di luar" adalah provinsi lain (Sumatra, Jateng, dst).
+const wilayahTarget = w => /banten|jakarta|west java|jawa barat/i.test(w || '');
 function ringkasDim(rows, dim, kunci) {
   const g = {};
   (rows || []).filter(r => r.dim === dim).forEach(r => { const k = kunci(r); g[k] = g[k] || { k, spend: 0, impresi: 0, klik: 0, hasil: 0 }; g[k].spend += Number(r.spend) || 0; g[k].impresi += r.impresi || 0; g[k].klik += r.klik || 0; g[k].hasil += r.hasil || 0; });
@@ -282,10 +285,11 @@ export default function MarcomPage() {
       Object.entries(spendMap).forEach(([k, v]) => { if (!v) return; const p0 = String(((data.campaigns || []).find(c => c.nama === k) || {}).platform || 'Lainnya').replace(/ \(.*\)/, ''); plat[p0] = (plat[p0] || 0) + v; });
       R.ringkas.push('Belanja per platform: ' + Object.entries(plat).sort((a, b) => b[1] - a[1]).map(([p0, v]) => `${p0} ${rp(v)}`).join(' · ') + '.');
     }
-    if (totSpend > 0) R.ringkas.push(`Belanja iklan ${rp(totSpend)} untuk ${paidFunnel.l0} lead ber-campaign — CPL ${per(totSpend, paidFunnel.l0)}, CPQL ${per(totSpend, paidFunnel.l2)}, biaya per Booking ${per(totSpend, paidFunnel.l3)}.` + (paidFunnel.l3 === 0 && F.l3 > 0 ? ' Booking periode ini belum berasal dari lead ber-campaign.' : ''));
+    if (totSpend > 0) R.ringkas.push(`Belanja total ${rp(totSpend)} (termasuk offline & iklan kunjungan) untuk ${paidFunnel.l0} lead ber-campaign — CPL ${per(totSpend, paidFunnel.l0)}, CPQL ${per(totSpend, paidFunnel.l2)}, biaya per Booking ${per(totSpend, paidFunnel.l3)}.` + (paidFunnel.l3 === 0 && F.l3 > 0 ? ' Booking periode ini belum berasal dari lead ber-campaign.' : ''));
+    { const dl = campLeadDigital(data, spendMap); if (dl.length) R.ringkas.push('Per campaign lead digital (tanpa offline & iklan kunjungan): ' + dl.map(c => `${c.k} ${rp(c.sp)} → ${c.l0} lead, ${c.l2} berkualitas (CPL ${per(c.sp, c.l0)} · CPQL ${per(c.sp, c.l2)})`).join(' · ') + '.'); }
     const sumber = (data.bySumber || []).filter(r => r.kunci !== '(tanpa data)' && r.l0 > 0);
     const topVol = [...sumber].sort((a, b) => b.l0 - a.l0)[0];
-    const topKual = [...sumber].filter(r => r.l0 >= 3 && !/walk/i.test(r.kunci)).sort((a, b) => (b.l2 / b.l0) - (a.l2 / a.l0))[0]; // Walk In otomatis berkualitas — tidak dibandingkan
+    const topKual = [...sumber].filter(r => r.l0 >= 5 && !/walk/i.test(r.kunci)).sort((a, b) => (b.l2 / b.l0) - (a.l2 / a.l0))[0]; // Walk In otomatis berkualitas — tidak dibandingkan
     if (topVol) R.ringkas.push(`Sumber lead terbanyak: ${topVol.kunci} (${topVol.l0} lead).` + (topKual && topKual.kunci !== topVol.kunci ? ` Kualitas terbaik: ${topKual.kunci} (${pc(topKual.l2 / topKual.l0)} jadi berkualitas).` : ''));
     if ((data.contents || []).length) {
       const fBest = polaFormat.find(r => r.er !== null);
@@ -305,7 +309,7 @@ export default function MarcomPage() {
     }
     if (audDomisili.length && audDomisili[0].nama !== '(kosong)') R.ringkas.push(`Domisili lead berkualitas terbanyak: ${audDomisili.slice(0, 3).filter(d => d.nama !== '(kosong)').map(d => d.nama + ' (' + d.l2 + ')').join(', ')}.`);
     // Janji temu & visitor (menu Janjian & Visitor)
-    if (ekstra.janji?.total) { const T = ekstra.janji.total; if (T.dibuat || T.visitor) R.ringkas.push(`Janji temu dibuat ${T.dibuat || 0}, datang ${T.datang || 0}, reschedule ${T.resch || 0}, batal ${T.batal || 0}${T.belum ? `, ${T.belum} belum di-update` : ''}; total visitor ${T.visitor || 0} orang (${T.lain || 0} di antaranya walk in / tanpa janji).`); }
+    if (ekstra.janji?.total) { const T = ekstra.janji.total; if (T.dibuat || T.visitor) R.ringkas.push(`Janji temu dibuat pada periode ini ${T.dibuat || 0} · kejadian pada periode ini (termasuk janji yang dibuat sebelumnya): datang ${T.datang || 0}, reschedule ${T.resch || 0}, batal ${T.batal || 0}${T.belum ? `, ${T.belum} belum di-update` : ''}; total visitor ${T.visitor || 0} orang (${T.lain || 0} di antaranya walk in / tanpa janji).`); }
     // Walk in: tahu dari mana · sumber Lainnya: sebutkan
     if (Array.isArray(ekstra.leads)) {
       const dlm = l => { const x = String(l.tgl || '').slice(0, 10); return (!rentang[0] || x >= rentang[0]) && (!rentang[1] || x <= rentang[1]) && (!fProj || l.project === fProj); };
@@ -349,7 +353,7 @@ export default function MarcomPage() {
     const layakNilai = k => infoCamp(k).status !== 'Selesai' && ((spendMap[k] || 0) >= 500000 || hariPeriode >= 14);
     let ditahan = 0;
     camp.filter(r => r.kunci !== '(tanpa data)' && (spendMap[r.kunci] || 0) > 0 && r.l2 === 0 && r.l0 >= 1).forEach(r => {
-      if (!layakNilai(r.kunci)) { ditahan++; return; }
+      if (!layakNilai(r.kunci)) { if (infoCamp(r.kunci).status !== 'Selesai') ditahan++; return; }
       R.perbaiki.push(`Campaign ${r.kunci} sudah menghabiskan ${rp(spendMap[r.kunci])} tapi belum menghasilkan satu pun lead berkualitas — evaluasi audiens & kreatifnya, atau hentikan.`);
     });
     const tujuanOf = k => infoCamp(k).tujuan || 'leads';
@@ -358,7 +362,7 @@ export default function MarcomPage() {
     const tanpaLead = Object.entries(spendMap).filter(([k, v]) => v > 0 && k !== '(tanpa data)' && !camp.find(r => r.kunci === k));
     const atas = tanpaLead.filter(([k]) => ['traffic', 'awareness', 'engagement'].includes(tujuanOf(k)) && !(hp[k] > 0));
     tanpaLead.filter(([k]) => !atas.find(([a]) => a === k)).forEach(([k, v]) => {
-      if (!layakNilai(k)) { ditahan++; return; }
+      if (!layakNilai(k)) { if (infoCamp(k).status !== 'Selesai') ditahan++; return; }
       // Campaign Google: penanda campaign terpasang otomatis (script Google Ads + tag website), tidak perlu kode manual
       if (campGoogle(k)) { R.perbaiki.push(`Campaign Google ${k} berbelanja ${rp(v)} tapi belum ada lead yang tercatat — penanda campaign terpasang otomatis; cek apakah iklannya mengarah ke biodistrictofficial.com dan tombol WA-nya ke nomor official (chat ke nomor pribadi sales tidak terbaca).`); return; }
       R.perbaiki.push(hp[k] > 0
@@ -413,7 +417,7 @@ export default function MarcomPage() {
         const dinilai = ft.n - ft.kurang;
         R.ringkas.push(`Kecocokan target persona: ${dinilai ? pct(ft.cocok / dinilai) : '—'} cocok dari ${dinilai} lead yang datanya cukup (${ft.cocok} cocok · ${ft.sebagian} sebagian · ${ft.tidak} tidak); ${ft.kurang} lead datanya belum lengkap untuk dinilai.`);
         if (ft.n >= 5 && ft.kurang / ft.n > 0.5) R.perbaiki.push(`${pct(ft.kurang / ft.n)} lead belum punya data kualifikasi yang cukup (domisili, budget, cara bayar, usia, tujuan) — kecocokan target tidak bisa dinilai. Wajibkan skrip 3 pertanyaan sebelum oper ke sales.`);
-        const srcs = Object.entries(data.fit.bySumber || {}).map(([k, r]) => ({ k, d: r.n - r.kurang, c: r.cocok })).filter(r => r.d >= 3);
+        const srcs = Object.entries(data.fit.bySumber || {}).map(([k, r]) => ({ k, d: r.n - r.kurang, c: r.cocok })).filter(r => r.d >= 5); // minimal 5 lead yang bisa dinilai
         const terburuk = srcs.filter(r => r.c / r.d < 0.3).sort((a, b) => a.c / a.d - b.c / b.d)[0];
         const terbaik = srcs.sort((a, b) => b.c / b.d - a.c / a.d)[0];
         if (dinilai >= 5 && ft.cocok / dinilai < 0.3) R.perbaiki.push(`Baru ${pct(ft.cocok / dinilai)} lead yang cocok target persona${terburuk ? ` (terendah: ${terburuk.k} ${terburuk.c}/${terburuk.d})` : ''} — perketat targeting lokasi & usia, dan tampilkan harga mulai di materi iklan.`);
@@ -494,7 +498,9 @@ export default function MarcomPage() {
     add('Iklan', 'Biaya per klik iklan Meta', cpc, cpc !== null ? rp0(cpc) : '—', 'bagus ≤Rp1.500 · cukup ≤Rp3.000', v(cpc, 1500, 3000, true),
       'Persempit lokasi ke area inti persona, matikan penempatan Audience Network, hentikan ad set dengan CTR terendah.');
     // Google Ads (otomatis via Google Ads Script)
-    const goog = (data.ads || []).filter(x => x.sumber === 'google-api');
+    // Hanya campaign pencarian/lead — campaign YouTube "Video views" (tayangan tanpa klik) tidak ikut, agar CTR & konversi tidak terseret turun
+    const googVideo = k => { const c = (data.campaigns || []).find(x => x.nama === k) || {}; return ['awareness', 'engagement'].includes(c.tujuan) || /video|views|youtube/i.test(k || ''); };
+    const goog = (data.ads || []).filter(x => x.sumber === 'google-api' && !googVideo(x.campaign));
     if (goog.length) {
       const gImp = goog.reduce((t, x) => t + (Number(x.impresi) || 0), 0), gKlk = goog.reduce((t, x) => t + (Number(x.klik) || 0), 0), gSp = goog.reduce((t, x) => t + (Number(x.spend) || 0), 0), gHasil = goog.reduce((t, x) => t + (Number(x.hasil) || 0), 0);
       const gCtr = gImp ? gKlk / gImp : null, gCpc = gKlk ? gSp / gKlk : null;
@@ -537,7 +543,7 @@ export default function MarcomPage() {
       const an = pen.length ? pen.filter(x => /audience_network/.test(x.k)).reduce((a, x) => a + x.share, 0) : null;
       add('Iklan', 'Spend di luar usia persona', luarUsia, luarUsia !== null ? pct(luarUsia) : '—', 'bagus ≤15% · cukup ≤30% dari spend', v(luarUsia, 0.15, 0.30, true),
         `Batasi usia ad set ke ${prA ? prA.usiaMin + '–' + (prA.usiaMax + 10) : 'rentang persona'}; bila Advantage+ audience aktif, isi usia minimum sebagai batas keras.`);
-      add('Iklan', 'Spend di luar Banten & DKI Jakarta', luarWil, luarWil !== null ? pct(luarWil) : '—', 'bagus ≤10% · cukup ≤25% dari spend', v(luarWil, 0.10, 0.25, true),
+      add('Iklan', 'Spend di luar Jabodetabek (provinsi selain Banten, DKI, Jawa Barat)', luarWil, luarWil !== null ? pct(luarWil) : '—', 'bagus ≤10% · cukup ≤25% dari spend', v(luarWil, 0.10, 0.25, true),
         'Ganti lokasi ad set menjadi titik radius di sekitar Serpong–BSD (mis. 15–25 km) plus Jakarta Barat, bukan seluruh Indonesia atau provinsi.');
       add('Iklan', 'Spend di Audience Network', an, an !== null ? pct(an) : '—', 'bagus ≤5% · cukup ≤15% dari spend', v(an, 0.05, 0.15, true),
         'Matikan penempatan Audience Network (aplikasi pihak ketiga): kliknya murah tapi jarang menjadi calon pembeli.');
@@ -598,8 +604,9 @@ export default function MarcomPage() {
     const l2r = totFunnel.l0 ? totFunnel.l2 / totFunnel.l0 : null;
     add('Kualitas lead', 'Lead berkualitas (L2 ÷ lead masuk)', l2r, l2r !== null && !isNaN(l2r) ? pct(l2r) : '—', 'bagus ≥25% · cukup ≥15%', v(l2r, 0.25, 0.15),
       'Ajak setiap lead yang membalas menjadwalkan kunjungan weekend; ubah status di setiap follow up agar pergerakan terbaca.');
-    const cpql = paidFunnel.l2 ? totSpend / paidFunnel.l2 : null;
-    add('Kualitas lead', 'Biaya per lead berkualitas (CPQL)', cpql, cpql !== null ? rp0(cpql) : '—', 'bagus ≤Rp1,5 jt · cukup ≤Rp2,5 jt', v(cpql, 1500000, 2500000, true),
+    const dlR = campLeadDigital(data, spendMap); const dlSp = dlR.reduce((a, c) => a + c.sp, 0), dlL2 = dlR.reduce((a, c) => a + c.l2, 0);
+    const cpql = dlL2 ? dlSp / dlL2 : null;
+    add('Kualitas lead', 'Biaya per lead berkualitas (CPQL campaign lead digital)', cpql, cpql !== null ? rp0(cpql) : '—', 'bagus ≤Rp1,5 jt · cukup ≤Rp2,5 jt', v(cpql, 1500000, 2500000, true),
       'Geser budget ke campaign dengan CPQL & % cocok target terbaik (lihat tabel di bawah); hentikan campaign tanpa lead cocok setelah spend Rp1 jt.');
     // Penjualan
     const bd = data.bookingDetail || [];
@@ -642,10 +649,14 @@ export default function MarcomPage() {
     const metaC = n => (data.campaigns || []).find(c => c.nama === n) || {};
     const offline = n => /offline|event|banner|kanvas/i.test(metaC(n).platform || '');
     const nonLead = n => ['awareness', 'engagement', 'traffic'].includes(metaC(n).tujuan) || /visit|traffic|awareness|views|reach|engagement/i.test(n);
-    const camp = Object.entries(data.fit?.byCampaign || {}).filter(([k]) => k !== '(tanpa data)' && spendMap[k]).map(([k, r]) => ({ k, sp: spendMap[k], cocok: r.cocok, bpc: r.cocok ? spendMap[k] / r.cocok : null }));
+    const bcL = Object.fromEntries((data.byCampaign || []).map(r => [r.kunci, r]));
+    const camp = Object.entries(data.fit?.byCampaign || {}).filter(([k]) => k !== '(tanpa data)' && spendMap[k]).map(([k, r]) => ({ k, sp: spendMap[k], cocok: r.cocok, n: r.n, d: r.n - r.kurang, l0: bcL[k]?.l0 || 0, l2: bcL[k]?.l2 || 0, bpc: r.cocok ? spendMap[k] / r.cocok : null }));
+    const MIN_NILAI = 5; // saran budget berbasis persona hanya bila minimal 5 lead campaign itu datanya lengkap
     const campLead = camp.filter(c => !offline(c.k) && !nonLead(c.k));
-    campLead.filter(c => c.bpc !== null).sort((a, b) => a.bpc - b.bpc).slice(0, 2).forEach(c => L.iklan.push(`Naikkan budget: ${c.k} — ${fmtRp(Math.round(c.bpc))} per lead cocok persona.`));
-    campLead.filter(c => !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Hentikan atau ganti materi: ${c.k} — ${fmtRp(Math.round(c.sp))} tanpa satu pun lead cocok persona. Sebelum memutuskan, pastikan lead dari iklan ini tercatat ke campaign-nya${(() => { const ci = (data.campaigns || []).find(x => x.nama === c.k) || {}; return ci.sumber === 'google-api' || /google/i.test(ci.platform || ''); })() ? ' (Google: otomatis lewat tombol WA website ke nomor official)' : ' (iklan Click-to-WhatsApp ke nomor official terbaca otomatis)'}.`));
+    campLead.filter(c => c.bpc !== null && c.d >= MIN_NILAI).sort((a, b) => a.bpc - b.bpc).slice(0, 2).forEach(c => L.iklan.push(`Naikkan budget: ${c.k} — ${fmtRp(Math.round(c.bpc))} per lead cocok persona (${c.cocok} cocok dari ${c.d} lead yang bisa dinilai).`));
+    campLead.filter(c => c.d < MIN_NILAI && c.sp >= 1000000 && c.l2 === 0).forEach(c => L.iklan.push(`Evaluasi: ${c.k} — ${fmtRp(Math.round(c.sp))} untuk ${c.l0} lead tercatat, belum ada yang berkualitas (L2). Kecocokan persona belum bisa dinilai (baru ${c.d} dari ${c.n} lead yang datanya lengkap). Sebelum menghentikan, pastikan lead dari iklan ini tercatat ke campaign-nya${(() => { const ci = (data.campaigns || []).find(x => x.nama === c.k) || {}; return ci.sumber === 'google-api' || /google/i.test(ci.platform || ''); })() ? ' (Google: otomatis lewat tombol WA website ke nomor official)' : ' (iklan Click-to-WhatsApp ke nomor official terbaca otomatis)'}.`));
+    campLead.filter(c => c.d < MIN_NILAI && c.cocok > 0 && c.l2 > 0).slice(0, 1).forEach(c => L.iklan.push(`Penilaian persona ${c.k} belum cukup data (baru ${c.d} dari ${c.n} lead yang datanya lengkap) — lengkapi kualifikasi lead dulu sebelum menaikkan budget; sementara ini acuannya CPQL ${fmtRp(Math.round(c.sp / c.l2))}.`));
+    campLead.filter(c => !c.cocok && c.sp >= 1000000 && c.d >= MIN_NILAI).forEach(c => L.iklan.push(`Hentikan atau ganti materi: ${c.k} — ${fmtRp(Math.round(c.sp))} tanpa satu pun lead cocok persona. Sebelum memutuskan, pastikan lead dari iklan ini tercatat ke campaign-nya${(() => { const ci = (data.campaigns || []).find(x => x.nama === c.k) || {}; return ci.sumber === 'google-api' || /google/i.test(ci.platform || ''); })() ? ' (Google: otomatis lewat tombol WA website ke nomor official)' : ' (iklan Click-to-WhatsApp ke nomor official terbaca otomatis)'}.`));
     const nl = camp.filter(c => !offline(c.k) && nonLead(c.k));
     if (nl.length) L.iklan.push(`Campaign jangkauan/kunjungan (${nl.map(c => `${c.k} ${fmtRp(Math.round(c.sp))}`).join(' · ')}) dinilai dari biaya per kunjungan profil/view dan pertumbuhan follower dalam usia persona, bukan dari jumlah lead — jaga porsinya ≤30% dari total spend.`);
     camp.filter(c => offline(c.k) && !c.cocok && c.sp >= 1000000).forEach(c => L.iklan.push(`Offline ${c.k} — ${fmtRp(Math.round(c.sp))} biaya berjalan tanpa lead tercatat: isi "tahu dari mana" di setiap lead Walk In dan tandai campaign ini pada lead yang menyebut banner/billboard (Tandai Lead Massal), baru evaluasi perpanjangan kontrak.`));
@@ -662,7 +673,9 @@ export default function MarcomPage() {
     const URUT = ['Kualitas lead', 'Penjualan', 'Iklan', 'Niat beli', 'Algoritma & engagement', 'Jangkauan'];
     const merah = rapor.filter(r => r.vonis === '🔴').sort((a, b) => URUT.indexOf(a.lapis) - URUT.indexOf(b.lapis)).map(r => `${r.indikator}: ${r.txt} (patokan ${r.patokan}) — ${r.saran}${sudahTeks(r)}`);
     const semua = [...merah, ...resume.perbaiki];
-    const saran = [...(brief?.iklan || []).slice(0, 2), ...resume.saran].filter((x, i, a) => a.indexOf(x) === i);
+    const atas2 = (brief?.iklan || []).slice(0, 2);
+    const sudahDisarankan = atas2.map(x => (x.match(/^(?:Naikkan budget|Hentikan atau ganti materi|Evaluasi|Penilaian persona): ?(.+?) —/) || [])[1]).filter(Boolean);
+    const saran = [...atas2, ...resume.saran.filter(x => !sudahDisarankan.some(k => x.startsWith(`Pertahankan ${k} `) || x.includes(`dari ${k} (`) || x.includes(`ke ${k} (`)))].filter((x, i, a) => a.indexOf(x) === i);
     return { ringkas: resume.ringkas, perbaiki: semua.slice(0, 5), sisa: Math.max(0, semua.length - 5), saran: saran.slice(0, 5) };
   }, [resume, rapor, brief]);
 
